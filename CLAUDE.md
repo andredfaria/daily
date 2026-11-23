@@ -34,7 +34,8 @@ Copy `.env.example` to `.env`. Required vars for local dev:
 - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` — MySQL connection
 - `JWT_SECRET` — só valida o JWT antigo em `POST /api/auth/upgrade-session` (troca por sessão). Login novo não usa JWT; pode sair junto com a rota depois que os JWTs emitidos antes de 024_sessions vencerem (30 dias).
 - `WAHA_URL`, `WAHA_API_KEY`, `WAHA_SESSION` — WhatsApp gateway
-- `WAHA_WEBHOOK_SECRET` / `WHATSAPP_HOOK_HMAC_KEY` — webhook HMAC verification
+- `WHATSAPP_HOOK_HMAC_KEY` — chave HMAC do webhook. Com ela definida, `/api/webhooks/waha-poll` sempre confere a assinatura, qualquer que seja o `NODE_ENV`, e o registro no WAHA leva a chave junto. O WAHA assina o **corpo cru** com HMAC-SHA512 em hex (`X-Webhook-Hmac` + `X-Webhook-Hmac-Algorithm`); por isso `index.ts` guarda `req.rawBody` em `/api/webhooks` e a conferência fica em `services/webhookHmac.ts`. Reserializar `req.body` não reproduz os bytes. `WAHA_WEBHOOK_SECRET` não é lido pelo código.
+- `BACKEND_PUBLIC_URL` — URL pública do backend (`https://rotina.eficienciia.com.br`). O boot e todo tick horário registram o webhook no WAHA com ela, então um domínio velho aqui volta a ser gravado a cada hora.
 - `PIX_ENCRYPTION_KEY` — AES-256-GCM key for `pix_key` at-rest encryption; **required in production**. In dev, if unset, `pix_key` is stored in plaintext with a warning.
 - `DEV_OTP_BYPASS=true` — skip WAHA for OTP in local dev (code logged to backend stdout)
 - `BRAPI_TOKEN` — token gratuito da [brapi.dev](https://brapi.dev) para cotação de **ações e FIIs**. Sem ele, apenas PETR4, MGLU3, VALE3 e ITUB4 respondem. Plano gratuito: 15.000 req/mês, 1 ticker por requisição. Criptomoeda não passa pela brapi (exige plano pago, responde `403 FEATURE_NOT_AVAILABLE`).
