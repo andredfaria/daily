@@ -1,8 +1,8 @@
 import { Router, Request, Response } from 'express'
-import crypto from 'crypto'
 import rateLimit from 'express-rate-limit'
 import pool from '../db'
 import { sendTextToChat } from '../services/waha'
+import { assinaturaValida } from '../services/webhookHmac'
 import { handleIncomingMessage } from '../services/whatsappCommandHandler'
 import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
 
@@ -22,7 +22,7 @@ const webhookLimiter = rateLimit({
 const HMAC_KEY = process.env.WHATSAPP_HOOK_HMAC_KEY || ''
 const IS_PROD = process.env.NODE_ENV === 'production'
 
-function verifyHmac(payload: string, headerHmac: string): boolean {
+function verifyHmac(req: Request): boolean {
   if (!HMAC_KEY) {
     if (IS_PROD) {
       // Bloqueia em produção — configuração inválida
@@ -31,12 +31,12 @@ function verifyHmac(payload: string, headerHmac: string): boolean {
     console.warn('[webhook] WHATSAPP_HOOK_HMAC_KEY não configurado — pulando verificação (dev)')
     return true
   }
-  const computed = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex')
-  try {
-    return crypto.timingSafeEqual(Buffer.from(computed), Buffer.from(headerHmac))
-  } catch {
-    return false
-  }
+  return assinaturaValida(
+    req.rawBody,
+    req.headers['x-webhook-hmac'] as string | undefined,
+    req.headers['x-webhook-hmac-algorithm'] as string | undefined,
+    HMAC_KEY,
+  )
 }
 
 // POST /api/webhooks/waha-poll
@@ -49,12 +49,9 @@ router.post('/waha-poll', webhookLimiter, async (req: Request, res: Response) =>
     if (req.body?.event !== 'message') {
       console.log('[webhook] payload raw:', JSON.stringify(req.body))
     }
-    const payload = JSON.stringify(req.body)
-    const headerHmac = req.headers['x-webhook-hmac'] as string | undefined
-
     // Se chave configurada: sempre verificar. Se prod sem chave: bloquear com 500.
     const hmacRequired = !!HMAC_KEY || IS_PROD
-    if (hmacRequired && !verifyHmac(payload, headerHmac || '')) {
+    if (hmacRequired && !verifyHmac(req)) {
       if (!HMAC_KEY && IS_PROD) {
         console.error('[webhook] WHATSAPP_HOOK_HMAC_KEY não configurado em produção — rejeitando')
         return res.status(500).json({ error: 'Servidor mal configurado' })

@@ -7,6 +7,8 @@ declare global {
     interface Request {
       userId?: string
       sessionId?: string
+      /** Bytes exatos do corpo, guardados só em /api/webhooks para conferir o HMAC do WAHA. */
+      rawBody?: Buffer
     }
   }
 }

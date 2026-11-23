@@ -38,7 +38,13 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Api-Key'],
 }))
 
-app.use(express.json())
+app.use(express.json({
+  // O HMAC do WAHA é calculado sobre o corpo cru; reserializar o JSON não
+  // reproduz os mesmos bytes.
+  verify: (req, _res, buf) => {
+    if (req.url?.startsWith('/api/webhooks')) (req as Request).rawBody = buf
+  },
+}))
 app.use(activityErrorsMiddleware)
 
 // Security headers
