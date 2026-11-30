@@ -87,6 +87,25 @@ async function applyInactivityCheck(checklistId: string, userId: string, today: 
   return true
 }
 
+// Retomada manual de um checklist. Zera o contador e marca como já avaliado o
+// último poll antes de hoje: com last_miss_poll_date = NULL, o próximo envio
+// contaria de novo o poll sem resposta que causou a pausa, e o checklist
+// voltaria a pausar depois de só 2 enquetes novas em vez de 3.
+export async function retomarChecklist(checklistId: string): Promise<void> {
+  await pool.query(
+    `UPDATE checklists c
+     SET c.is_active = 1,
+         c.consecutive_misses = 0,
+         c.last_miss_poll_date = (
+           SELECT MAX(p.poll_date) FROM checklist_daily_polls p
+           WHERE p.checklist_id = c.id AND p.poll_date < ?
+         ),
+         c.updated_at = NOW()
+     WHERE c.id = ?`,
+    [getTodaySaoPaulo(), checklistId],
+  )
+}
+
 // Restaura checklists que foram travados pela regra de inatividade (is_active=0
 // com consecutive_misses >= limiar — único jeito de chegar nesse estado hoje) e
 // zera os contadores de todos os checklists do usuário, zerando a sequência de

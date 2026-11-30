@@ -30,3 +30,13 @@ export function buildInactivityMessage(
     `Para voltar a receber, reative em Checklists no Rotina.`
   )
 }
+
+// Pausado pela regra de inatividade: inativo com o contador no limiar. A tela
+// usa isso para explicar o motivo da pausa e oferecer "Retomar".
+export function pausadoPorInatividade(
+  isActive: boolean | number,
+  consecutiveMisses: number,
+  threshold = INACTIVITY_THRESHOLD,
+): boolean {
+  return !isActive && Number(consecutiveMisses) >= threshold
+}

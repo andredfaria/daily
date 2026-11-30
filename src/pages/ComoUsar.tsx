@@ -146,7 +146,7 @@ const ComoUsar: React.FC = () => {
             <>Em <Link to="/checklists/lista" className="text-primary font-medium">Checklists</Link>, crie uma lista com os hábitos do dia, o horário de envio e os dias da semana.</>,
             <>No horário, chega uma enquete no WhatsApp. Marque o que já fez — dá para voltar e marcar mais ao longo do dia.</>,
             <>Prefere digitar? Use <Cmd>/marcar academia</Cmd>, e <Cmd>/hoje</Cmd> mostra o que falta.</>,
-            <>Se o checklist ficar 3 dias seguidos sem nenhuma resposta, o envio dele é pausado. Reative na tela de Checklists. Os lembretes de contas continuam normalmente.</>,
+            <>Se o checklist ficar 3 dias seguidos sem nenhuma resposta, o envio dele é pausado. Retome pelo aviso na Home ou em Checklists (dá para já enviar a enquete do dia). Os lembretes de contas continuam normalmente.</>,
           ]}
         />
       </section>
@@ -192,7 +192,7 @@ const ComoUsar: React.FC = () => {
           <p>O item só pode ser marcado depois que a enquete do dia foi enviada. Antes do horário do checklist, ainda não existe o que marcar.</p>
         </Duvida>
         <Duvida pergunta="Parei de receber o checklist">
-          <p>Depois de 3 dias seguidos sem resposta, o envio é pausado. Reative o checklist na tela de Checklists.</p>
+          <p>Depois de 3 dias seguidos sem resposta, o envio é pausado. Retome pelo aviso na Home ou em Checklists; "Retomar e enviar agora" já manda a enquete do dia.</p>
         </Duvida>
       </section>
     </div>

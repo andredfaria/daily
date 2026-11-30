@@ -2,6 +2,7 @@ import {
   nextMissState,
   buildInactivityMessage,
   INACTIVITY_THRESHOLD,
+  pausadoPorInatividade,
 } from '../checklistInactivity'
 
 describe('nextMissState', () => {
@@ -56,5 +57,21 @@ describe('buildInactivityMessage', () => {
 
   it('não promete pausar contas, como o texto antigo fazia', () => {
     expect(buildInactivityMessage('X')).not.toMatch(/pausamos os lembretes por WhatsApp/i)
+  })
+})
+
+describe('pausadoPorInatividade', () => {
+  it('é verdadeiro só para checklist inativo com o contador no limiar', () => {
+    expect(pausadoPorInatividade(0, INACTIVITY_THRESHOLD)).toBe(true)
+    expect(pausadoPorInatividade(false, INACTIVITY_THRESHOLD + 2)).toBe(true)
+  })
+
+  it('é falso para checklist ativo, mesmo com faltas acumuladas', () => {
+    expect(pausadoPorInatividade(1, INACTIVITY_THRESHOLD)).toBe(false)
+    expect(pausadoPorInatividade(true, 0)).toBe(false)
+  })
+
+  it('é falso para checklist inativo abaixo do limiar', () => {
+    expect(pausadoPorInatividade(0, INACTIVITY_THRESHOLD - 1)).toBe(false)
   })
 })

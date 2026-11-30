@@ -145,6 +145,8 @@ export interface Checklist {
   recurrence_days: number[] | null
   timezone: string
   is_active: boolean
+  // Pausado pela regra de 3 dias sem resposta (não por escolha do usuário)
+  paused_by_inactivity?: boolean
   items: ChecklistItem[]
   created_at: string
   updated_at: string

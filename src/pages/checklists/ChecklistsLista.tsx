@@ -6,6 +6,8 @@ import { SkeletonCard } from '../../components/ui/Skeleton'
 import Modal from '../../components/ui/Modal'
 import { ProgressBar } from '../../components/checklist/ProgressBar'
 import { ChecklistCard } from '../../components/checklist/ChecklistCard'
+import { ChecklistsPausadosAviso } from '../../components/checklist/ChecklistsPausadosAviso'
+import { useRetomarChecklist } from '../../hooks/useRetomarChecklist'
 import { LinhaItemHoje } from '../../components/checklist/LinhaItemHoje'
 import { RECURRENCE_LABELS, DAYS_LABELS } from '../../components/checklist/constants'
 import { separarItensColados } from '../../utils/checklistItem'
@@ -210,16 +212,8 @@ const ChecklistsLista: React.FC = () => {
     }
   }
 
-  // -------- Reactivate --------
-  const handleReactivateChecklist = async (c: Checklist) => {
-    try {
-      await checklistsApi.update(c.id, { is_active: true })
-      success('Checklist reativado!')
-      await fetchData()
-    } catch {
-      showError('Erro ao reativar checklist.')
-    }
-  }
+  // -------- Retomar (pausado por falta de resposta) --------
+  const { retomar, retomandoId } = useRetomarChecklist(fetchData)
 
   // -------- Loading state --------
   if (loading) {
@@ -469,6 +463,10 @@ const ChecklistsLista: React.FC = () => {
         </button>
       </div>
 
+      {!showForm && (
+        <ChecklistsPausadosAviso checklists={checklists} retomandoId={retomandoId} onRetomar={retomar} />
+      )}
+
       {/* Editor (criar ou editar) */}
       {showForm && renderEditor()}
 
@@ -499,8 +497,9 @@ const ChecklistsLista: React.FC = () => {
                 onDelete={setDeleteTarget}
                 onClearHistory={setClearHistoryTarget}
                 onSendNow={(cl) => handleSendNow(cl, false)}
-                onReactivate={handleReactivateChecklist}
+                onReactivate={retomar}
                 sending={sendingId === c.id}
+                reactivating={retomandoId === c.id}
               />
             ))}
           </div>
