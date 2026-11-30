@@ -14,6 +14,25 @@ describe('validarConta', () => {
     expect(validarConta(mensal)).toBeNull()
   })
 
+  describe('parcelas', () => {
+    it('aceita vazio (sem fim) e números entre 2 e 60', () => {
+      expect(validarConta({ ...mensal, installments: null })).toBeNull()
+      expect(validarConta({ ...mensal, installments: 3 })).toBeNull()
+      expect(validarConta({ ...mensal, installments: 60 })).toBeNull()
+    })
+
+    it('recusa 1, acima de 60 e fração', () => {
+      expect(validarConta({ ...mensal, installments: 1 })).toMatch(/installments/)
+      expect(validarConta({ ...mensal, installments: 61 })).toMatch(/installments/)
+      expect(validarConta({ ...mensal, installments: 2.5 })).toMatch(/installments/)
+    })
+
+    it('recusa parcelas em conta de uma vez só', () => {
+      expect(validarConta({ name: 'X', amount: 1, recurrence_type: 'once', due_date: '2026-12-01', installments: 3 }))
+        .toMatch(/uma vez/)
+    })
+  })
+
   describe('nome', () => {
     it('recusa nome ausente', () => {
       expect(validarConta({ ...mensal, name: undefined })).toBe('Campo obrigatório: name')

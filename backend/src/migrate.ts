@@ -540,6 +540,13 @@ CREATE TABLE IF NOT EXISTS activity_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     },
   },
+  {
+    // Conta parcelada: repete N vezes e se desativa sozinha. NULL = sem fim.
+    name: '032_bill_installments',
+    run: async () => {
+      await addColumnIfNotExists('bills', 'installments', 'TINYINT UNSIGNED NULL DEFAULT NULL', 'recurrence_day_of_week')
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

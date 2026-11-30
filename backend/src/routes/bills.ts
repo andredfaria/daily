@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
-import { generateOccurrencesForBill, regenerateOccurrencesForBill, aplicarValorDaConta } from '../services/occurrenceGenerator'
+import { generateOccurrencesForBill, regenerateOccurrencesForBill, aplicarValorDaConta, encerrarParceladas } from '../services/occurrenceGenerator'
 import { encryptPix, decryptPix } from '../services/pixCrypto'
 import { validarConta, camposAlterados } from '../services/billValidation'
 import { carregarCategorias } from '../services/expenseCategoryStore'
@@ -42,10 +42,23 @@ router.get('/', async (req: Request, res: Response) => {
     // passou continuar editável até o mês virar.
     const atualPorConta = await ocorrenciasAtuaisDasContas(billIds)
 
+    // Conta parcelada mostra o andamento ("1 de 3 pagas").
+    const parceladas = rows.filter((b: any) => b.installments != null).map((b: any) => b.id)
+    const pagasPorConta: Record<string, number> = {}
+    if (parceladas.length) {
+      const [pagas]: any = await pool.query(
+        `SELECT bill_id, COUNT(*) AS pagas FROM bill_occurrences
+          WHERE bill_id IN (?) AND paid_at IS NOT NULL GROUP BY bill_id`,
+        [parceladas]
+      )
+      for (const p of pagas) pagasPorConta[p.bill_id] = Number(p.pagas)
+    }
+
     res.json(rows.map((b: any) => ({
       ...b,
       payment_methods: byBill[b.id] ?? [],
       ocorrencia_atual: atualPorConta[b.id] ?? null,
+      ...(b.installments != null ? { installments_paid: pagasPorConta[b.id] ?? 0 } : {}),
     })))
   } catch (err: any) {
     console.error(err)
@@ -89,6 +102,7 @@ router.post('/', async (req: Request, res: Response) => {
       // O default acompanha o da coluna (NOT NULL DEFAULT 3): sem ele, um corpo
       // sem days_before_alert chegava como undefined no bind do mysql2 e quebrava.
       due_date, days_before_alert = 3, is_active = true, is_fixed = true, category,
+      installments = null,
     } = req.body
 
     // B4 — validação de campos obrigatórios (mesma regra do PATCH)
@@ -104,13 +118,14 @@ router.post('/', async (req: Request, res: Response) => {
     await pool.query(
       `INSERT INTO bills
         (id, user_id, name, category, description, amount, is_fixed, recurrence_type,
-         recurrence_day_of_month, recurrence_day_of_week, due_date,
+         recurrence_day_of_month, recurrence_day_of_week, installments, due_date,
          days_before_alert, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, req.userId,
         name, cat.valor, description ?? null, amount, is_fixed ? 1 : 0, recurrence_type,
         recurrence_day_of_month ?? null, recurrence_day_of_week ?? null,
+        installments === '' ? null : installments,
         due_date ?? null, days_before_alert, is_active ? 1 : 0, now, now,
       ]
     )
@@ -126,6 +141,7 @@ router.post('/', async (req: Request, res: Response) => {
         recurrence_day_of_week: bill.recurrence_day_of_week,
         due_date: bill.due_date,
         amount: bill.amount,
+        installments: bill.installments,
       })
     } catch (err: any) {
       console.error('[bills] erro ao gerar ocorrências:', err.message)
@@ -145,7 +161,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
     const allowed = [
       'name', 'category', 'description', 'amount', 'is_fixed', 'recurrence_type',
       'recurrence_day_of_month', 'recurrence_day_of_week',
-      'due_date', 'days_before_alert', 'is_active',
+      'due_date', 'days_before_alert', 'is_active', 'installments',
     ]
     const fields: string[] = []
     const values: any[] = []
@@ -155,6 +171,8 @@ router.patch('/:id', async (req: Request, res: Response) => {
       if (!cat.ok) return res.status(400).json({ error: 'Categoria inválida' })
       req.body.category = cat.valor
     }
+
+    if (req.body.installments === '') req.body.installments = null
 
     for (const key of allowed) {
       if (req.body[key] !== undefined) {
@@ -193,7 +211,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
     // informado nelas). Mudança de valor ou de fixa/variável só reescreve o
     // valor, preservando lembretes e o valor real da conta variável.
     const recurrenceChanged = camposAlterados(atuais[0], req.body,
-      ['recurrence_type', 'recurrence_day_of_month', 'recurrence_day_of_week', 'due_date']).length > 0
+      ['recurrence_type', 'recurrence_day_of_month', 'recurrence_day_of_week', 'due_date', 'installments']).length > 0
     const valorChanged = camposAlterados(atuais[0], req.body, ['amount', 'is_fixed']).length > 0
     if (!recurrenceChanged && valorChanged) {
       aplicarValorDaConta(req.params.id, updatedBill.amount, !!updatedBill.is_fixed)
@@ -206,7 +224,11 @@ router.patch('/:id', async (req: Request, res: Response) => {
         recurrence_day_of_week: updatedBill.recurrence_day_of_week,
         due_date: updatedBill.due_date,
         amount: updatedBill.amount,
-      }).catch((err: any) => console.error('[bills] erro ao regenerar ocorrências:', err.message))
+        installments: updatedBill.installments,
+      })
+        // Baixar o número de parcelas pode deixar a conta já quitada.
+        .then(() => encerrarParceladas(req.params.id))
+        .catch((err: any) => console.error('[bills] erro ao regenerar ocorrências:', err.message))
     }
 
     res.json(updatedBill)

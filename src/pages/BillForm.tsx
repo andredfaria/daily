@@ -27,6 +27,7 @@ interface FormErrors {
   amount?: string
   recurrence_day_of_month?: string
   due_date?: string
+  installments?: string
 }
 
 // Ordem dos campos na tela: o foco vai para o primeiro com erro.
@@ -35,6 +36,7 @@ const CAMPO_DO_ERRO: Record<keyof FormErrors, string> = {
   amount: 'conta-valor',
   recurrence_day_of_month: 'conta-dia',
   due_date: 'conta-vencimento',
+  installments: 'conta-parcelas',
 }
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -339,6 +341,8 @@ const BillForm: React.FC = () => {
   const [dayOfMonth, setDayOfMonth] = useState('')
   const [dayOfWeek, setDayOfWeek] = useState<number>(1)
   const [dueDate, setDueDate] = useState('')
+  const [parcelado, setParcelado] = useState(false)
+  const [parcelas, setParcelas] = useState('')
   const [daysBeforeAlert, setDaysBeforeAlert] = useState(3)
   const [isActive, setIsActive] = useState(true)
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodDraft[]>([])
@@ -364,6 +368,8 @@ const BillForm: React.FC = () => {
       setDayOfMonth(bill.recurrence_day_of_month ? String(bill.recurrence_day_of_month) : '')
       setDayOfWeek(bill.recurrence_day_of_week ?? 1)
       setDueDate(bill.due_date ? String(bill.due_date).slice(0, 10) : '')
+      setParcelado(bill.installments != null)
+      setParcelas(bill.installments != null ? String(bill.installments) : '')
       setDaysBeforeAlert(bill.days_before_alert)
       setIsActive(bill.is_active)
 
@@ -407,6 +413,11 @@ const BillForm: React.FC = () => {
       errs.recurrence_day_of_month = 'Informe um dia entre 1 e 31'
     }
     if (recurrenceType === 'once' && !dueDate) errs.due_date = 'Escolha a data de vencimento'
+    const parsedParcelas = parseNumericInput(parcelas)
+    if (recurrenceType !== 'once' && parcelado &&
+        (parsedParcelas === null || !Number.isInteger(parsedParcelas) || parsedParcelas < 2 || parsedParcelas > 60)) {
+      errs.installments = 'Informe de 2 a 60 vezes'
+    }
     setErrors(errs)
 
     // Foco no primeiro campo com erro, na ordem em que aparecem na tela.
@@ -477,6 +488,7 @@ const BillForm: React.FC = () => {
         recurrence_day_of_month: POR_DIA_DO_MES.includes(recurrenceType) ? (parseNumericInput(dayOfMonth) ?? 1) : undefined,
         recurrence_day_of_week: POR_DIA_DA_SEMANA.includes(recurrenceType) ? dayOfWeek : undefined,
         due_date: recurrenceType === 'once' ? dueDate : undefined,
+        installments: recurrenceType !== 'once' && parcelado ? parseNumericInput(parcelas) : null,
         days_before_alert: daysBeforeAlert,
         is_active: isActive,
       }
@@ -734,6 +746,41 @@ const BillForm: React.FC = () => {
               </div>
             )}
 
+            {recurrenceType !== 'once' && (
+              <div className="space-y-3">
+                <div>
+                  <p id="conta-termina" className="label">Termina</p>
+                  <div role="radiogroup" aria-labelledby="conta-termina" className="grid grid-cols-2 gap-2 sm:max-w-md">
+                    <Opcao ativa={!parcelado} onClick={() => { setParcelado(false); limparErro('installments') }}>
+                      Não termina
+                    </Opcao>
+                    <Opcao ativa={parcelado} onClick={() => setParcelado(true)}>
+                      Depois de algumas vezes
+                    </Opcao>
+                  </div>
+                </div>
+                {parcelado && (
+                  <NumberField
+                    name="conta-parcelas"
+                    label="Quantas vezes"
+                    required
+                    mode="integer"
+                    min={2}
+                    max={60}
+                    placeholder="3"
+                    hint={`Ex.: compra em 3x. Conta a partir do próximo vencimento e se desativa quando a última for paga (ou 30 dias depois do último vencimento).${isEdit ? ' Mudar o número refaz os vencimentos futuros.' : ''}`}
+                    value={parcelas}
+                    onChange={(v) => {
+                      setParcelas(v)
+                      limparErro('installments')
+                    }}
+                    error={errors.installments}
+                    className="sm:max-w-[14rem]"
+                  />
+                )}
+              </div>
+            )}
+
             <div className="border-t border-outline-variant/30 pt-5">
               <p id="conta-antecedencia" className="label">Lembrete no WhatsApp</p>
               <div className="flex flex-wrap items-center gap-3">
@@ -843,6 +890,12 @@ const BillForm: React.FC = () => {
                 <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">event</span>
                 {fraseVencimento(recurrenceType, dayOfMonth, dayOfWeek, dueDate)}
               </li>
+              {recurrenceType !== 'once' && parcelado && (
+                <li className="flex items-start gap-2">
+                  <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">event_repeat</span>
+                  {parseNumericInput(parcelas) ? `${parseNumericInput(parcelas)} vezes, depois se desativa` : 'Número de vezes a definir'}
+                </li>
+              )}
               <li className="flex items-start gap-2">
                 <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">notifications</span>
                 {lembrete}

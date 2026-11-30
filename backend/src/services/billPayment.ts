@@ -1,4 +1,5 @@
 import pool from '../db'
+import { encerrarParceladas } from './occurrenceGenerator'
 import { getTodaySaoPaulo } from './notificationMaterializer'
 
 // Pagamento de conta: marca o vencimento (bill_occurrences) como pago.
@@ -67,7 +68,7 @@ export async function marcarPaga(
   occurrenceId: string, origem: OrigemPagamento, amount?: number | null,
 ): Promise<OcorrenciaPaga> {
   const [rows]: any = await pool.query(
-    `SELECT o.id, b.is_fixed FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id WHERE o.id = ?`,
+    `SELECT o.id, o.bill_id, b.is_fixed FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id WHERE o.id = ?`,
     [occurrenceId]
   )
   if (!rows.length) throw new ErroPagamento('nao_encontrada')
@@ -101,6 +102,10 @@ export async function marcarPaga(
   )
 
   await registrarPagamento(occurrenceId)
+  // Última parcela paga: a conta parcelada fecha na hora, sem esperar o tick
+  // das 0h. Falhar aqui não desfaz o pagamento; o tick tenta de novo.
+  await encerrarParceladas(rows[0].bill_id)
+    .catch((err: any) => console.error('[billPayment] erro ao encerrar parcelada:', err.message))
   return buscar(occurrenceId)
 }
 

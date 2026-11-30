@@ -368,6 +368,16 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
           {bill.is_fixed ? 'Fixa' : 'Variável'}
         </span>
 
+        {bill.installments != null && (
+          <span
+            className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-primary/30 text-primary tabular-nums"
+            title="Conta parcelada: se desativa quando a última parcela for paga"
+          >
+            <span className="material-symbols-outlined text-xs" aria-hidden="true">event_repeat</span>
+            {bill.installments_paid ?? 0}/{bill.installments} pagas
+          </span>
+        )}
+
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
           bill.is_active
             ? 'bg-tertiary/15 text-tertiary'

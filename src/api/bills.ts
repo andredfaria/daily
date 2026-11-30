@@ -14,6 +14,8 @@ export interface CreateBillPayload {
   due_date?: string
   days_before_alert: number
   is_active?: boolean
+  /** Conta parcelada: número de vezes (2 a 60). null = sem fim. */
+  installments?: number | null
 }
 
 export interface UpdateBillPayload extends Partial<CreateBillPayload> {}
