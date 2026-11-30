@@ -11,7 +11,7 @@ import { checkAssetAlerts } from './services/assetAlertService'
 import { syncUserAssets } from './services/assetQuoteSync'
 import { configureWahaWebhook } from './services/waha'
 import { chaveDoTick } from './services/schedulerTick'
-import { completarOcorrencias } from './services/occurrenceGenerator'
+import { completarOcorrencias, encerrarParceladas } from './services/occurrenceGenerator'
 
 function getCurrentDayOfMonthSaoPaulo(): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -93,6 +93,8 @@ async function completarVencimentos(): Promise<void> {
   try {
     const geradas = await completarOcorrencias()
     if (geradas) console.log(`[scheduler] ${geradas} vencimento(s) completado(s)`)
+    // Depois de completar: a última parcela precisa existir para a conta fechar.
+    await encerrarParceladas()
   } catch (err: any) {
     console.error('[scheduler] erro ao completar vencimentos:', err.message)
     void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'vencimentos', error: err.message })

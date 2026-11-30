@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
+import { limitarParcelas, parcelamentoEncerrado } from './contaParcelada'
 
 function lastDayOfMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate()
@@ -75,6 +76,8 @@ interface ContaParaGerar {
   recurrence_day_of_week?: number | null
   due_date?: string | null
   amount: number
+  /** Conta parcelada: total de vencimentos. null/undefined = sem fim. */
+  installments?: number | null
 }
 
 // Datas que o gerador produz hoje, partindo do mês/semana corrente.
@@ -96,7 +99,10 @@ function datasDoGerador(bill: ContaParaGerar): string[] {
 }
 
 // Insere as datas que a conta ainda não tem. Devolve quantas entraram.
-async function inserirDatasQueFaltam(billId: string, targetDates: string[], amount: number): Promise<number> {
+// Conta parcelada não passa do total: as que ela já tem contam como parcelas.
+async function inserirDatasQueFaltam(
+  billId: string, targetDates: string[], amount: number, installments?: number | null,
+): Promise<number> {
   if (!targetDates.length) return 0
 
   const [existing]: any = await pool.query(
@@ -110,7 +116,10 @@ async function inserirDatasQueFaltam(billId: string, targetDates: string[], amou
     })
   )
 
-  const toInsert = targetDates.filter(d => !existingDates.has(d))
+  const toInsert = limitarParcelas(
+    targetDates.filter(d => !existingDates.has(d)),
+    installments, existingDates.size, toDateString(new Date()),
+  )
   if (!toInsert.length) return 0
 
   const values = toInsert.map(d => [uuidv4(), billId, d, amount, new Date(), new Date()])
@@ -123,7 +132,7 @@ async function inserirDatasQueFaltam(billId: string, targetDates: string[], amou
 }
 
 export async function generateOccurrencesForBill(billId: string, bill: ContaParaGerar): Promise<void> {
-  await inserirDatasQueFaltam(billId, datasDoGerador(bill), bill.amount)
+  await inserirDatasQueFaltam(billId, datasDoGerador(bill), bill.amount, bill.installments)
 }
 
 // Quinzenal, trimestral, semestral e anual contam a partir de hoje no
@@ -170,7 +179,7 @@ export function continuarDatas(
 export async function completarOcorrencias(): Promise<number> {
   const [contas]: any = await pool.query(
     `SELECT b.id, b.recurrence_type, b.recurrence_day_of_month, b.recurrence_day_of_week,
-            DATE_FORMAT(b.due_date, '%Y-%m-%d') AS due_date, b.amount,
+            DATE_FORMAT(b.due_date, '%Y-%m-%d') AS due_date, b.amount, b.installments,
             DATE_FORMAT(MAX(o.due_date), '%Y-%m-%d') AS ultima
        FROM bills b
        LEFT JOIN bill_occurrences o ON o.bill_id = b.id
@@ -186,7 +195,7 @@ export async function completarOcorrencias(): Promise<number> {
       const datas = segueCiclo
         ? continuarDatas(conta.recurrence_type, conta.ultima, conta.recurrence_day_of_month, doGerador[doGerador.length - 1] ?? conta.ultima)
         : doGerador
-      total += await inserirDatasQueFaltam(conta.id, datas, Number(conta.amount))
+      total += await inserirDatasQueFaltam(conta.id, datas, Number(conta.amount), conta.installments)
     } catch (err: any) {
       console.error(`[occurrences] erro ao completar bill ${conta.id}:`, err.message)
     }
@@ -202,6 +211,7 @@ export async function regenerateOccurrencesForBill(
     recurrence_day_of_week?: number | null
     due_date?: string | null
     amount: number
+    installments?: number | null
   }
 ): Promise<void> {
   const today = toDateString(new Date())
@@ -225,4 +235,39 @@ export async function aplicarValorDaConta(billId: string, amount: number, isFixe
       WHERE bill_id = ? AND due_date >= ? AND (amount_is_actual = 0 OR ?)`,
     [amount, billId, today, isFixed ? 1 : 0]
   )
+}
+
+/**
+ * Desativa conta parcelada que terminou (`parcelamentoEncerrado`): todas as
+ * parcelas pagas, ou 30 dias depois do último vencimento. Roda no boot, no tick
+ * das 0h e logo depois de marcar uma parcela como paga (com o billId), para a
+ * conta quitada sair da lista na hora. Devolve quantas foram desativadas.
+ */
+export async function encerrarParceladas(billId?: string): Promise<number> {
+  const [contas]: any = await pool.query(
+    `SELECT b.id, b.installments,
+            COUNT(o.id) AS geradas,
+            SUM(o.paid_at IS NOT NULL) AS pagas,
+            DATE_FORMAT(MAX(o.due_date), '%Y-%m-%d') AS ultimo
+       FROM bills b
+       LEFT JOIN bill_occurrences o ON o.bill_id = b.id
+      WHERE b.is_active = 1 AND b.installments IS NOT NULL ${billId ? 'AND b.id = ?' : ''}
+      GROUP BY b.id`,
+    billId ? [billId] : [],
+  )
+
+  const hoje = toDateString(new Date())
+  const encerrar = (contas as any[])
+    .filter((c) => parcelamentoEncerrado({
+      total: Number(c.installments),
+      geradas: Number(c.geradas),
+      pagas: Number(c.pagas ?? 0),
+      ultimoVencimento: c.ultimo,
+    }, hoje))
+    .map((c) => c.id)
+
+  if (!encerrar.length) return 0
+  await pool.query('UPDATE bills SET is_active = 0, updated_at = NOW() WHERE id IN (?)', [encerrar])
+  console.log(`[occurrences] ${encerrar.length} conta(s) parcelada(s) encerrada(s)`)
+  return encerrar.length
 }

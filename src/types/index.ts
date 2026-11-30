@@ -32,6 +32,10 @@ export interface Bill {
   due_date?: string
   days_before_alert: number
   is_active: boolean
+  /** Conta parcelada: repete esse número de vezes e se desativa. null = sem fim. */
+  installments?: number | null
+  /** Só conta parcelada: quantas parcelas já foram pagas. */
+  installments_paid?: number
   created_at: string
   updated_at: string
   payment_methods?: PaymentMethod[]

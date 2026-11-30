@@ -1,3 +1,5 @@
+import { PARCELAS_MIN, PARCELAS_MAX } from './contaParcelada'
+
 /**
  * Regras de validação de uma conta. Ficam aqui, e não na rota, porque POST e
  * PATCH precisam cobrar exatamente as mesmas — antes o POST validava tudo e o
@@ -34,6 +36,7 @@ export interface EstadoConta {
   days_before_alert?: unknown
   is_active?: unknown
   is_fixed?: unknown
+  installments?: unknown
   [outros: string]: unknown
 }
 
@@ -87,6 +90,16 @@ export function validarConta(estado: EstadoConta): string | null {
   if (estado.is_fixed !== undefined && typeof estado.is_fixed !== 'boolean' &&
       estado.is_fixed !== 0 && estado.is_fixed !== 1) {
     return 'is_fixed deve ser booleano'
+  }
+
+  // Parcelas: quantas vezes a conta repete antes de se desativar. Vazio = sem fim.
+  if (!ausente(estado.installments)) {
+    if (!inteiroEntre(estado.installments, PARCELAS_MIN, PARCELAS_MAX)) {
+      return `installments deve ser um inteiro entre ${PARCELAS_MIN} e ${PARCELAS_MAX}`
+    }
+    if (recurrence_type === 'once') {
+      return 'installments não se aplica a conta de uma vez só'
+    }
   }
 
   const exigido = CAMPO_EXIGIDO[recurrence_type as RecurrenceType]
