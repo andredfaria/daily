@@ -63,6 +63,14 @@ export const checklistsApi = {
     return res.data
   },
 
+  // Retoma checklist pausado; com sendNow já manda a enquete de hoje.
+  // sent diz se a enquete de hoje está no WhatsApp; sendError, se o envio falhou
+  // (a retomada vale mesmo assim).
+  resume: async (id: string, sendNow: boolean): Promise<{ checklist: Checklist; sent: boolean; sendError: string | null }> => {
+    const res = await client.post(`/checklists/${id}/resume`, { sendNow })
+    return res.data
+  },
+
   sendNow: async (force = false, checklistId?: string): Promise<void> => {
     await client.post('/checklists/send-now', { force, checklistId })
   },

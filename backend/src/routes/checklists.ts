@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
-import { sendDailyPoll, getTodaySaoPaulo } from '../services/checklistDispatcher'
+import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist } from '../services/checklistDispatcher'
+import { pausadoPorInatividade } from '../services/checklistInactivity'
 import { computeItemStats, computeItemStreaks } from '../services/checklistStats'
 import { computeConsistency, constanciaZerada, PollResumo } from '../services/checklistConsistency'
 import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
@@ -10,21 +11,30 @@ const router = Router()
 
 // -------- Helpers --------
 
+const CAMPOS_CHECKLIST = 'id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, consecutive_misses, created_at, updated_at'
+
+// O contador interno não sai na API; sai só a conclusão "pausado por falta de
+// resposta", que a tela usa para explicar a pausa e oferecer "Retomar".
+function formatarChecklist(row: any) {
+  const { consecutive_misses, ...resto } = row
+  return { ...resto, paused_by_inactivity: pausadoPorInatividade(row.is_active, consecutive_misses) }
+}
+
 async function getAllChecklists(userId: string) {
   const [rows]: any = await pool.query(
-    'SELECT id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, created_at, updated_at FROM checklists WHERE user_id = ? ORDER BY created_at ASC',
+    `SELECT ${CAMPOS_CHECKLIST} FROM checklists WHERE user_id = ? ORDER BY created_at ASC`,
     [userId],
   )
-  return rows as any[]
+  return (rows as any[]).map(formatarChecklist)
 }
 
 async function getChecklistById(id: string, userId: string) {
   const [rows]: any = await pool.query(
-    'SELECT id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, created_at, updated_at FROM checklists WHERE id = ? AND user_id = ?',
+    `SELECT ${CAMPOS_CHECKLIST} FROM checklists WHERE id = ? AND user_id = ?`,
     [id, userId],
   )
   if (!rows.length) return null
-  return rows[0]
+  return formatarChecklist(rows[0])
 }
 
 async function getMostRecentChecklist(userId: string) {
@@ -136,15 +146,13 @@ router.put('/:id', async (req: Request, res: Response) => {
     if (timezone !== undefined) { updates.push('timezone = ?'); values.push(timezone) }
     if (recurrence_type !== undefined) { updates.push('recurrence_type = ?'); values.push(recurrence_type) }
     if (recurrence_days !== undefined) { updates.push('recurrence_days = ?'); values.push(JSON.stringify(recurrence_days)) }
-    if (is_active !== undefined) {
-      updates.push('is_active = ?')
-      values.push(is_active ? 1 : 0)
-      if (is_active) {
-        // Reativação manual: recomeça a contagem de dias sem resposta do zero.
-        updates.push('consecutive_misses = 0')
-        updates.push('last_miss_poll_date = NULL')
-      }
+    // Reativar passa por retomarChecklist (mesma regra do POST /:id/resume);
+    // aqui só a desativação vira coluna.
+    if (is_active === false) {
+      updates.push('is_active = 0')
     }
+
+    if (is_active === true) await retomarChecklist(req.params.id)
 
     const hasChanges = updates.length > 0 || !!items
     if (hasChanges) {
@@ -483,6 +491,43 @@ router.post('/:id/today/mark', async (req: Request, res: Response) => {
     })
   } catch (err: any) {
     console.error('[checklists] POST /:id/today/mark', err)
+    res.status(500).json({ error: 'Erro interno do servidor' })
+  }
+})
+
+// -------- POST /api/checklists/:id/resume - retoma checklist pausado --------
+// Body: { sendNow?: boolean }. Com sendNow, manda a enquete de hoje na hora:
+// a pausa acontece no horário de envio, então quem retoma depois disso só
+// receberia a próxima amanhã. Envio normal (sem force): se a enquete de hoje
+// já saiu, não duplica. Falha no envio não desfaz a retomada.
+router.post('/:id/resume', async (req: Request, res: Response) => {
+  try {
+    const existente = await getChecklistById(req.params.id, req.userId!)
+    if (!existente) return res.status(404).json({ error: 'Checklist não encontrado.' })
+
+    await retomarChecklist(req.params.id)
+
+    let sent = false
+    let sendError: string | null = null
+    if (req.body?.sendNow) {
+      try {
+        await sendDailyPoll(req.params.id, req.userId!)
+        const [polls]: any = await pool.query(
+          'SELECT id FROM checklist_daily_polls WHERE checklist_id = ? AND poll_date = ?',
+          [req.params.id, getTodaySaoPaulo()],
+        )
+        sent = polls.length > 0
+      } catch (err: any) {
+        console.error('[checklists] POST /:id/resume erro no envio:', err.message)
+        sendError = err.message
+      }
+    }
+
+    const checklist = await getChecklistById(req.params.id, req.userId!)
+    checklist.items = await getItems(req.params.id)
+    res.json({ checklist, sent, sendError })
+  } catch (err: any) {
+    console.error('[checklists] POST /:id/resume', err)
     res.status(500).json({ error: 'Erro interno do servidor' })
   }
 })

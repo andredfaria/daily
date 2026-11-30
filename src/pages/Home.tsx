@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { occurrencesApi } from '../api/occurrences'
 import { checklistsApi } from '../api/checklists'
+import { ChecklistsPausadosAviso } from '../components/checklist/ChecklistsPausadosAviso'
+import { useRetomarChecklist } from '../hooks/useRetomarChecklist'
 import { assetsApi } from '../api/assets'
 import { notificationsApi } from '../api/notifications'
 import { expensesApi } from '../api/expenses'
 import wahaApi from '../api/waha'
-import type { BillOccurrence, ChecklistDashboardData, AssetWithQuote, ExpensesResponse } from '../types'
+import type { BillOccurrence, Checklist, ChecklistDashboardData, AssetWithQuote, ExpensesResponse } from '../types'
 import { formatBRL, formatDate, formatRelativeDate, getBillIcon } from '../utils/format'
 import { SkeletonRow } from '../components/ui/Skeleton'
 import { WhatsAppProfileCard, WhatsAppProfile } from '../components/whatsapp/WhatsAppProfileCard'
@@ -66,6 +68,7 @@ const Home: React.FC = () => {
 
   const [occurrences, setOccurrences] = useState<BillOccurrence[]>([])
   const [checklist, setChecklist] = useState<ChecklistDashboardData | null>(null)
+  const [checklists, setChecklists] = useState<Checklist[]>([])
   const [gastos, setGastos] = useState<ExpensesResponse | null>(null)
   const [gastosErro, setGastosErro] = useState(false)
   const [ativos, setAtivos] = useState<AssetWithQuote[]>([])
@@ -84,17 +87,19 @@ const Home: React.FC = () => {
     setProfileError(null)
 
     // allSettled em tudo: o WAHA fora do ar não pode esconder os vencimentos.
-    const [occR, checkR, ativosR, profileR, conexaoR, gastosR] = await Promise.allSettled([
+    const [occR, checkR, ativosR, profileR, conexaoR, gastosR, listaR] = await Promise.allSettled([
       occurrencesApi.upcoming(30),
       checklistsApi.dashboard(),
       assetsApi.list(),
       notificationsApi.getWhatsAppProfile(),
       wahaApi.getStatus(),
       expensesApi.list(mesAtualSaoPaulo()),
+      checklistsApi.get(),
     ])
 
     if (occR.status === 'fulfilled') setOccurrences(occR.value)
     if (checkR.status === 'fulfilled') setChecklist(checkR.value)
+    if (listaR.status === 'fulfilled') setChecklists(listaR.value)
     if (ativosR.status === 'fulfilled') setAtivos(ativosR.value)
     if (gastosR.status === 'fulfilled') {
       setGastos(gastosR.value)
@@ -117,6 +122,8 @@ const Home: React.FC = () => {
   }, [])
 
   useEffect(() => { carregar() }, [carregar])
+
+  const { retomar, retomandoId } = useRetomarChecklist(carregar)
 
   const marcarItem = async (texto: string) => {
     if (!checklist?.checklist || !checklist.today || marcandoItem) return
@@ -197,6 +204,8 @@ const Home: React.FC = () => {
           Minha carteira <span className="material-symbols-outlined text-lg">arrow_forward</span>
         </button>
       </section>
+
+      <ChecklistsPausadosAviso checklists={checklists} retomandoId={retomandoId} onRetomar={retomar} />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principais">
         <button onClick={() => navigate('/ativos/carteira')} className="glass-card rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-colors hover:border-primary/60">

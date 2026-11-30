@@ -9,8 +9,9 @@ interface ChecklistCardProps {
   onDelete: (c: Checklist) => void
   onClearHistory: (c: Checklist) => void
   onSendNow: (c: Checklist) => void
-  onReactivate: (c: Checklist) => void
+  onReactivate: (c: Checklist, enviarAgora: boolean) => void
   sending: boolean
+  reactivating: boolean
 }
 
 const MiniStat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
@@ -23,7 +24,7 @@ const MiniStat: React.FC<{ label: string; value: string }> = ({ label, value }) 
 // Mesmo desenho dos botões de ação do card de Contas: 44px de área de toque.
 const ACAO = 'w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant cursor-pointer disabled:opacity-40'
 
-export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, onEdit, onDelete, onClearHistory, onSendNow, onReactivate, sending }) => {
+export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, onEdit, onDelete, onClearHistory, onSendNow, onReactivate, sending, reactivating }) => {
   const recLabel = RECURRENCE_LABELS[checklist.recurrence_type] ?? 'Todos os dias'
   const customDays = checklist.recurrence_type === 'custom' && checklist.recurrence_days
     ? checklist.recurrence_days.map((d) => DAYS_LABELS[d]).join(', ')
@@ -79,6 +80,13 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
         </span>
       </div>
 
+      {checklist.paused_by_inactivity && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-yellow-400">
+          <span className="material-symbols-outlined text-sm leading-4">info</span>
+          Pausado após 3 dias seguidos sem resposta. Retome para voltar a receber.
+        </p>
+      )}
+
       {/* Frequência de resposta */}
       <div className={`flex items-center justify-around py-3 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-60'}`}>
         <MiniStat label="Semana" value={stats ? `${stats.week_count}/7` : '–/7'} />
@@ -100,7 +108,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
         )}
       </div>
 
-      {/* Ação principal: pausado reativa, ativo envia agora */}
+      {/* Ação principal: pausado retoma (com ou sem envio), ativo envia agora */}
       <div className="mt-4 pt-3 border-t border-outline-variant/30">
         {ativo ? (
           <button onClick={() => onSendNow(checklist)} disabled={sending} className="btn-ghost text-sm w-full justify-center min-h-[44px]">
@@ -112,10 +120,28 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
             Enviar agora
           </button>
         ) : (
-          <button onClick={() => onReactivate(checklist)} className="btn-ghost text-sm w-full justify-center min-h-[44px] text-tertiary">
-            <span className="material-symbols-outlined text-lg">play_circle</span>
-            Reativar
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              onClick={() => onReactivate(checklist, true)}
+              disabled={reactivating}
+              className="btn-primary text-sm flex-1 justify-center min-h-[44px]"
+            >
+              {reactivating ? (
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <span className="material-symbols-outlined text-lg">play_circle</span>
+              )}
+              Retomar e enviar agora
+            </button>
+            <button
+              onClick={() => onReactivate(checklist, false)}
+              disabled={reactivating}
+              className="btn-ghost text-sm justify-center min-h-[44px]"
+              title="Retoma sem enviar; a próxima enquete sai no horário de sempre"
+            >
+              Só retomar
+            </button>
+          </div>
         )}
       </div>
     </div>
