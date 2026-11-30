@@ -62,11 +62,13 @@ const App: React.FC = () => {
                   <Route index element={<Navigate to="lista" replace />} />
                   <Route path="lista" element={<ContasLista />} />
                   {/* Gastos virou página própria; o endereço antigo continua chegando lá. */}
-                  <Route path="gastos" element={<Navigate to="/gastos" replace />} />
+                  <Route path="gastos" element={<Navigate to="/gastos/dia-a-dia" replace />} />
                   <Route path="analise" element={<ContasAnalise />} />
                   <Route path="historico" element={<ContasHistorico />} />
                 </Route>
-                <Route path="/gastos" element={<Gastos />} />
+                {/* Abas pela URL; o mesmo componente atende as duas para não perder o mês aberto. */}
+                <Route path="/gastos" element={<Navigate to="/gastos/dia-a-dia" replace />} />
+                <Route path="/gastos/:aba" element={<Gastos />} />
                 <Route path="/ativos" element={<AtivosShell />}>
                   <Route index element={<Navigate to="carteira" replace />} />
                   <Route path="carteira" element={<AtivosCarteira />} />
