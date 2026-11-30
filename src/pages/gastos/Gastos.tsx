@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import TabNav from '../../components/ui/TabNav'
 import { expensesApi, type DadosGasto } from '../../api/expenses'
 import type { Expense } from '../../types'
 import { formatBRL, formatDate } from '../../utils/format'
@@ -191,7 +192,10 @@ const EdicaoGasto: React.FC<EdicaoProps> = ({ gasto, categorias, onSalvar, onCan
   )
 }
 
+const ABAS = ['dia-a-dia', 'metas'] as const
+
 const Gastos: React.FC = () => {
+  const { aba } = useParams()
   const mesAtual = hojeLocal().slice(0, 7)
   const [mes, setMes] = useState(mesAtual)
   const [gastos, setGastos] = useState<Expense[]>([])
@@ -394,57 +398,70 @@ const Gastos: React.FC = () => {
 
   const nomeMes = formatDate(`${mes}-01`, "MMMM 'de' yyyy").replace(/^./, (c) => c.toUpperCase())
 
+  // Depois de todos os hooks: endereço de aba desconhecida volta para o dia a dia.
+  if (!ABAS.includes(aba as (typeof ABAS)[number])) return <Navigate to="/gastos/dia-a-dia" replace />
+  const emMetas = aba === 'metas'
+
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Anotar */}
-      <form onSubmit={anotar} className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <NumberField
-            label="Valor"
-            required
-            mode="currency"
-            min={0}
-            prefix="R$"
-            placeholder="0,00"
-            value={valor}
-            onChange={setValor}
-          />
-          <div>
-            <label className="label" htmlFor="gasto-descricao">O que foi *</label>
-            <input
-              id="gasto-descricao"
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              maxLength={120}
-              placeholder="Mercado, café, farmácia…"
-              className="input-field"
-            />
-          </div>
-          <SeletorCategoria id="gasto-categoria" valor={categoria} onChange={setCategoria} categorias={categorias} automatica />
-          <div>
-            <label className="label" htmlFor="gasto-dia">Dia</label>
-            <input
-              id="gasto-dia"
-              type="date"
-              value={dia}
-              max={hojeLocal()}
-              onChange={(e) => setDia(e.target.value)}
-              className="input-field"
-            />
-          </div>
-        </div>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-on-surface-variant">
-            Também dá pelo WhatsApp: <code className="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono">/gasto 45 mercado</code>
-          </p>
-          <button type="submit" disabled={salvando} className="btn-primary justify-center w-full sm:w-auto">
-            <span className="material-symbols-outlined text-lg">add</span>
-            {salvando ? 'Anotando…' : 'Anotar gasto'}
-          </button>
-        </div>
-      </form>
+      <TabNav
+        tabs={[
+          { to: '/gastos/dia-a-dia', label: 'Dia a dia', icon: 'receipt_long' },
+          { to: '/gastos/metas', label: 'Metas', icon: 'flag' },
+        ]}
+      />
 
-      {/* Mês */}
+      {/* Anotar */}
+      {!emMetas && (
+        <form onSubmit={anotar} className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <NumberField
+              label="Valor"
+              required
+              mode="currency"
+              min={0}
+              prefix="R$"
+              placeholder="0,00"
+              value={valor}
+              onChange={setValor}
+            />
+            <div>
+              <label className="label" htmlFor="gasto-descricao">O que foi *</label>
+              <input
+                id="gasto-descricao"
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                maxLength={120}
+                placeholder="Mercado, café, farmácia…"
+                className="input-field"
+              />
+            </div>
+            <SeletorCategoria id="gasto-categoria" valor={categoria} onChange={setCategoria} categorias={categorias} automatica />
+            <div>
+              <label className="label" htmlFor="gasto-dia">Dia</label>
+              <input
+                id="gasto-dia"
+                type="date"
+                value={dia}
+                max={hojeLocal()}
+                onChange={(e) => setDia(e.target.value)}
+                className="input-field"
+              />
+            </div>
+          </div>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-on-surface-variant">
+              Também dá pelo WhatsApp: <code className="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono">/gasto 45 mercado</code>
+            </p>
+            <button type="submit" disabled={salvando} className="btn-primary justify-center w-full sm:w-auto">
+              <span className="material-symbols-outlined text-lg">add</span>
+              {salvando ? 'Anotando…' : 'Anotar gasto'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Mês (vale para as duas abas: limite e fins de semana são do mês aberto) */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <button
@@ -468,147 +485,156 @@ const Gastos: React.FC = () => {
           TOTAL {formatBRL(total)}
         </span>
       </div>
-      {!loading && <LimiteGastos total={total} limite={limiteGastos} />}
+      {emMetas && (
+        <>
+          {loading && <SkeletonCard />}
+          {!loading && <LimiteGastos total={total} limite={limiteGastos} />}
 
-      {!loading && (
-        <FinsDeSemanaGastos
-          resumo={finsDeSemana}
-          meta={metaFimDeSemana}
-          inicioDow={inicioFimDeSemana}
-          fimDow={fimFimDeSemana}
-          onSalvar={salvarMetaSemanal}
-        />
+          {!loading && (
+            <FinsDeSemanaGastos
+              resumo={finsDeSemana}
+              meta={metaFimDeSemana}
+              inicioDow={inicioFimDeSemana}
+              fimDow={fimFimDeSemana}
+              onSalvar={salvarMetaSemanal}
+            />
+          )}
+
+          {!loading && metas !== null && (
+            <MetasPeriodoGastos
+              metas={metas}
+              hoje={hojeLocal()}
+              onCriar={criarMeta}
+              onAtualizar={atualizarMeta}
+              onApagar={apagarMeta}
+            />
+          )}
+        </>
       )}
 
-      {!loading && metas !== null && (
-        <MetasPeriodoGastos
-          metas={metas}
-          hoje={hojeLocal()}
-          onCriar={criarMeta}
-          onAtualizar={atualizarMeta}
-          onApagar={apagarMeta}
-        />
-      )}
+      {!emMetas && (
+        <>
+          {/* Por categoria — tocar filtra a lista e o gráfico. */}
+          {gerenciando ? (
+            <GerenciarCategorias categorias={categorias} onMudou={categoriasMudaram} onFechar={() => setGerenciando(false)} />
+          ) : !loading && gastos.length > 0 ? (
+            <PorCategoriaGastos
+              resumo={resumoCategorias}
+              info={(key) => infoCategoria(key, categorias)}
+              cor={corCategoria}
+              mesAnterior={formatDate(`${somarMeses(mes, -1)}-01`, 'MMMM')}
+              diaCorte={Number(hojeLocal().slice(8, 10))}
+              comparar={anteriores !== null}
+              filtro={filtroAtivo}
+              onFiltrar={setFiltro}
+              onGerenciar={() => setGerenciando(true)}
+            />
+          ) : !loading && (
+            <button
+              onClick={() => setGerenciando(true)}
+              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-base">tune</span>
+              Categorias
+            </button>
+          )}
 
-      {/* Por categoria — tocar filtra a lista e o gráfico. */}
-      {gerenciando ? (
-        <GerenciarCategorias categorias={categorias} onMudou={categoriasMudaram} onFechar={() => setGerenciando(false)} />
-      ) : !loading && gastos.length > 0 ? (
-        <PorCategoriaGastos
-          resumo={resumoCategorias}
-          info={(key) => infoCategoria(key, categorias)}
-          cor={corCategoria}
-          mesAnterior={formatDate(`${somarMeses(mes, -1)}-01`, 'MMMM')}
-          diaCorte={Number(hojeLocal().slice(8, 10))}
-          comparar={anteriores !== null}
-          filtro={filtroAtivo}
-          onFiltrar={setFiltro}
-          onGerenciar={() => setGerenciando(true)}
-        />
-      ) : !loading && (
-        <button
-          onClick={() => setGerenciando(true)}
-          className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-base">tune</span>
-          Categorias
-        </button>
-      )}
+          {!loading && gastos.length > 0 && (
+            <DiaADiaGastos
+              resumo={resumo}
+              categoria={filtroAtivo ? infoCategoria(filtroAtivo, categorias).nome : null}
+              diaSelecionado={diaAtivo}
+              onSelecionarDia={setDiaFiltro}
+              categoriasData={categoriasGrafico.map(({ categoria: key, total }) => ({ key, total, nome: infoCategoria(key, categorias).nome, cor: corCategoria(key) }))}
+              serieCategorias={serieCategorias}
+            />
+          )}
 
-      {!loading && gastos.length > 0 && (
-        <DiaADiaGastos
-          resumo={resumo}
-          categoria={filtroAtivo ? infoCategoria(filtroAtivo, categorias).nome : null}
-          diaSelecionado={diaAtivo}
-          onSelecionarDia={setDiaFiltro}
-          categoriasData={categoriasGrafico.map(({ categoria: key, total }) => ({ key, total, nome: infoCategoria(key, categorias).nome, cor: corCategoria(key) }))}
-          serieCategorias={serieCategorias}
-        />
-      )}
+          {diaAtivo && (
+            <button
+              onClick={() => setDiaFiltro(null)}
+              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
+            >
+              <span className="capitalize">Só {formatDate(diaAtivo, "EEEE, dd/MM")}</span>
+              <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+              <span className="sr-only">— mostrar o mês inteiro</span>
+            </button>
+          )}
 
-      {diaAtivo && (
-        <button
-          onClick={() => setDiaFiltro(null)}
-          className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
-        >
-          <span className="capitalize">Só {formatDate(diaAtivo, "EEEE, dd/MM")}</span>
-          <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
-          <span className="sr-only">— mostrar o mês inteiro</span>
-        </button>
-      )}
-
-      {/* Lista */}
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
-        </div>
-      ) : gastos.length === 0 ? (
-        <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-          <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
-          <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h3>
-          <p className="text-sm text-on-surface-variant">
-            Anote acima ou mande <code className="font-mono text-primary">/gasto 45 mercado</code> no WhatsApp.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {porDia(visiveis).map(({ dia: d, itens }) => (
-            <section key={d}>
-              <h3 className="flex items-baseline justify-between gap-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-1.5">
-                <span>{formatDate(d, "EEEE, dd/MM")}</span>
-                <span className="normal-case tabular-nums">{formatBRL(itens.reduce((s, g) => s + g.amount, 0))}</span>
-              </h3>
-              <ul className="glass-card rounded-2xl border border-outline-variant/50 divide-y divide-outline-variant/30">
-                {itens.map((g) => editando === g.id ? (
-                  <EdicaoGasto
-                    key={g.id}
-                    gasto={g}
-                    categorias={categorias}
-                    onSalvar={(dados) => salvarEdicao(g.id, dados)}
-                    onCancelar={() => setEditando(null)}
-                  />
-                ) : (
-                  <li key={g.id} className="flex items-center gap-3 pl-3 pr-1.5 py-1.5">
-                    <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                      <span className="material-symbols-outlined text-lg">{infoCategoria(g.category, categorias).icone}</span>
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm text-on-surface truncate">{g.description}</span>
-                      <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-on-surface-variant">
-                        {infoCategoria(g.category, categorias).nome}
-                        {g.source === 'whatsapp' && (
-                          <span
-                            className="material-symbols-outlined text-xs"
-                            title="Anotado pelo WhatsApp"
-                            aria-label="anotado pelo WhatsApp"
-                            role="img"
-                          >
-                            chat
+          {/* Lista */}
+          {loading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          ) : gastos.length === 0 ? (
+            <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
+              <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
+              <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h3>
+              <p className="text-sm text-on-surface-variant">
+                Anote acima ou mande <code className="font-mono text-primary">/gasto 45 mercado</code> no WhatsApp.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {porDia(visiveis).map(({ dia: d, itens }) => (
+                <section key={d}>
+                  <h3 className="flex items-baseline justify-between gap-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-1.5">
+                    <span>{formatDate(d, "EEEE, dd/MM")}</span>
+                    <span className="normal-case tabular-nums">{formatBRL(itens.reduce((s, g) => s + g.amount, 0))}</span>
+                  </h3>
+                  <ul className="glass-card rounded-2xl border border-outline-variant/50 divide-y divide-outline-variant/30">
+                    {itens.map((g) => editando === g.id ? (
+                      <EdicaoGasto
+                        key={g.id}
+                        gasto={g}
+                        categorias={categorias}
+                        onSalvar={(dados) => salvarEdicao(g.id, dados)}
+                        onCancelar={() => setEditando(null)}
+                      />
+                    ) : (
+                      <li key={g.id} className="flex items-center gap-3 pl-3 pr-1.5 py-1.5">
+                        <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                          <span className="material-symbols-outlined text-lg">{infoCategoria(g.category, categorias).icone}</span>
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm text-on-surface truncate">{g.description}</span>
+                          <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-on-surface-variant">
+                            {infoCategoria(g.category, categorias).nome}
+                            {g.source === 'whatsapp' && (
+                              <span
+                                className="material-symbols-outlined text-xs"
+                                title="Anotado pelo WhatsApp"
+                                aria-label="anotado pelo WhatsApp"
+                                role="img"
+                              >
+                                chat
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                    </span>
-                    <span className="text-sm font-semibold text-on-surface">{formatBRL(g.amount)}</span>
-                    <button
-                      onClick={() => setEditando(g.id)}
-                      className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
-                      aria-label={`Editar gasto ${g.description}`}
-                    >
-                      <span className="material-symbols-outlined text-base">edit</span>
-                    </button>
-                    <button
-                      onClick={() => setApagar(g)}
-                      className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
-                      aria-label={`Excluir gasto ${g.description}`}
-                    >
-                      <span className="material-symbols-outlined text-base">delete</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+                        </span>
+                        <span className="text-sm font-semibold text-on-surface">{formatBRL(g.amount)}</span>
+                        <button
+                          onClick={() => setEditando(g.id)}
+                          className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
+                          aria-label={`Editar gasto ${g.description}`}
+                        >
+                          <span className="material-symbols-outlined text-base">edit</span>
+                        </button>
+                        <button
+                          onClick={() => setApagar(g)}
+                          className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
+                          aria-label={`Excluir gasto ${g.description}`}
+                        >
+                          <span className="material-symbols-outlined text-base">delete</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <Modal
