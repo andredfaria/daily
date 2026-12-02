@@ -8,6 +8,10 @@ export interface DadosGasto {
   description: string
   category?: string
   spent_on: string
+  /** 'purchase' grava na aba Compras; omitted mantém o que já existe. */
+  kind?: 'expense' | 'purchase'
+  product_url?: string | null
+  notes?: string | null
 }
 
 export const expensesApi = {

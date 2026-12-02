@@ -318,6 +318,10 @@ export interface Expense {
   category: string
   spent_on: string
   source: 'whatsapp' | 'app'
+  /** 'purchase' = compra da aba Compras (mesmo gasto, com link e observações). */
+  kind: 'expense' | 'purchase'
+  product_url: string | null
+  notes: string | null
   created_at: string
 }
 
@@ -325,6 +329,8 @@ export interface ExpensesResponse {
   month: string
   total: number
   gastos: Expense[]
+  /** Soma só das compras (kind = 'purchase') do mês. */
+  totalCompras: number
 }
 
 export interface OcorrenciaTop {

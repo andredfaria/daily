@@ -11,6 +11,7 @@ import {
   validarNomeCategoria,
 } from '../services/expenseCategories'
 import { carregarCategorias, chavesOcultas } from '../services/expenseCategoryStore'
+import { validarCompra, type CamposCompra } from '../services/expensePurchase'
 
 const router = Router()
 
@@ -28,7 +29,7 @@ router.get('/', async (req: Request, res: Response) => {
     }
 
     const [rows]: any = await pool.query(
-      `SELECT id, amount, description, category, DATE_FORMAT(spent_on, '%Y-%m-%d') AS spent_on, source, created_at
+      `SELECT id, amount, description, category, DATE_FORMAT(spent_on, '%Y-%m-%d') AS spent_on, source, kind, product_url, notes, created_at
          FROM expenses
         WHERE user_id = ? AND spent_on BETWEEN ? AND ?
         ORDER BY spent_on DESC, created_at DESC`,
@@ -36,7 +37,9 @@ router.get('/', async (req: Request, res: Response) => {
     )
     const gastos = rows.map((r: any) => ({ ...r, amount: Number(r.amount) }))
     const total = Math.round(gastos.reduce((s: number, g: any) => s + g.amount, 0) * 100) / 100
-    res.json({ month: mes, total, gastos })
+    const compras = gastos.filter((g: any) => g.kind === 'purchase')
+    const totalCompras = Math.round(compras.reduce((s: number, g: any) => s + g.amount, 0) * 100) / 100
+    res.json({ month: mes, total, gastos, totalCompras })
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -211,16 +214,20 @@ function validarGasto(
   return { campos }
 }
 
-// POST /api/expenses — { amount, description, category?, spent_on? }
+// POST /api/expenses — { amount, description, category?, spent_on?, kind?, product_url?, notes? }
 router.post('/', async (req: Request, res: Response) => {
   try {
     const v = validarGasto(req.body, false, await carregarCategorias(req.userId!))
     if ('erro' in v) return res.status(400).json({ error: v.erro })
+    const c = validarCompra(req.body)
+    if ('erro' in c) return res.status(400).json({ error: c.erro })
     const { amount, description, category, spent_on } = v.campos
+    const { kind, product_url, notes } = c as CamposCompra
 
     await pool.query(
-      `INSERT INTO expenses (user_id, amount, description, category, spent_on, source) VALUES (?, ?, ?, ?, ?, 'app')`,
-      [req.userId, amount, description, category, spent_on],
+      `INSERT INTO expenses (user_id, amount, description, category, spent_on, source, kind, product_url, notes)
+       VALUES (?, ?, ?, ?, ?, 'app', ?, ?, ?)`,
+      [req.userId, amount, description, category, spent_on, kind ?? 'expense', product_url ?? null, notes ?? null],
     )
     res.status(201).json({ ok: true })
   } catch (err: any) {
@@ -229,12 +236,14 @@ router.post('/', async (req: Request, res: Response) => {
   }
 })
 
-// PATCH /api/expenses/:id — qualquer subconjunto de { amount, description, category, spent_on }
+// PATCH /api/expenses/:id — qualquer subconjunto de { amount, description, category, spent_on, kind, product_url, notes }
 router.patch('/:id', async (req: Request, res: Response) => {
   try {
     const v = validarGasto(req.body, true, await carregarCategorias(req.userId!))
     if ('erro' in v) return res.status(400).json({ error: v.erro })
-    const entradas = Object.entries(v.campos)
+    const c = validarCompra(req.body)
+    if ('erro' in c) return res.status(400).json({ error: c.erro })
+    const entradas = Object.entries({ ...v.campos, ...(c as CamposCompra) })
     if (entradas.length === 0) return res.status(400).json({ error: 'Nada para alterar' })
 
     const [result]: any = await pool.query(

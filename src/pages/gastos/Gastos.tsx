@@ -12,10 +12,11 @@ import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { infoCategoria, type CategoriaGasto } from '../../utils/categoriasGasto'
 import GerenciarCategorias from '../../components/contas/GerenciarCategorias'
+import SeletorCategoria from '../../components/contas/SeletorCategoria'
+import ComprasGastos from '../../components/contas/ComprasGastos'
 import { useCategorias, definirCategorias } from '../../hooks/useCategorias'
 import DiaADiaGastos from '../../components/contas/DiaADiaGastos'
 import { resumoDiario } from '../../utils/gastosDiarios'
-import Select from '../../components/ui/Select'
 import PorCategoriaGastos from '../../components/contas/PorCategoriaGastos'
 import { CORES_CATEGORIA, resumoPorCategoria } from '../../utils/gastosCategorias'
 import FinsDeSemanaGastos from '../../components/contas/FinsDeSemanaGastos'
@@ -79,34 +80,6 @@ function porDia(gastos: Expense[]): Array<{ dia: string; itens: Expense[] }> {
   }
   return grupos
 }
-
-interface SeletorProps {
-  id: string
-  valor: string
-  onChange: (valor: string) => void
-  categorias: CategoriaGasto[]
-  /** Mostra a opção "Automática" (o backend deduz pela descrição). */
-  automatica?: boolean
-}
-
-/** Só categorias visíveis — e a atual, se estiver oculta, para editar gasto antigo sem trocá-la. */
-const SeletorCategoria: React.FC<SeletorProps> = ({ id, valor, onChange, categorias, automatica }) => (
-  <div>
-    <label className="label" htmlFor={id}>Categoria</label>
-    <Select
-      id={id}
-      value={valor}
-      onChange={onChange}
-      placeholder="Automática (pelo nome)"
-      options={[
-        ...(automatica ? [{ value: '', label: 'Automática (pelo nome)', icon: 'auto_awesome' }] : []),
-        ...categorias
-          .filter((c) => !c.oculta || c.key === valor)
-          .map((c) => ({ value: c.key, label: c.nome, icon: c.icone })),
-      ]}
-    />
-  </div>
-)
 
 /** Total por categoria, do maior para o menor. Chave de categoria apagada soma em "outro". */
 function totaisPorCategoria(gastos: Expense[], categorias: CategoriaGasto[]): Array<{ categoria: string; total: number }> {
@@ -192,7 +165,7 @@ const EdicaoGasto: React.FC<EdicaoProps> = ({ gasto, categorias, onSalvar, onCan
   )
 }
 
-const ABAS = ['dia-a-dia', 'metas'] as const
+const ABAS = ['dia-a-dia', 'compras', 'metas'] as const
 
 const Gastos: React.FC = () => {
   const { aba } = useParams()
@@ -287,16 +260,46 @@ const Gastos: React.FC = () => {
     }
   }
 
-  const salvarEdicao = async (id: string, dados: DadosGasto) => {
+  const salvarEdicao = async (id: string, dados: DadosGasto, mensagem = 'Gasto atualizado!') => {
     try {
       await expensesApi.update(id, dados)
-      success('Gasto atualizado!')
+      success(mensagem)
       setEditando(null)
       // Dia trocado pode mudar a ordem, o agrupamento ou até o mês: recarrega.
       carregar()
       return true
     } catch {
       showError('Erro ao salvar gasto.')
+      return false
+    }
+  }
+
+  /** Compra nova na aba Compras: é um gasto com kind = 'purchase'. */
+  const anotarCompra = async (dados: DadosGasto) => {
+    try {
+      await expensesApi.create({ ...dados, kind: 'purchase' })
+      success('Compra salva!')
+      // Compra lançada em outro mês: leva até ele em vez de "sumir" da lista.
+      if (dados.spent_on.slice(0, 7) !== mes) setMes(dados.spent_on.slice(0, 7))
+      else carregar()
+      return true
+    } catch {
+      showError('Erro ao salvar compra.')
+      return false
+    }
+  }
+
+  const apagarCompra = async (id: string) => {
+    try {
+      await expensesApi.delete(id)
+      const alvo = gastos.find((g) => g.id === id)
+      setGastos((prev) => prev.filter((g) => g.id !== id))
+      if (alvo) setTotal((t) => t - alvo.amount)
+      carregarMetas()
+      success('Compra excluída.')
+      return true
+    } catch {
+      showError('Erro ao excluir compra.')
       return false
     }
   }
@@ -401,18 +404,21 @@ const Gastos: React.FC = () => {
   // Depois de todos os hooks: endereço de aba desconhecida volta para o dia a dia.
   if (!ABAS.includes(aba as (typeof ABAS)[number])) return <Navigate to="/gastos/dia-a-dia" replace />
   const emMetas = aba === 'metas'
+  const emCompras = aba === 'compras'
+  const emDiaADia = aba === 'dia-a-dia'
 
   return (
     <div className="space-y-6 animate-fadeIn">
       <TabNav
         tabs={[
           { to: '/gastos/dia-a-dia', label: 'Dia a dia', icon: 'receipt_long' },
+          { to: '/gastos/compras', label: 'Compras', icon: 'shopping_bag' },
           { to: '/gastos/metas', label: 'Metas', icon: 'flag' },
         ]}
       />
 
       {/* Anotar */}
-      {!emMetas && (
+      {emDiaADia && (
         <form onSubmit={anotar} className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <NumberField
@@ -461,7 +467,7 @@ const Gastos: React.FC = () => {
         </form>
       )}
 
-      {/* Mês (vale para as duas abas: limite e fins de semana são do mês aberto) */}
+      {/* Mês (vale para as três abas: limite, compras e metas são do mês aberto) */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <button
@@ -512,7 +518,23 @@ const Gastos: React.FC = () => {
         </>
       )}
 
-      {!emMetas && (
+      {emCompras && (
+        loading ? (
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
+          </div>
+        ) : (
+          <ComprasGastos
+            gastos={gastos}
+            categorias={categorias}
+            hoje={hojeLocal()}
+            onSalvar={(id, dados) => (id ? salvarEdicao(id, dados, 'Compra atualizada!') : anotarCompra(dados))}
+            onApagar={apagarCompra}
+          />
+        )
+      )}
+
+      {emDiaADia && (
         <>
           {/* Por categoria — tocar filtra a lista e o gráfico. */}
           {gerenciando ? (
@@ -600,6 +622,16 @@ const Gastos: React.FC = () => {
                           <span className="block text-sm text-on-surface truncate">{g.description}</span>
                           <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-on-surface-variant">
                             {infoCategoria(g.category, categorias).nome}
+                            {g.kind === 'purchase' && (
+                              <span
+                                className="material-symbols-outlined text-xs"
+                                title="Compra (aba Compras)"
+                                aria-label="compra"
+                                role="img"
+                              >
+                                shopping_bag
+                              </span>
+                            )}
                             {g.source === 'whatsapp' && (
                               <span
                                 className="material-symbols-outlined text-xs"

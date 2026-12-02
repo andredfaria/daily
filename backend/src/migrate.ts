@@ -547,6 +547,17 @@ CREATE TABLE IF NOT EXISTS activity_log (
       await addColumnIfNotExists('bills', 'installments', 'TINYINT UNSIGNED NULL DEFAULT NULL', 'recurrence_day_of_week')
     },
   },
+  {
+    // Compra registrada na aba Compras: é um gasto comum (entra no total e no
+    // Dia a dia) marcado como 'purchase', com link do produto e observações.
+    // Os gastos existentes e os do /gasto continuam 'expense' (default).
+    name: '033_expenses_purchase',
+    run: async () => {
+      await addColumnIfNotExists('expenses', 'kind', "ENUM('expense','purchase') NOT NULL DEFAULT 'expense'", 'source')
+      await addColumnIfNotExists('expenses', 'product_url', 'VARCHAR(500) DEFAULT NULL', 'kind')
+      await addColumnIfNotExists('expenses', 'notes', 'VARCHAR(255) DEFAULT NULL', 'product_url')
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {
