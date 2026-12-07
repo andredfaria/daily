@@ -20,6 +20,7 @@ import { useCategorias } from '../../hooks/useCategorias'
 import { infoCategoria } from '../../utils/categoriasGasto'
 import { rotuloPaga, valorSugeridoDoPagamento } from '../../utils/pagamento'
 import Select from '../../components/ui/Select'
+import { ordenarContas, type OrdemContas } from '../../utils/ordemContas'
 
 // --- Filter types ---
 type RecurrenceFilter = 'all' | RecurrenceType
@@ -452,6 +453,7 @@ const ContasLista: React.FC = () => {
   const [recurrenceFilter, setRecurrenceFilter] = useState<RecurrenceFilter>('all')
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
+  const [ordem, setOrdem] = useState<OrdemContas>('vencimento')
   const categorias = useCategorias()
   // Sem categoria ou de categoria apagada conta como "outro", como na análise.
   const categoriaDaConta = (b: Bill) => infoCategoria(b.category ?? 'outro', categorias).key
@@ -505,7 +507,7 @@ const ContasLista: React.FC = () => {
     }
   }
 
-  const filtered = bills.filter((b) => {
+  const filtered = ordenarContas(bills.filter((b) => {
     const recMatch = recurrenceFilter === 'all' || b.recurrence_type === recurrenceFilter
     const activeMatch =
       activeFilter === 'all' ||
@@ -513,7 +515,7 @@ const ContasLista: React.FC = () => {
       (activeFilter === 'inactive' && !b.is_active)
     const categoryMatch = categoryFilter === 'all' || categoriaDaConta(b) === categoryFilter
     return recMatch && activeMatch && categoryMatch
-  })
+  }), ordem)
 
   const totalAmount = filtered.reduce((s, b) => s + valorDoMes(b), 0)
 
@@ -542,6 +544,11 @@ const ContasLista: React.FC = () => {
   const categoryFilters: { value: CategoryFilter; label: string; icon?: string }[] = [
     { value: 'all', label: 'Categorias', icon: 'category' },
     ...categorias.filter((c) => usadas.has(c.key)).map((c) => ({ value: c.key, label: c.nome, icon: c.icone })),
+  ]
+
+  const ordens: { value: OrdemContas; label: string; icon?: string }[] = [
+    { value: 'vencimento', label: 'Por vencimento', icon: 'event' },
+    { value: 'cadastro', label: 'Mais recentes', icon: 'schedule' },
   ]
 
   const activeFilters: { value: ActiveFilter; label: string }[] = [
@@ -602,6 +609,16 @@ const ContasLista: React.FC = () => {
           onChange={setCategoryFilter}
           ativo={categoryFilter !== 'all'}
           options={categoryFilters}
+        />
+
+        {/* Ordem da lista */}
+        <Select
+          variant="chip"
+          aria-label="Ordenar contas"
+          value={ordem}
+          onChange={setOrdem}
+          ativo={ordem !== 'vencimento'}
+          options={ordens}
         />
 
         <span className="text-xs text-on-surface-variant ml-auto">
