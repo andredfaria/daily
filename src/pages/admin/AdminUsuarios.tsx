@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getUsuariosAdmin } from '../../api/admin'
+import { apagarUsuariosVazios, getUsuariosAdmin } from '../../api/admin'
+import Modal from '../../components/ui/Modal'
+import { useAuth } from '../../context/AuthContext'
+import { useToast } from '../../context/ToastContext'
 import { tempoRelativo } from '../../utils/atividade'
 import type { UsuarioAdmin } from '../../types'
 
@@ -15,12 +18,21 @@ const SeloFalhas: React.FC<{ n: number }> = ({ n }) =>
     </span>
   ) : null
 
+const SeloVazio: React.FC = () => (
+  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-container-high text-on-surface-variant">vazio</span>
+)
+
 const AdminUsuarios: React.FC = () => {
   const navigate = useNavigate()
   const [lista, setLista] = useState<UsuarioAdmin[] | null>(null)
   const [erro, setErro] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+  const [digitado, setDigitado] = useState('')
+  const [apagando, setApagando] = useState(false)
+  const toast = useToast()
+  const { user } = useAuth()
 
-  useEffect(() => {
+  const carregar = useCallback(() => {
     getUsuariosAdmin()
       .then((l) =>
         setLista(
@@ -30,6 +42,35 @@ const AdminUsuarios: React.FC = () => {
       .catch(() => setErro(true))
   }, [])
 
+  useEffect(carregar, [carregar])
+
+  // Admin e a própria conta nunca entram no lote (o servidor também recusa).
+  const vazios = (lista ?? []).filter((u) => !!u.vazio && !u.is_admin && u.id !== user?.id)
+  const confirmado = digitado.trim().toUpperCase() === 'APAGAR'
+
+  const fecharConfirmacao = () => {
+    if (apagando) return
+    setConfirmando(false)
+    setDigitado('')
+  }
+
+  const apagarVazios = async () => {
+    if (!confirmado || !vazios.length) return
+    setApagando(true)
+    try {
+      const { apagados, pulados } = await apagarUsuariosVazios(vazios.map((u) => u.id))
+      const msg = `${apagados} ${apagados === 1 ? 'usuário apagado' : 'usuários apagados'}`
+      toast.success(pulados ? `${msg}; ${pulados} já não estavam vazios e ficaram.` : `${msg}.`)
+      setConfirmando(false)
+      setDigitado('')
+      carregar()
+    } catch (e: any) {
+      toast.error(e?.response?.data?.error ?? 'Não foi possível apagar os usuários.')
+    } finally {
+      setApagando(false)
+    }
+  }
+
   if (erro) return <p className="text-sm text-error text-center py-8">Não foi possível carregar os usuários.</p>
   if (!lista) return <p className="text-sm text-on-surface-variant text-center py-8">Carregando…</p>
   if (lista.length === 0) return <p className="text-sm text-on-surface-variant text-center py-8">Nenhum usuário.</p>
@@ -38,6 +79,18 @@ const AdminUsuarios: React.FC = () => {
 
   return (
     <>
+      {vazios.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3">
+          <p className="text-sm text-on-surface-variant">
+            <strong className="text-on-surface">{vazios.length}</strong>{' '}
+            {vazios.length === 1 ? 'usuário vazio' : 'usuários vazios'}: sem nenhum dado e sem acesso há mais de 7 dias.
+          </p>
+          <button onClick={() => setConfirmando(true)} className="btn-danger">
+            <span className="material-symbols-outlined text-[18px]">delete_sweep</span>Apagar vazios
+          </button>
+        </div>
+      )}
+
       {/* Celular: cartões */}
       <ul className="space-y-2 md:hidden">
         {lista.map((u) => (
@@ -49,6 +102,7 @@ const AdminUsuarios: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-medium text-on-surface">{u.name ?? 'Sem nome'}</span>
                 {!!u.is_admin && <SeloVoce />}
+                {!!u.vazio && !u.is_admin && <SeloVazio />}
                 <SeloFalhas n={u.falhas_30d} />
               </div>
               <div className="text-xs text-on-surface-variant">{u.whatsapp_number}</div>
@@ -79,6 +133,7 @@ const AdminUsuarios: React.FC = () => {
                 <td className="p-3 text-on-surface">
                   <span className="mr-2">{u.name ?? 'Sem nome'}</span>
                   {!!u.is_admin && <SeloVoce />}
+                  {!!u.vazio && !u.is_admin && <SeloVazio />}
                 </td>
                 <td className="p-3 text-on-surface-variant">{u.whatsapp_number}</td>
                 <td className="p-3 text-on-surface-variant">{u.ultimo_acesso ? tempoRelativo(u.ultimo_acesso) : 'nunca'}</td>
@@ -90,6 +145,37 @@ const AdminUsuarios: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Modal
+        isOpen={confirmando}
+        onClose={fecharConfirmacao}
+        onConfirm={apagarVazios}
+        variant="danger"
+        icon="delete_sweep"
+        title={`Apagar ${vazios.length} ${vazios.length === 1 ? 'usuário vazio' : 'usuários vazios'}?`}
+        description="Saem do sistema com sessões e histórico de atividade. Não dá para desfazer; se alguém entrar de novo, começa do zero."
+        confirmLabel="Apagar todos"
+        confirmDisabled={!confirmado}
+        loading={apagando}
+      >
+        <ul className="max-h-40 overflow-y-auto text-sm text-on-surface-variant space-y-1 mb-3">
+          {vazios.map((u) => (
+            <li key={u.id}>
+              <span className="text-on-surface">{u.name ?? 'Sem nome'}</span> · {u.whatsapp_number}
+            </li>
+          ))}
+        </ul>
+        <label className="block text-sm text-on-surface-variant">
+          Digite <strong className="text-on-surface">APAGAR</strong> para confirmar
+          <input
+            autoFocus
+            value={digitado}
+            onChange={(e) => setDigitado(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && apagarVazios()}
+            className="mt-2 w-full min-h-[44px] px-3 rounded-xl bg-surface-container text-on-surface"
+          />
+        </label>
+      </Modal>
     </>
   )
 }

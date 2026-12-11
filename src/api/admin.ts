@@ -12,3 +12,10 @@ export const getUsuarioAdmin = async (id: string): Promise<UsuarioAdminDetalhe> 
 
 export const getAtividade = async (filtros: FiltrosAtividade = {}): Promise<PaginaAtividade> =>
   (await client.get<PaginaAtividade>('/admin/activity', { params: { limite: 50, ...filtros } })).data
+
+export const apagarUsuarioAdmin = async (id: string): Promise<void> => {
+  await client.delete(`/admin/users/${encodeURIComponent(id)}`)
+}
+
+export const apagarUsuariosVazios = async (ids: string[]): Promise<{ apagados: number; pulados: number }> =>
+  (await client.post<{ apagados: number; pulados: number }>('/admin/users/apagar-vazios', { ids })).data

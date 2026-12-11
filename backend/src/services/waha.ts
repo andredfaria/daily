@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { registrarAtividade, eventoDeEnvio, ContextoEnvio } from './activityLog'
+import { registrarAtividade, eventoDeEnvio, destinoDoEnvio, ContextoEnvio } from './activityLog'
 
 export type { ContextoEnvio }
 
@@ -95,15 +95,16 @@ export async function sendWhatsAppText(
   text: string,
   ctx?: ContextoEnvio,
 ): Promise<{ id: string | null }> {
+  let chatId: string | undefined
   try {
-    const chatId = await resolveWhatsAppChatId(phone)
+    chatId = await resolveWhatsAppChatId(phone)
     const session = process.env.WAHA_SESSION || 'default'
     const { data } = await wahaClient().post('/api/sendText', { session, chatId, text })
     const resultado = { id: data.id ?? data.key?.id ?? null }
-    void registrarAtividade(eventoDeEnvio(ctx, text, resultado))
+    void registrarAtividade(eventoDeEnvio(ctx, text, resultado, destinoDoEnvio(phone, chatId)))
     return resultado
   } catch (erro) {
-    void registrarAtividade(eventoDeEnvio(ctx, text, { erro }))
+    void registrarAtividade(eventoDeEnvio(ctx, text, { erro }, destinoDoEnvio(phone, chatId)))
     throw erro
   }
 }
@@ -122,10 +123,10 @@ export async function sendTextToChat(
     const session = process.env.WAHA_SESSION || 'default'
     const { data } = await wahaClient().post('/api/sendText', { session, chatId, text })
     const resultado = { id: data?.id ?? data?.key?.id ?? null }
-    void registrarAtividade(eventoDeEnvio(ctx, text, resultado, { chatId }))
+    void registrarAtividade(eventoDeEnvio(ctx, text, resultado, destinoDoEnvio(chatId)))
     return resultado
   } catch (erro) {
-    void registrarAtividade(eventoDeEnvio(ctx, text, { erro }, { chatId }))
+    void registrarAtividade(eventoDeEnvio(ctx, text, { erro }, destinoDoEnvio(chatId)))
     throw erro
   }
 }
@@ -149,8 +150,9 @@ export async function sendWhatsAppOtpButton(
   // O texto logado não contém o código; o tipo 'otp' ainda mascara por garantia.
   const ctxOtp: ContextoEnvio = { ...ctx, tipo: 'otp' }
   const textoLog = 'Seu código de acesso Rotina (botão copiar)'
+  let chatId: string | undefined
   try {
-    const chatId = await resolveWhatsAppChatId(phone)
+    chatId = await resolveWhatsAppChatId(phone)
     const session = process.env.WAHA_SESSION || 'default'
     const { data } = await wahaClient().post('/api/sendButtons', {
       session,
@@ -166,10 +168,10 @@ export async function sendWhatsAppOtpButton(
       ],
     })
     const resultado = { id: data.id ?? data.key?.id ?? null }
-    void registrarAtividade(eventoDeEnvio(ctxOtp, textoLog, resultado))
+    void registrarAtividade(eventoDeEnvio(ctxOtp, textoLog, resultado, destinoDoEnvio(phone, chatId)))
     return resultado
   } catch (erro) {
-    void registrarAtividade(eventoDeEnvio(ctxOtp, textoLog, { erro }))
+    void registrarAtividade(eventoDeEnvio(ctxOtp, textoLog, { erro }, destinoDoEnvio(phone, chatId)))
     throw erro
   }
 }
@@ -181,8 +183,9 @@ export async function sendWhatsAppPoll(
   ctx?: ContextoEnvio,
 ): Promise<{ id: string | null }> {
   const textoLog = name + ' | ' + options.join(', ')
+  let chatId: string | undefined
   try {
-    const chatId = await resolveWhatsAppChatId(phone)
+    chatId = await resolveWhatsAppChatId(phone)
     const session = process.env.WAHA_SESSION || 'default'
     const { data } = await wahaClient().post('/api/sendPoll', {
       session,
@@ -194,10 +197,10 @@ export async function sendWhatsAppPoll(
       },
     })
     const resultado = { id: data.id ?? data.key?.id ?? null }
-    void registrarAtividade(eventoDeEnvio(ctx, textoLog, resultado))
+    void registrarAtividade(eventoDeEnvio(ctx, textoLog, resultado, destinoDoEnvio(phone, chatId)))
     return resultado
   } catch (erro) {
-    void registrarAtividade(eventoDeEnvio(ctx, textoLog, { erro }))
+    void registrarAtividade(eventoDeEnvio(ctx, textoLog, { erro }, destinoDoEnvio(phone, chatId)))
     throw erro
   }
 }

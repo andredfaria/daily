@@ -11,6 +11,8 @@ interface ModalProps {
   cancelLabel?: string
   variant?: 'danger' | 'default'
   loading?: boolean
+  /** Trava só o botão de confirmar (ex.: até digitar a confirmação). */
+  confirmDisabled?: boolean
   /** Ícone material do topo; o padrão segue a variante. */
   icon?: string
   /** Conteúdo extra entre a descrição e os botões (ex.: um campo). */
@@ -27,6 +29,7 @@ const Modal: React.FC<ModalProps> = ({
   cancelLabel = 'Cancelar',
   variant = 'default',
   loading = false,
+  confirmDisabled = false,
   icon,
   children,
 }) => {
@@ -90,7 +93,7 @@ const Modal: React.FC<ModalProps> = ({
           </button>
           <button
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             className={variant === 'danger' ? 'btn-danger' : 'btn-primary'}
           >
             {loading && (

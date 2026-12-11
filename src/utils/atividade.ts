@@ -1,4 +1,4 @@
-import type { StatusAtividade } from '../types'
+import type { LinhaAtividade, StatusAtividade } from '../types'
 
 
 
@@ -27,6 +27,7 @@ const KINDS: Record<string, string> = {
   acesso: 'Acessou o app',
   comando: 'Comando do WhatsApp',
   erro_api: 'Erro de API',
+  usuario_apagado: 'Apagou usuário',
 }
 
 const MSG_REFS: Record<string, string> = {
@@ -48,6 +49,7 @@ export function rotuloAtividade(kind: string, ref: string | null): string {
     if (!ref) return 'Mensagem enviada'
     return MSG_REFS[ref] ?? ref
   }
+  if (kind === 'usuario_apagado') return ref ? `Apagou o usuário ${ref}` : 'Apagou um usuário'
   if (kind === 'erro_tick') return ref ? `Erro do agendador (${ref})` : 'Erro do agendador'
   return KINDS[kind] ?? kind
 }
@@ -56,4 +58,25 @@ export function corStatus(status: StatusAtividade | string): 'ok' | 'erro' | 'av
   if (status === 'ok') return 'ok'
   if (status === 'falha') return 'erro'
   return 'aviso'
+}
+
+// "5535991404064" → "+55 35 99140-4064"; LID e formatos fora do padrão BR saem como vieram.
+export function formatarNumeroWhats(numero: string): string {
+  if (/@lid$/.test(numero)) return `LID ${numero.replace(/@lid$/, '')}`
+  const d = numero.replace(/@c\.us$/, '').replace(/\D/g, '')
+  const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d)
+  if (m) return `+55 ${m[1]} ${m[2]}-${m[3]}`
+  return d ? `+${d}` : numero
+}
+
+/**
+ * Número para onde o envio foi tentado. Linhas novas trazem `destino` no meta;
+ * as antigas caem no número atual do usuário (pode ter mudado desde então).
+ */
+export function destinoDaAtividade(item: Pick<LinhaAtividade, 'kind' | 'meta' | 'user_whatsapp'>): string | null {
+  if (item.kind !== 'msg_enviada') return null
+  const meta = item.meta ?? {}
+  const bruto = meta.chatId ?? meta.destino
+  if (typeof bruto === 'string' && bruto) return formatarNumeroWhats(bruto)
+  return item.user_whatsapp ? formatarNumeroWhats(item.user_whatsapp) : null
 }

@@ -1,7 +1,7 @@
 import pool from '../db'
 
 /** Variantes do número com e sem o 9º dígito (55 + DDD + 8 ou 9 dígitos). */
-function variantes(numero: string): string[] {
+export function variantes(numero: string): string[] {
   const d = (numero || '').replace(/\D/g, '')
   if (!d) return []
   const out = [d]
@@ -28,6 +28,21 @@ export function decidirAcessoAdmin(user: { is_admin: number | boolean } | null):
   return !!user && !!user.is_admin
 }
 
+/**
+ * Por que o admin não pode apagar este usuário, ou null se pode. Nunca a si
+ * mesmo (perderia o acesso no meio do clique) nem outro admin: tire o
+ * is_admin antes, de propósito, no banco.
+ */
+export function motivoParaNaoApagar(
+  alvo: { id: string; is_admin: number | boolean } | null,
+  euId: string,
+): { status: number; erro: string } | null {
+  if (!alvo) return { status: 404, erro: 'Usuário não encontrado' }
+  if (alvo.id === euId) return { status: 400, erro: 'Você não pode apagar a própria conta por aqui' }
+  if (alvo.is_admin) return { status: 400, erro: 'Não é possível apagar outro administrador' }
+  return null
+}
+
 const TTL_MS = 60_000
 const cache = new Map<string, { valor: boolean; expira: number }>()
 
@@ -42,4 +57,18 @@ export async function usuarioEhAdmin(userId: string): Promise<boolean> {
   const valor = decidirAcessoAdmin(rows[0] ?? null)
   cache.set(userId, { valor, expira: agora + TTL_MS })
   return valor
+}
+
+export const MAX_APAGAR_LOTE = 200
+
+/**
+ * Lê a lista de ids da exclusão em lote: só strings não vazias, sem repetir,
+ * no máximo MAX_APAGAR_LOTE. Devolve null quando o corpo não serve.
+ */
+export function lerIdsDoLote(corpo: unknown): string[] | null {
+  const ids = (corpo as any)?.ids
+  if (!Array.isArray(ids)) return null
+  const limpos = [...new Set(ids.filter((v): v is string => typeof v === 'string').map(v => v.trim()).filter(Boolean))]
+  if (!limpos.length || limpos.length > MAX_APAGAR_LOTE) return null
+  return limpos
 }

@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { getUsuarioAdmin } from '../../api/admin'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { apagarUsuarioAdmin, getUsuarioAdmin } from '../../api/admin'
+import Modal from '../../components/ui/Modal'
+import { useAuth } from '../../context/AuthContext'
+import { useToast } from '../../context/ToastContext'
 import FeedAtividade from '../../components/admin/FeedAtividade'
 import { SeloVoce } from './AdminUsuarios'
 import { tempoRelativo } from '../../utils/atividade'
@@ -26,6 +29,31 @@ const AdminUsuario: React.FC = () => {
   const [u, setU] = useState<UsuarioAdminDetalhe | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [tipo, setTipo] = useState('')
+  const [confirmando, setConfirmando] = useState(false)
+  const [digitado, setDigitado] = useState('')
+  const [apagando, setApagando] = useState(false)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { user } = useAuth()
+
+  const fecharConfirmacao = () => {
+    if (apagando) return
+    setConfirmando(false)
+    setDigitado('')
+  }
+
+  const apagar = async () => {
+    if (!u || digitado.trim().toUpperCase() !== 'APAGAR') return
+    setApagando(true)
+    try {
+      await apagarUsuarioAdmin(u.id)
+      toast.success(`${u.name ?? 'Usuário'} foi apagado.`)
+      navigate('/admin/usuarios', { replace: true })
+    } catch (e: any) {
+      toast.error(e?.response?.data?.error ?? 'Não foi possível apagar o usuário.')
+      setApagando(false)
+    }
+  }
 
   useEffect(() => {
     setU(null)
@@ -102,6 +130,43 @@ const AdminUsuario: React.FC = () => {
         </div>
         <FeedAtividade filtros={{ user_id: u.id, ...(tipo ? { kind: tipo } : {}) }} mostrarUsuario={false} />
       </section>
+
+      {!u.is_admin && u.id !== user?.id && (
+        <section className="rounded-xl border border-error/40 p-4 space-y-2">
+          <h2 className="text-sm font-semibold text-error">Apagar usuário</h2>
+          <p className="text-xs text-on-surface-variant">
+            Remove a conta e tudo que é dela: contas e pagamentos, gastos, categorias, metas, checklists, ativos,
+            sessões e o histórico de atividade. Não dá para desfazer.
+          </p>
+          <button onClick={() => setConfirmando(true)} className="btn-danger">
+            <span className="material-symbols-outlined text-[18px]">delete_forever</span>Apagar usuário
+          </button>
+        </section>
+      )}
+
+      <Modal
+        isOpen={confirmando}
+        onClose={fecharConfirmacao}
+        onConfirm={apagar}
+        variant="danger"
+        icon="delete_forever"
+        title={`Apagar ${u.name ?? 'este usuário'}?`}
+        description={`Tudo que está vinculado a ${u.whatsapp_number} sai do sistema para sempre. Se a pessoa entrar de novo, começa do zero.`}
+        confirmLabel="Apagar tudo"
+        confirmDisabled={digitado.trim().toUpperCase() !== 'APAGAR'}
+        loading={apagando}
+      >
+        <label className="block text-sm text-on-surface-variant">
+          Digite <strong className="text-on-surface">APAGAR</strong> para confirmar
+          <input
+            autoFocus
+            value={digitado}
+            onChange={(e) => setDigitado(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && apagar()}
+            className="mt-2 w-full min-h-[44px] px-3 rounded-xl bg-surface-container text-on-surface"
+          />
+        </label>
+      </Modal>
     </div>
   )
 }

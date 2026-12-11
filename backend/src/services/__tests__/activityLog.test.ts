@@ -12,6 +12,7 @@ import {
   eventoDeEnvio,
   eventoDeComando,
   rotaNormalizada,
+  destinoDoEnvio,
 } from '../activityLog'
 
 jest.mock('../../db', () => ({
@@ -151,5 +152,20 @@ describe('mascararDadosPagamento', () => {
     expect(eventoDeEnvio({ tipo: 'lembrete_conta' }, t, { id: null }).detail).toBe('PIX — E-mail: ******')
     expect(eventoDeEnvio({ tipo: 'reenvio' }, t, { id: null }).detail).toBe('PIX — E-mail: ******')
     expect(eventoDeEnvio({ tipo: 'outro' }, t, { id: null }).detail).toBe(t)
+  })
+})
+
+describe('destinoDoEnvio', () => {
+  it('guarda só o número quando o envio nem chegou a resolver o chat', () => {
+    expect(destinoDoEnvio('5535991404064')).toEqual({ destino: '5535991404064' })
+  })
+  it('guarda o chatId quando a checagem trocou a grafia', () => {
+    expect(destinoDoEnvio('5535991404064', '553591404064@c.us'))
+      .toEqual({ destino: '5535991404064', chatId: '553591404064@c.us' })
+  })
+  it('vai para o meta da falha', () => {
+    const ev = eventoDeEnvio({ tipo: 'enquete' }, 'x', { erro: new Error('boom') }, destinoDoEnvio('5535991404064'))
+    expect(ev.status).toBe('falha')
+    expect(ev.meta).toEqual({ destino: '5535991404064' })
   })
 })

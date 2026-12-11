@@ -408,6 +408,7 @@ export interface LinhaAtividade {
   id: number
   user_id: string | null
   user_name: string | null
+  user_whatsapp: string | null
   kind: string
   status: StatusAtividade
   ref: string | null
@@ -433,6 +434,8 @@ export interface UsuarioAdmin {
   gastos_mes: number
   ativos: number
   checklists: number
+  /** Sem nenhum dado e parado há 7 dias: candidato à limpeza em lote. */
+  vazio: number | boolean
 }
 
 export interface SessaoAdmin {

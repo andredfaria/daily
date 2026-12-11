@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getVisaoGeral } from '../../api/admin'
 import { StatCard } from '../../components/ui/StatCard'
 import { SeloStatus } from '../../components/admin/FeedAtividade'
-import { rotuloAtividade, tempoRelativo } from '../../utils/atividade'
+import { destinoDaAtividade, rotuloAtividade, tempoRelativo } from '../../utils/atividade'
 import type { VisaoGeralAdmin } from '../../types'
 
 const AdminGeral: React.FC = () => {
@@ -75,6 +75,9 @@ const AdminGeral: React.FC = () => {
                   <span className="text-sm font-medium text-on-surface">{rotuloAtividade(f.kind, f.ref)}</span>
                   <SeloStatus status={f.status} />
                 </div>
+                {destinoDaAtividade(f) && (
+                  <p className="text-xs text-on-surface-variant mt-1 tabular-nums">para {destinoDaAtividade(f)}</p>
+                )}
                 {(f.error || f.detail) && (
                   <p className="text-xs text-on-surface-variant mt-1 break-words line-clamp-2">{f.error ?? f.detail}</p>
                 )}

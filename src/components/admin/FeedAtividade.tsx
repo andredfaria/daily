@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { getAtividade } from '../../api/admin'
-import { corStatus, rotuloAtividade } from '../../utils/atividade'
+import { corStatus, destinoDaAtividade, rotuloAtividade } from '../../utils/atividade'
 import type { FiltrosAtividade, LinhaAtividade } from '../../types'
 
 const SELO: Record<'ok' | 'erro' | 'aviso', { texto: string; classe: string }> = {
@@ -28,6 +28,7 @@ const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ it
   const texto = [item.error, item.detail].filter(Boolean).join('\n\n')
   const meta = item.meta && Object.keys(item.meta).length > 0 ? JSON.stringify(item.meta, null, 2) : ''
   const temDetalhe = !!texto || !!meta
+  const destino = destinoDaAtividade(item)
   return (
     <li className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest">
       <button
@@ -41,8 +42,11 @@ const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ it
         {mostrarUsuario && (
           <span className="text-sm text-on-surface sm:w-32 flex-shrink-0 truncate">{item.user_name ?? '—'}</span>
         )}
-        <span className="text-sm font-medium text-on-surface flex-1 min-w-0 truncate">
-          {rotuloAtividade(item.kind, item.ref)}
+        <span className="flex-1 min-w-0 flex flex-col">
+          <span className="text-sm font-medium text-on-surface truncate">{rotuloAtividade(item.kind, item.ref)}</span>
+          {destino && (
+            <span className="text-xs text-on-surface-variant tabular-nums truncate">para {destino}</span>
+          )}
         </span>
         <span className="flex items-center gap-2">
           <SeloStatus status={item.status} />

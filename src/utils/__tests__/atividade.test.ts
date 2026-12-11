@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tempoRelativo, rotuloAtividade, corStatus } from '../atividade'
+import { tempoRelativo, rotuloAtividade, corStatus, formatarNumeroWhats, destinoDaAtividade } from '../atividade'
 
 const agora = new Date('2026-11-19T12:00:00.000Z')
 const antes = (ms: number) => new Date(agora.getTime() - ms).toISOString()
@@ -29,4 +29,28 @@ describe('corStatus', () => {
   it('ok', () => expect(corStatus('ok')).toBe('ok'))
   it('falha', () => expect(corStatus('falha')).toBe('erro'))
   it('ignorado', () => expect(corStatus('ignorado')).toBe('aviso'))
+})
+
+describe('formatarNumeroWhats', () => {
+  it('formata celular com e sem o 9', () => {
+    expect(formatarNumeroWhats('5535991404064')).toBe('+55 35 99140-4064')
+    expect(formatarNumeroWhats('553591404064@c.us')).toBe('+55 35 9140-4064')
+  })
+  it('marca LID', () => {
+    expect(formatarNumeroWhats('51810291171433@lid')).toBe('LID 51810291171433')
+  })
+})
+
+describe('destinoDaAtividade', () => {
+  const base = { kind: 'msg_enviada', meta: null, user_whatsapp: null }
+  it('prefere o chatId usado no envio', () => {
+    expect(destinoDaAtividade({ ...base, meta: { destino: '5535991404064', chatId: '553591404064@c.us' } }))
+      .toBe('+55 35 9140-4064')
+  })
+  it('cai no número do usuário em linha antiga', () => {
+    expect(destinoDaAtividade({ ...base, user_whatsapp: '5535991404064' })).toBe('+55 35 99140-4064')
+  })
+  it('ignora o que não é envio', () => {
+    expect(destinoDaAtividade({ ...base, kind: 'erro_api', user_whatsapp: '5535991404064' })).toBeNull()
+  })
 })

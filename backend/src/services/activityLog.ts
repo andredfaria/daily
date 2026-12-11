@@ -2,7 +2,7 @@ import pool from '../db'
 
 export const KINDS_ATIVIDADE = [
   'login', 'login_falha', 'otp_pedido', 'logout', 'acesso',
-  'msg_enviada', 'comando', 'erro_api', 'erro_tick',
+  'msg_enviada', 'comando', 'erro_api', 'erro_tick', 'usuario_apagado',
 ] as const
 
 export type KindAtividade = typeof KINDS_ATIVIDADE[number]
@@ -67,6 +67,14 @@ export function nomeDoComando(texto: string): string | null {
 export function normalizarUserId(id: string | null | undefined): string | null {
   if (!id || id === '__service__') return null
   return id
+}
+
+/**
+ * Para onde o envio foi tentado, para o painel admin: o número como estava
+ * gravado e, se a checagem chegou a resolver, o chatId usado (com ou sem o 9).
+ */
+export function destinoDoEnvio(numero: string, chatId?: string): Record<string, unknown> {
+  return chatId && chatId !== numero ? { destino: numero, chatId } : { destino: numero }
 }
 
 /** Monta o evento de um envio. O texto do OTP nunca vai inteiro para o log. */

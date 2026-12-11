@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express'
 import pool from '../db'
-import { KINDS_ATIVIDADE } from '../services/activityLog'
+import type { PoolConnection } from 'mysql2/promise'
+import { KINDS_ATIVIDADE, registrarAtividade } from '../services/activityLog'
+import { lerIdsDoLote, motivoParaNaoApagar, variantes } from '../services/adminAccess'
 import { inicioDoDiaSP, inicioDoMesSP, inicioDoProximoMesSP } from '../services/adminDatas'
 
 const router = Router()
@@ -23,6 +25,19 @@ const LOG_MAX = `(SELECT MAX(a.created_at) FROM activity_log a WHERE a.user_id =
 // COALESCE cruzado: sem sentinela em texto, o resultado continua DATETIME (e NULL se não houver nada).
 const ULTIMO_ACESSO = `GREATEST(COALESCE(${SESSAO_MAX}, ${LOG_MAX}), COALESCE(${LOG_MAX}, ${SESSAO_MAX}))`
 
+// Usuário vazio: nenhum dado próprio, nem inativo (conta, gasto, ativo,
+// checklist, meta ou categoria), e parado — sem acesso e sem cadastro nos
+// últimos 7 dias, para não pegar quem acabou de entrar e ainda vai configurar.
+const CONDICAO_VAZIO = `
+  NOT EXISTS (SELECT 1 FROM bills b WHERE b.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM expenses e WHERE e.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM assets x WHERE x.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM checklists c WHERE c.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM expense_goals g WHERE g.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM expense_categories k WHERE k.user_id = u.id)
+  AND u.created_at < NOW() - INTERVAL 7 DAY
+  AND COALESCE(${ULTIMO_ACESSO}, u.created_at) < NOW() - INTERVAL 7 DAY`
+
 const COLUNAS_USUARIO = `
   u.id, u.name, u.whatsapp_number, u.created_at, u.is_admin,
   ${ULTIMO_ACESSO} AS ultimo_acesso,
@@ -34,10 +49,11 @@ const COLUNAS_USUARIO = `
   (SELECT COUNT(*) FROM bills b WHERE b.user_id = u.id AND b.is_active = 1) AS contas_ativas,
   (SELECT COUNT(*) FROM expenses e WHERE e.user_id = u.id AND e.spent_on >= ? AND e.spent_on < ?) AS gastos_mes,
   (SELECT COUNT(*) FROM assets x WHERE x.user_id = u.id AND x.is_active = 1) AS ativos,
-  (SELECT COUNT(*) FROM checklists c WHERE c.user_id = u.id AND c.is_active = 1) AS checklists`
+  (SELECT COUNT(*) FROM checklists c WHERE c.user_id = u.id AND c.is_active = 1) AS checklists,
+  (${CONDICAO_VAZIO}) AS vazio`
 
 const SELECT_ATIVIDADE = `
-  SELECT a.id, a.user_id, u.name AS user_name, a.kind, a.status, a.ref, a.detail, a.error, a.meta, a.created_at
+  SELECT a.id, a.user_id, u.name AS user_name, u.whatsapp_number AS user_whatsapp, a.kind, a.status, a.ref, a.detail, a.error, a.meta, a.created_at
   FROM activity_log a LEFT JOIN users u ON u.id = a.user_id`
 
 // Limites do mês de São Paulo para o `gastos_mes` (spent_on é DATE).
@@ -116,6 +132,86 @@ router.get('/users/:id', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[admin] user:', err)
     res.status(500).json({ error: 'Erro interno do servidor' })
+  }
+})
+
+// Apaga o usuário dentro da transação aberta em `conn`. O resto sai pelo
+// ON DELETE CASCADE; activity_log (SET NULL) e otp_codes (por telefone) vão à mão.
+async function apagarNaTransacao(conn: PoolConnection, alvo: { id: string; whatsapp_number: string | null }) {
+  await conn.query('DELETE FROM activity_log WHERE user_id = ?', [alvo.id])
+  const numeros = variantes(alvo.whatsapp_number ?? '')
+  if (numeros.length) {
+    await conn.query('DELETE FROM otp_codes WHERE phone_number IN (?)', [numeros])
+  }
+  await conn.query('DELETE FROM users WHERE id = ?', [alvo.id])
+}
+
+// DELETE /api/admin/users/:id
+// Apaga o usuário e tudo que é dele. Contas (com vencimentos, lembretes e
+// pagamentos), checklists, ativos (com snapshots), gastos, categorias, metas,
+// sessões e travas de envio saem pelo ON DELETE CASCADE. O activity_log é
+// SET NULL e os códigos OTP são por telefone, então esses dois vão à mão.
+router.delete('/users/:id', async (req: Request, res: Response) => {
+  const eu = req.userId as string
+  const conn = await pool.getConnection()
+  try {
+    await conn.beginTransaction()
+    const [rows]: any = await conn.query(
+      'SELECT id, name, whatsapp_number, is_admin FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [req.params.id])
+    const alvo = rows[0] ?? null
+    const bloqueio = motivoParaNaoApagar(alvo, eu)
+    if (bloqueio) {
+      await conn.rollback()
+      return res.status(bloqueio.status).json({ error: bloqueio.erro })
+    }
+
+    await apagarNaTransacao(conn, alvo)
+    await conn.commit()
+
+    // Fica no nome de quem apagou; do apagado só o nome, sem o número.
+    void registrarAtividade({
+      userId: eu, kind: 'usuario_apagado', ref: alvo.name ?? 'sem nome',
+    })
+    res.status(204).end()
+  } catch (err: any) {
+    await conn.rollback().catch(() => {})
+    console.error('[admin] apagar usuário:', err)
+    res.status(500).json({ error: 'Erro interno do servidor' })
+  } finally {
+    conn.release()
+  }
+})
+
+// POST /api/admin/users/apagar-vazios  { ids: string[] }
+// Apaga em lote os usuários vazios que o admin viu na lista. A condição de
+// vazio é conferida de novo aqui, com as linhas travadas: quem ganhou dado ou
+// acessou depois que a lista carregou é pulado, não apagado.
+router.post('/users/apagar-vazios', async (req: Request, res: Response) => {
+  const ids = lerIdsDoLote(req.body)
+  if (!ids) return res.status(400).json({ error: 'Lista de usuários inválida' })
+  const eu = req.userId as string
+  const conn = await pool.getConnection()
+  try {
+    await conn.beginTransaction()
+    const [rows]: any = await conn.query(
+      `SELECT u.id, u.name, u.whatsapp_number, u.is_admin FROM users u
+       WHERE u.id IN (?) AND ${CONDICAO_VAZIO} FOR UPDATE`,
+      [ids])
+    const alvos = (rows as any[]).filter(r => !motivoParaNaoApagar(r, eu))
+    for (const alvo of alvos) await apagarNaTransacao(conn, alvo)
+    await conn.commit()
+
+    for (const alvo of alvos) {
+      void registrarAtividade({ userId: eu, kind: 'usuario_apagado', ref: alvo.name ?? 'sem nome' })
+    }
+    res.json({ apagados: alvos.length, pulados: ids.length - alvos.length })
+  } catch (err: any) {
+    await conn.rollback().catch(() => {})
+    console.error('[admin] apagar vazios:', err)
+    res.status(500).json({ error: 'Erro interno do servidor' })
+  } finally {
+    conn.release()
   }
 })
 
