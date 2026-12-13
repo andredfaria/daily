@@ -12,6 +12,7 @@ import {
 } from '../services/expenseCategories'
 import { carregarCategorias, chavesOcultas } from '../services/expenseCategoryStore'
 import { validarCompra, type CamposCompra } from '../services/expensePurchase'
+import { validarIntervalo } from '../services/expenseGoals'
 
 const router = Router()
 
@@ -21,11 +22,25 @@ const ultimoDiaDoMes = (mes: string): string => {
 }
 
 // GET /api/expenses?month=YYYY-MM — gastos avulsos do mês (padrão: mês atual em São Paulo)
+// GET /api/expenses?from=YYYY-MM-DD&to=YYYY-MM-DD — intervalo livre (filtro de período, até 366 dias)
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const mes = typeof req.query.month === 'string' ? req.query.month : formatDateSaoPaulo(new Date()).slice(0, 7)
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
-      return res.status(400).json({ error: 'month deve estar no formato YYYY-MM' })
+    let mes: string | null = null
+    let inicio: string
+    let fim: string
+    if (req.query.from !== undefined || req.query.to !== undefined) {
+      const v = validarIntervalo(req.query.from, req.query.to)
+      if ('erro' in v) return res.status(400).json({ error: v.erro })
+      inicio = v.from
+      fim = v.to
+    } else {
+      const m = typeof req.query.month === 'string' ? req.query.month : formatDateSaoPaulo(new Date()).slice(0, 7)
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) {
+        return res.status(400).json({ error: 'month deve estar no formato YYYY-MM' })
+      }
+      mes = m
+      inicio = `${m}-01`
+      fim = ultimoDiaDoMes(m)
     }
 
     const [rows]: any = await pool.query(
@@ -33,13 +48,13 @@ router.get('/', async (req: Request, res: Response) => {
          FROM expenses
         WHERE user_id = ? AND spent_on BETWEEN ? AND ?
         ORDER BY spent_on DESC, created_at DESC`,
-      [req.userId, `${mes}-01`, ultimoDiaDoMes(mes)],
+      [req.userId, inicio, fim],
     )
     const gastos = rows.map((r: any) => ({ ...r, amount: Number(r.amount) }))
     const total = Math.round(gastos.reduce((s: number, g: any) => s + g.amount, 0) * 100) / 100
     const compras = gastos.filter((g: any) => g.kind === 'purchase')
     const totalCompras = Math.round(compras.reduce((s: number, g: any) => s + g.amount, 0) * 100) / 100
-    res.json({ month: mes, total, gastos, totalCompras })
+    res.json({ month: mes, from: inicio, to: fim, total, gastos, totalCompras })
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })

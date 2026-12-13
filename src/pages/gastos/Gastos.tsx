@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import TabNav from '../../components/ui/TabNav'
 import { expensesApi, type DadosGasto } from '../../api/expenses'
 import type { Expense } from '../../types'
@@ -20,10 +20,14 @@ import { resumoDiario } from '../../utils/gastosDiarios'
 import PorCategoriaGastos from '../../components/contas/PorCategoriaGastos'
 import { CORES_CATEGORIA, resumoPorCategoria } from '../../utils/gastosCategorias'
 import FinsDeSemanaGastos from '../../components/contas/FinsDeSemanaGastos'
-import { finsDeSemanaDoMes } from '../../utils/gastosFimDeSemana'
+import { blocosRecentes, finsDeSemanaDoMes, inicioBuscaRecentes } from '../../utils/gastosFimDeSemana'
 import MetasPeriodoGastos from '../../components/contas/MetasPeriodoGastos'
 import { expenseGoalsApi, type DadosMetaPeriodo, type DadosMetaSemanal } from '../../api/expenseGoals'
 import type { MetaPeriodo } from '../../utils/metasPeriodo'
+import { resumoPeriodo, validarPeriodo, type Periodo } from '../../utils/periodoGastos'
+import FiltroPeriodoGastos, { duracaoPeriodo, rotuloPeriodo } from '../../components/contas/FiltroPeriodoGastos'
+import PeriodoGastos from '../../components/contas/PeriodoGastos'
+import MetasAgoraGastos from '../../components/contas/MetasAgoraGastos'
 
 const erroDaApi = (err: any, padrao: string): string => err?.response?.data?.error ?? padrao
 
@@ -169,6 +173,16 @@ const ABAS = ['dia-a-dia', 'compras', 'metas'] as const
 
 const Gastos: React.FC = () => {
   const { aba } = useParams()
+  // Filtro "de … até" fica na URL (?de=&ate=): sobrevive a recarregar e dá para voltar.
+  const [params, setParams] = useSearchParams()
+  const de = params.get('de') ?? ''
+  const ate = params.get('ate') ?? ''
+  const periodo: Periodo | null = validarPeriodo(de, ate) === null ? { inicio: de, fim: ate } : null
+  const [escolhendoPeriodo, setEscolhendoPeriodo] = useState(false)
+  // Gastos do período filtrado (pode atravessar meses); só com filtro ativo.
+  const [gastosPeriodo, setGastosPeriodo] = useState<Expense[]>([])
+  // Últimas semanas da meta recorrente, sem o recorte do mês; null se não carregou.
+  const [recentes, setRecentes] = useState<Expense[] | null>(null)
   const mesAtual = hojeLocal().slice(0, 7)
   const [mes, setMes] = useState(mesAtual)
   const [gastos, setGastos] = useState<Expense[]>([])
@@ -209,6 +223,12 @@ const Gastos: React.FC = () => {
   const carregar = useCallback(async () => {
     setLoading(true)
     carregarMetas()
+    // Falha nas semanas recentes só esconde o histórico da meta recorrente.
+    const hoje = hojeLocal()
+    expensesApi.periodo(inicioBuscaRecentes(hoje, inicioFimDeSemana), hoje).then((d) => setRecentes(d.gastos), () => setRecentes(null))
+    const doPeriodo = de && ate && validarPeriodo(de, ate) === null
+      ? expensesApi.periodo(de, ate).then((d) => d.gastos)
+      : Promise.resolve([])
     // Falha no mês anterior só esconde a comparação, não a página.
     const anterior = expensesApi.list(somarMeses(mes, -1)).then((d) => d.gastos, () => null)
     const seguinte = mes < mesAtual
@@ -220,16 +240,22 @@ const Gastos: React.FC = () => {
       setTotal(data.total)
       setAnteriores(await anterior)
       setSeguintes(await seguinte)
+      setGastosPeriodo(await doPeriodo)
     } catch {
       showError('Erro ao carregar gastos.')
     } finally {
       setLoading(false)
     }
-  }, [mes, mesAtual, showError, carregarMetas])
+  }, [mes, mesAtual, de, ate, inicioFimDeSemana, showError, carregarMetas])
 
   useEffect(() => { carregar() }, [carregar])
   // Dia escolhido no gráfico é do mês que estava aberto.
-  useEffect(() => { setDiaFiltro(null) }, [mes])
+  useEffect(() => { setDiaFiltro(null) }, [mes, de, ate])
+
+  const aplicarPeriodo = (p: Periodo | null) => {
+    setEscolhendoPeriodo(false)
+    setParams(p ? { de: p.inicio, ate: p.fim } : {}, { replace: false })
+  }
 
   const categoriasMudaram = (novas: CategoriaGasto[], gastosMudaram?: boolean) => {
     definirCategorias(novas)
@@ -258,6 +284,15 @@ const Gastos: React.FC = () => {
     } finally {
       setSalvando(false)
     }
+  }
+
+  /** Gasto apagado sai do mês, do período e das semanas recentes sem recarregar. */
+  const tirarDasListas = (alvo: Expense) => {
+    const fora = (prev: Expense[]) => prev.filter((g) => g.id !== alvo.id)
+    if (gastos.some((g) => g.id === alvo.id)) setTotal((t) => t - alvo.amount)
+    setGastos(fora)
+    setGastosPeriodo(fora)
+    setRecentes((prev) => prev && fora(prev))
   }
 
   const salvarEdicao = async (id: string, dados: DadosGasto, mensagem = 'Gasto atualizado!') => {
@@ -293,8 +328,7 @@ const Gastos: React.FC = () => {
     try {
       await expensesApi.delete(id)
       const alvo = gastos.find((g) => g.id === id)
-      setGastos((prev) => prev.filter((g) => g.id !== id))
-      if (alvo) setTotal((t) => t - alvo.amount)
+      if (alvo) tirarDasListas(alvo)
       carregarMetas()
       success('Compra excluída.')
       return true
@@ -357,8 +391,7 @@ const Gastos: React.FC = () => {
     setApagando(true)
     try {
       await expensesApi.delete(apagar.id)
-      setGastos((prev) => prev.filter((g) => g.id !== apagar.id))
-      setTotal((t) => t - apagar.amount)
+      tirarDasListas(apagar)
       carregarMetas()
       success('Gasto excluído.')
       setApagar(null)
@@ -369,7 +402,9 @@ const Gastos: React.FC = () => {
     }
   }
 
-  const totais = totaisPorCategoria(gastos, categorias)
+  // Com período filtrado, lista e categorias vêm do período; gráfico e comparação são do mês.
+  const base = periodo ? gastosPeriodo : gastos
+  const totais = totaisPorCategoria(base, categorias)
   const chaveCategoria = (c: string) => infoCategoria(c, categorias).key
   const resumoCategorias = resumoPorCategoria(gastos, anteriores ?? [], chaveCategoria, mes, hojeLocal())
   // Cor pela posição no mês inteiro: o filtro não troca a cor da categoria no gráfico.
@@ -379,7 +414,7 @@ const Gastos: React.FC = () => {
   }
   // Filtro de categoria que sumiu (mês trocado, gasto apagado) deixa de valer.
   const filtroAtivo = filtro && totais.some((t) => t.categoria === filtro) ? filtro : null
-  const daCategoria = filtroAtivo ? gastos.filter((g) => infoCategoria(g.category, categorias).key === filtroAtivo) : gastos
+  const daCategoria = filtroAtivo ? base.filter((g) => infoCategoria(g.category, categorias).key === filtroAtivo) : base
   // Gráfico segue a categoria; o dia filtra só a lista, senão o gráfico viraria uma barra.
   const resumo = resumoDiario(daCategoria, mes, hojeLocal())
   const categoriasGrafico = totaisPorCategoria(daCategoria, categorias)
@@ -398,6 +433,11 @@ const Gastos: React.FC = () => {
 
   // Fins de semana usam o mês inteiro, sem filtro: a meta é do total.
   const finsDeSemana = finsDeSemanaDoMes([...(anteriores ?? []), ...gastos, ...seguintes], mes, hojeLocal(), metaFimDeSemana, inicioFimDeSemana, fimFimDeSemana)
+
+  const resumoDoPeriodo = periodo ? resumoPeriodo(gastosPeriodo, periodo, hojeLocal()) : null
+  const semanasRecentes = recentes
+    ? blocosRecentes(recentes, hojeLocal(), metaFimDeSemana, inicioFimDeSemana, fimFimDeSemana)
+    : null
 
   const nomeMes = formatDate(`${mes}-01`, "MMMM 'de' yyyy").replace(/^./, (c) => c.toUpperCase())
 
@@ -467,8 +507,57 @@ const Gastos: React.FC = () => {
         </form>
       )}
 
+      {/* Metas que valem hoje: quem anota vê na hora quanto ainda cabe. */}
+      {emDiaADia && !loading && (
+        <MetasAgoraGastos
+          metaSemanal={metaFimDeSemana}
+          recentes={semanasRecentes}
+          fimDow={fimFimDeSemana}
+          limite={limiteGastos !== null && mes === mesAtual ? { total, valor: limiteGastos } : null}
+          metas={metas ?? []}
+          hoje={hojeLocal()}
+        />
+      )}
+
+      {emDiaADia && escolhendoPeriodo && (
+        <FiltroPeriodoGastos
+          hoje={hojeLocal()}
+          mes={mes}
+          inicial={periodo}
+          onAplicar={aplicarPeriodo}
+          onCancelar={() => setEscolhendoPeriodo(false)}
+        />
+      )}
+
+      {/* Período filtrado ocupa o lugar do mês no dia a dia. */}
+      {emDiaADia && periodo && !escolhendoPeriodo && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1 min-w-0">
+            <button
+              onClick={() => setEscolhendoPeriodo(true)}
+              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer min-w-0"
+              aria-label={`Período de ${rotuloPeriodo(periodo)}. Trocar período`}
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
+              <span className="truncate">{rotuloPeriodo(periodo)}</span>
+              <span className="text-xs font-normal opacity-80 whitespace-nowrap">· {duracaoPeriodo(periodo)}</span>
+            </button>
+            <button
+              onClick={() => aplicarPeriodo(null)}
+              className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
+              aria-label="Tirar filtro de período e voltar ao mês"
+            >
+              <span className="material-symbols-outlined text-base">close</span>
+            </button>
+          </div>
+          <span className="shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold">
+            TOTAL {formatBRL(resumoDoPeriodo?.total ?? 0)}
+          </span>
+        </div>
+      )}
+
       {/* Mês (vale para as três abas: limite, compras e metas são do mês aberto) */}
-      <div className="flex items-center justify-between gap-3">
+      {!(emDiaADia && periodo) && <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setMes(somarMeses(mes, -1))}
@@ -487,10 +576,22 @@ const Gastos: React.FC = () => {
             <span className="material-symbols-outlined">chevron_right</span>
           </button>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold">
-          TOTAL {formatBRL(total)}
-        </span>
-      </div>
+        <div className="flex items-center gap-1">
+          {emDiaADia && !escolhendoPeriodo && (
+            <button
+              onClick={() => setEscolhendoPeriodo(true)}
+              className="flex items-center gap-1 min-h-[44px] px-2.5 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high cursor-pointer"
+              aria-label="Filtrar por período (de um dia até outro)"
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
+              <span className="hidden sm:inline">Período</span>
+            </button>
+          )}
+          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold">
+            TOTAL {formatBRL(total)}
+          </span>
+        </div>
+      </div>}
       {emMetas && (
         <>
           {loading && <SkeletonCard />}
@@ -502,6 +603,7 @@ const Gastos: React.FC = () => {
               meta={metaFimDeSemana}
               inicioDow={inicioFimDeSemana}
               fimDow={fimFimDeSemana}
+              recentes={semanasRecentes}
               onSalvar={salvarMetaSemanal}
             />
           )}
@@ -539,6 +641,18 @@ const Gastos: React.FC = () => {
           {/* Por categoria — tocar filtra a lista e o gráfico. */}
           {gerenciando ? (
             <GerenciarCategorias categorias={categorias} onMudou={categoriasMudaram} onFechar={() => setGerenciando(false)} />
+          ) : periodo ? (
+            !loading && resumoDoPeriodo && gastosPeriodo.length > 0 && (
+              <PeriodoGastos
+                resumo={resumoDoPeriodo}
+                categorias={totais.map(({ categoria: key, total: t }) => {
+                  const info = infoCategoria(key, categorias)
+                  return { key, nome: info.nome, icone: info.icone, total: t, cor: corCategoria(key) }
+                })}
+                filtro={filtroAtivo}
+                onFiltrar={setFiltro}
+              />
+            )
           ) : !loading && gastos.length > 0 ? (
             <PorCategoriaGastos
               resumo={resumoCategorias}
@@ -561,7 +675,7 @@ const Gastos: React.FC = () => {
             </button>
           )}
 
-          {!loading && gastos.length > 0 && (
+          {!loading && !periodo && gastos.length > 0 && (
             <DiaADiaGastos
               resumo={resumo}
               categoria={filtroAtivo ? infoCategoria(filtroAtivo, categorias).nome : null}
@@ -588,7 +702,15 @@ const Gastos: React.FC = () => {
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
-          ) : gastos.length === 0 ? (
+          ) : periodo && gastosPeriodo.length === 0 ? (
+            <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
+              <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">date_range</span>
+              <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto de {rotuloPeriodo(periodo)}</h3>
+              <button onClick={() => aplicarPeriodo(null)} className="text-sm text-primary hover:text-primary/80 font-medium cursor-pointer">
+                Voltar ao mês
+              </button>
+            </div>
+          ) : !periodo && gastos.length === 0 ? (
             <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
               <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
               <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h3>

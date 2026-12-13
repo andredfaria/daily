@@ -20,6 +20,12 @@ export const expensesApi = {
     return res.data
   },
 
+  /** Intervalo livre, de `from` a `to` inclusive (até 366 dias). */
+  periodo: async (from: string, to: string): Promise<ExpensesResponse> => {
+    const res = await client.get<ExpensesResponse>('/expenses', { params: { from, to } })
+    return res.data
+  },
+
   create: async (data: DadosGasto): Promise<void> => {
     await client.post('/expenses', data)
   },

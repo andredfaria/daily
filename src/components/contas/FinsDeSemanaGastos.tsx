@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { formatBRL, formatDate } from '../../utils/format'
 import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
-import { NOMES_DIA, duracaoBloco, type FimDeSemana, type ResumoFinsDeSemana } from '../../utils/gastosFimDeSemana'
+import { NOMES_DIA, duracaoBloco, type FimDeSemana, type ResumoFinsDeSemana, type ResumoRecentes } from '../../utils/gastosFimDeSemana'
 import type { DadosMetaSemanal } from '../../api/expenseGoals'
 import NumberField from '../ui/NumberField'
 import Select from '../ui/Select'
@@ -11,6 +11,8 @@ interface Props {
   meta: number | null
   inicioDow: number
   fimDow: number
+  /** Últimas semanas sem o recorte do mês; null enquanto não carregou (ou falhou). */
+  recentes: ResumoRecentes | null
   onSalvar: (dados: DadosMetaSemanal) => Promise<boolean>
 }
 
@@ -48,6 +50,61 @@ const Barra: React.FC<{ total: number; meta: number; rotulo: string; fina?: bool
       aria-label={rotulo}
     >
       <div className={`h-full rounded-full ${estourou ? 'bg-error' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+/**
+ * A meta é recorrente: uma coluna por semana, da mais antiga à mais recente,
+ * com a linha da meta. Independe do mês aberto, então a virada do mês não
+ * esconde as semanas anteriores.
+ */
+const HistoricoSemanas: React.FC<{ recentes: ResumoRecentes; meta: number }> = ({ recentes, meta }) => {
+  const semanas = [...recentes.fins].reverse()
+  const teto = Math.max(meta, ...semanas.map((f) => f.total)) || 1
+  const alturaMeta = (meta / teto) * 100
+  return (
+    <div className="pt-3 border-t border-outline-variant/30 space-y-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
+          Últimas {semanas.length} semanas
+        </span>
+        <span className="text-xs text-on-surface-variant tabular-nums">
+          {recentes.dentro} de {recentes.fechados} na meta
+          {recentes.sequencia >= 2 && <span className="text-tertiary font-semibold"> · {recentes.sequencia} seguidas</span>}
+        </span>
+      </div>
+      <div
+        className="relative h-20"
+        role="img"
+        aria-label={`Últimas ${semanas.length} semanas: ${recentes.dentro} de ${recentes.fechados} dentro da meta de ${formatBRL(meta)}.`}
+      >
+        <div
+          className="absolute inset-x-0 border-t border-dashed border-outline"
+          style={{ bottom: `${alturaMeta}%` }}
+          aria-hidden="true"
+        />
+        <ul className="relative h-full grid gap-1.5" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }}>
+          {semanas.map((f) => (
+            <li key={f.inicio} className="flex items-end h-full" title={`${periodo(f)}: ${formatBRL(f.total)}`}>
+              <span
+                className={`w-full rounded-t ${f.total > meta ? 'bg-error' : 'bg-primary'} ${f.emAndamento ? 'opacity-50' : ''}`}
+                style={{ height: `${Math.max(2, (f.total / teto) * 100)}%` }}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }} aria-hidden="true">
+        {semanas.map((f) => (
+          <span key={f.inicio} className="text-center text-[10px] text-on-surface-variant tabular-nums">
+            {formatDate(f.inicio, 'dd/MM')}
+          </span>
+        ))}
+      </div>
+      <p className="text-[11px] text-on-surface-variant">
+        Linha tracejada = meta de {formatBRL(meta)}. Barra clara = semana em andamento.
+      </p>
     </div>
   )
 }
@@ -105,7 +162,7 @@ const EdicaoMetaSemanal: React.FC<{
 }
 
 /** Fim de semana mais recente em destaque, com o dia a dia; os demais do mês abaixo. */
-const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, onSalvar }) => {
+const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, recentes, onSalvar }) => {
   const [editando, setEditando] = useState(false)
   const [destaque, ...anteriores] = resumo.fins
   const maiorDia = destaque ? Math.max(...destaque.dias.map((d) => d.total), 0) : 0
@@ -126,7 +183,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {!editando && meta !== null && resumo.fechados > 0 && (
+          {!editando && meta !== null && !recentes && resumo.fechados > 0 && (
             <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
               {resumo.dentro} de {resumo.fechados} na meta
             </span>
@@ -196,8 +253,11 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
             </div>
           )}
 
+          {meta !== null && recentes && <HistoricoSemanas recentes={recentes} meta={meta} />}
+
           {anteriores.length > 0 && (
-            <ul className="pt-3 border-t border-outline-variant/30 space-y-3">
+            <ul className="pt-3 border-t border-outline-variant/30 space-y-3" aria-label="Outros fins de semana do mês">
+              <li className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Outros deste mês</li>
               {anteriores.map((f) => (
                 <li key={f.inicio} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-3 text-sm">
