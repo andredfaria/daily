@@ -1,4 +1,4 @@
-import { validarMeta } from '../expenseGoals'
+import { validarIntervalo, validarMeta } from '../expenseGoals'
 
 const base = { name: 'Viagem', start_date: '2026-11-20', end_date: '2026-11-23', amount: 800 }
 
@@ -26,6 +26,26 @@ describe('validarMeta', () => {
     [{ amount: 'abc' }, 'valor'],
   ])('recusa %o', (troca: Record<string, unknown>, trecho: string) => {
     const r = validarMeta({ ...base, ...troca })
+    expect('erro' in r && r.erro.toLowerCase()).toContain(trecho.toLowerCase())
+  })
+})
+
+describe('validarIntervalo', () => {
+  it('aceita intervalo que atravessa meses', () => {
+    expect(validarIntervalo('2026-11-25', '2026-12-05')).toEqual({ from: '2026-11-25', to: '2026-12-05' })
+  })
+
+  it('aceita um dia só', () => {
+    expect(validarIntervalo('2026-12-03', '2026-12-03')).not.toHaveProperty('erro')
+  })
+
+  it.each([
+    ['2026-12-10', '2026-12-03', 'antes'],
+    ['2026-02-30', '2026-03-01', 'formato'],
+    [undefined, '2026-12-03', 'formato'],
+    ['2025-12-01', '2026-12-02', 'máximo'],
+  ])('recusa %s a %s', (from, to, trecho) => {
+    const r = validarIntervalo(from, to)
     expect('erro' in r && r.erro.toLowerCase()).toContain(trecho.toLowerCase())
   })
 })

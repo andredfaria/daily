@@ -326,7 +326,10 @@ export interface Expense {
 }
 
 export interface ExpensesResponse {
-  month: string
+  /** null quando a busca foi por intervalo (from/to). */
+  month: string | null
+  from: string
+  to: string
   total: number
   gastos: Expense[]
   /** Soma só das compras (kind = 'purchase') do mês. */

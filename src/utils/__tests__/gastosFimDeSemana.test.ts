@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { duracaoBloco, finsDeSemanaDoMes } from '../gastosFimDeSemana'
+import { blocosRecentes, duracaoBloco, finsDeSemanaDoMes, inicioBuscaRecentes } from '../gastosFimDeSemana'
 
 const g = (spent_on: string, amount: number) => ({ spent_on, amount })
 
@@ -79,5 +79,47 @@ describe('finsDeSemanaDoMes', () => {
     expect(duracaoBloco(5, 1)).toBe(4)
     expect(duracaoBloco(6, 6)).toBe(1)
     expect(duracaoBloco(1, 0)).toBe(7)
+  })
+})
+
+// 13/12/2026 é domingo; 15/12 é terça.
+describe('blocosRecentes', () => {
+  it('pega os últimos blocos sem recorte de mês, o mais recente primeiro', () => {
+    const r = blocosRecentes([], '2026-12-15', 500, 4, 0, 3)
+    expect(r.fins.map((f) => [f.inicio, f.fim])).toEqual([
+      ['2026-12-10', '2026-12-13'],
+      ['2026-12-03', '2026-12-06'],
+      ['2026-11-26', '2026-11-29'],
+    ])
+    expect(r.atual).toBeNull()
+    expect(r.proximoInicio).toBe('2026-12-17')
+  })
+
+  it('no domingo o bloco está em andamento e não entra na sequência', () => {
+    const r = blocosRecentes([g('2026-12-12', 900), g('2026-12-05', 100)], '2026-12-13', 500, 4, 0, 3)
+    expect(r.atual?.inicio).toBe('2026-12-10')
+    expect(r.atual?.dentroDaMeta).toBe(false)
+    expect(r.proximoInicio).toBeNull()
+    expect(r.sequencia).toBe(2)
+    expect(r.fechados).toBe(2)
+  })
+
+  it('sequência para no primeiro bloco fechado acima da meta', () => {
+    const r = blocosRecentes(
+      [g('2026-12-11', 100), g('2026-12-04', 600), g('2026-11-28', 50)],
+      '2026-12-15', 500, 4, 0, 3,
+    )
+    expect(r.sequencia).toBe(1)
+    expect(r.dentro).toBe(2)
+  })
+
+  it('sem meta não há sequência', () => {
+    expect(blocosRecentes([], '2026-12-15', null).sequencia).toBe(0)
+  })
+
+  it('busca a partir do início do bloco mais antigo', () => {
+    expect(inicioBuscaRecentes('2026-12-15', 4, 3)).toBe('2026-11-26')
+    // Bloco que vira a semana (sexta a segunda), hoje segunda.
+    expect(inicioBuscaRecentes('2026-12-14', 5, 1)).toBe('2026-12-11')
   })
 })
