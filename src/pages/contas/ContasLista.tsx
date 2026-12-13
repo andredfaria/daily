@@ -11,7 +11,7 @@ import {
   getRecurrenceLabel,
   getRecurrenceShortLabel,
 } from '../../utils/format'
-import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
+import { formatNumericInput, mascaraMoeda, parseNumericInput } from '../../utils/numberInput'
 import NumberField from '../../components/ui/NumberField'
 import Modal from '../../components/ui/Modal'
 import { SkeletonCard } from '../../components/ui/Skeleton'
@@ -220,7 +220,7 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
           mode="currency"
           min={0}
           prefix="R$"
-          placeholder={formatNumericInput(Number(bill.amount), 2, { padDecimals: true })}
+          placeholder={mascaraMoeda(formatNumericInput(Number(bill.amount), 2, { padDecimals: true }))}
           value={valor}
           onChange={setValor}
           autoFocus

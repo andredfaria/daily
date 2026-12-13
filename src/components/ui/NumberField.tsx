@@ -1,14 +1,15 @@
-import React, { useId, useMemo, useRef } from 'react'
+import React, { useId, useLayoutEffect, useRef } from 'react'
 import {
   DEFAULT_DECIMALS,
+  contarDigitos,
   interpretarNumeroColado,
+  mascaraMoeda,
   normalizeNumericInput,
-  parseNumericInput,
+  posicaoDoCursor,
   sanitizeNumericInput,
   stepNumericInput,
   type NumericMode,
 } from '../../utils/numberInput'
-import { formatBRL } from '../../utils/format'
 
 export interface NumberFieldProps {
   /** Texto do campo. Sempre string — "" significa campo vazio, não zero. */
@@ -48,8 +49,15 @@ export interface NumberFieldProps {
  *
  * Aqui usamos `type="text"` + `inputMode`, que abre o teclado numérico no
  * celular do mesmo jeito, e mantemos o estado como string para o campo poder
- * ficar vazio de verdade. Normalização (vírgula solta, min/max, centavos)
- * acontece no blur — nunca a cada tecla, para não brigar com quem está digitando.
+ * ficar vazio de verdade.
+ *
+ * Em dinheiro (`mode="currency"`) o texto passa pela `mascaraMoeda`: os
+ * dígitos entram pela direita (centavos) e o milhar formata ao vivo, com o
+ * cursor ancorado pela quantidade de dígitos à direita. Assim nenhuma tecla
+ * é descartada e dá para digitar no fim, no meio ou apagar no meio sem o
+ * cursor saltar. Fora do dinheiro, a normalização (vírgula solta, min/max,
+ * centavos) acontece no blur — nunca a cada tecla, para não brigar com quem
+ * está digitando.
  */
 const NumberField: React.FC<NumberFieldProps> = ({
   value,
@@ -79,25 +87,66 @@ const NumberField: React.FC<NumberFieldProps> = ({
   const hintId = `${inputId}-hint`
   const errorId = `${inputId}-error`
   const inputRef = useRef<HTMLInputElement>(null)
+  // Cursor a repor depois que o valor mascarado chega ao DOM.
+  const cursorPendente = useRef<{ valor: string; pos: number } | null>(null)
 
   const casas = decimals ?? DEFAULT_DECIMALS[mode]
   const passo = step ?? 1
   const padDecimals = mode === 'currency'
   const opcoes = { decimals: casas, min, max, padDecimals }
 
-  const temValor = value !== ''
+  const emDinheiro = mode === 'currency'
+  const mascarar = (texto: string) => mascaraMoeda(texto, casas)
+  // O que aparece no campo: dinheiro passa pela máscara mesmo quando o
+  // estado do formulário ainda guarda o valor sem o milhar ("1234,56").
+  const visivel = emDinheiro ? mascarar(value) : value
+
+  const temValor = visivel !== ''
   const mostraLimpar = clearable && !disabled
 
-  // Eco do valor entendido: em dinheiro alto, "2000" vs "2.000,00" é
-  // exatamente onde o usuário se perde. Só aparece quando ajuda.
-  const eco = useMemo(() => {
-    if (mode !== 'currency' || error) return null
-    const numero = parseNumericInput(value)
-    return numero !== null && Math.abs(numero) >= 1000 ? formatBRL(numero) : null
-  }, [mode, value, error])
+  /**
+   * Manda o valor para o formulário. Em dinheiro, o texto primeiro vira
+   * máscara e o cursor é recolocado onde o usuário estava (medido em
+   * dígitos à direita, para não saltar para o fim do campo).
+   */
+  const emitir = (texto: string, digitosADireita = 0) => {
+    if (!emDinheiro) {
+      onChange(sanitizeNumericInput(texto, { decimals: casas }))
+      return
+    }
+    const mascarado = mascarar(texto)
+    if (mascarado === texto) {
+      onChange(texto)
+      return
+    }
+    const pos = posicaoDoCursor(mascarado, digitosADireita)
+    cursorPendente.current = { valor: mascarado, pos }
+    // Escreve no DOM na hora: quando o valor mascarado é igual ao do estado,
+    // o React não re-renderiza e o descartado ficaria visível até a próxima
+    // atualização qualquer do campo.
+    const campo = inputRef.current
+    if (campo && campo.value !== mascarado) {
+      campo.value = mascarado
+      campo.setSelectionRange(pos, pos)
+    }
+    onChange(mascarado)
+  }
+
+  // Depois do React gravar o valor, devolve o cursor para onde o usuário
+  // estava — cobre o caso em que a escrita direta acima não aconteceu.
+  useLayoutEffect(() => {
+    const pendente = cursorPendente.current
+    if (!pendente) return
+    cursorPendente.current = null
+    const campo = inputRef.current
+    if (!campo || pendente.valor !== value || document.activeElement !== campo) return
+    campo.setSelectionRange(pendente.pos, pendente.pos)
+  }, [value])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    onChange(sanitizeNumericInput(e.target.value, { decimals: casas }))
+    const texto = e.target.value
+    const caret = e.target.selectionStart ?? texto.length
+    emitir(texto, contarDigitos(texto.slice(caret)))
   }
 
   // Colar não passa pelo handleChange: lá "R$ 1.234,56" já chegaria grudado
@@ -107,14 +156,17 @@ const NumberField: React.FC<NumberFieldProps> = ({
     e.preventDefault()
     if (colado === null) return
     const campo = e.currentTarget
-    const inicio = campo.selectionStart ?? value.length
-    const fim = campo.selectionEnd ?? value.length
-    onChange(sanitizeNumericInput(value.slice(0, inicio) + colado + value.slice(fim), { decimals: casas }))
+    const inicio = campo.selectionStart ?? visivel.length
+    const fim = campo.selectionEnd ?? visivel.length
+    const combinado = visivel.slice(0, inicio) + colado + visivel.slice(fim)
+    emitir(combinado, contarDigitos(combinado.slice(inicio + colado.length)))
   }
 
   const handleBlur = () => {
+    cursorPendente.current = null
     const normalizado = normalizeNumericInput(value, opcoes)
-    if (normalizado !== value) onChange(normalizado)
+    const fechado = emDinheiro ? mascarar(normalizado) : normalizado
+    if (fechado !== value) onChange(fechado)
     onBlur?.()
   }
 
@@ -122,7 +174,22 @@ const NumberField: React.FC<NumberFieldProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault()
-    onChange(stepNumericInput(value, e.key === 'ArrowUp' ? passo : -passo, opcoes))
+    const proximo = stepNumericInput(value, e.key === 'ArrowUp' ? passo : -passo, opcoes)
+    onChange(emDinheiro ? mascarar(proximo) : proximo)
+  }
+
+  // Focar de fora (Tab, autofoco, clique) seleciona tudo: trocar o valor
+  // inteiro vira digitar por cima. Com o campo já focado, o clique deixa o
+  // navegador posicionar o cursor — é assim que se edita o meio do valor.
+  const focarSelecionando = (e: React.MouseEvent<HTMLInputElement>) => {
+    const campo = e.currentTarget
+    if (document.activeElement === campo) return
+    e.preventDefault()
+    campo.focus()
+  }
+
+  const handleFocus = () => {
+    if (temValor) inputRef.current?.select()
   }
 
   const limpar = () => {
@@ -131,7 +198,7 @@ const NumberField: React.FC<NumberFieldProps> = ({
   }
 
   // Erro e ajuda ocupam o mesmo espaço abaixo do campo — descreve o que existe.
-  const descricao = error ? errorId : hint || eco ? hintId : undefined
+  const descricao = error ? errorId : hint ? hintId : undefined
 
   return (
     <div className={className}>
@@ -164,11 +231,13 @@ const NumberField: React.FC<NumberFieldProps> = ({
           // Obrigatoriedade é anunciada, mas não delegada ao navegador: o balão
           // nativo apareceria por cima da nossa mensagem de erro no campo.
           aria-required={required}
-          value={value}
+          value={visivel}
           placeholder={placeholder}
           onChange={handleChange}
           onPaste={handlePaste}
           onBlur={handleBlur}
+          onFocus={handleFocus}
+          onMouseDown={focarSelecionando}
           onKeyDown={handleKeyDown}
           aria-invalid={!!error}
           aria-describedby={descricao}
@@ -217,11 +286,9 @@ const NumberField: React.FC<NumberFieldProps> = ({
           {error}
         </p>
       ) : (
-        (hint || eco) && (
+        hint && (
           <p id={hintId} className="mt-1 text-xs text-on-surface-variant">
             {hint}
-            {hint && eco && ' · '}
-            {eco}
           </p>
         )
       )}

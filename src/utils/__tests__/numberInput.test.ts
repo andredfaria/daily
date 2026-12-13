@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
+  agruparMilhar,
   clampNumber,
+  contarDigitos,
   formatNumericInput,
   interpretarNumeroColado,
+  mascaraMoeda,
   normalizeNumericInput,
   parseNumericInput,
+  posicaoDoCursor,
   sanitizeNumericInput,
   stepNumericInput,
   stripGrouping,
@@ -146,6 +150,100 @@ describe('formatNumericInput', () => {
     expect(formatNumericInput(1234.5, 2)).toBe('1234,5')
     expect(formatNumericInput(1234.5, 2, { padDecimals: true })).toBe('1234,50')
     expect(formatNumericInput(0.005, 8)).toBe('0,005')
+  })
+})
+
+describe('agruparMilhar', () => {
+  it('agrupa em três a partir da direita', () => {
+    expect(agruparMilhar('1234567')).toBe('1.234.567')
+    expect(agruparMilhar('12')).toBe('12')
+    expect(agruparMilhar('0')).toBe('0')
+  })
+})
+
+describe('mascaraMoeda', () => {
+  it('mantém o campo vazio', () => {
+    expect(mascaraMoeda('')).toBe('')
+    expect(mascaraMoeda('abc')).toBe('')
+  })
+
+  it('os dígitos entram pela direita: os centavos são sempre as duas últimas casas', () => {
+    expect(mascaraMoeda('5')).toBe('0,05')
+    expect(mascaraMoeda('56')).toBe('0,56')
+    expect(mascaraMoeda('1234')).toBe('12,34')
+    expect(mascaraMoeda('123456')).toBe('1.234,56')
+  })
+
+  it('formata o milhar ao vivo', () => {
+    expect(mascaraMoeda('1000')).toBe('10,00')
+    expect(mascaraMoeda('100000')).toBe('1.000,00')
+    expect(mascaraMoeda('1000000')).toBe('10.000,00')
+    expect(mascaraMoeda('1234567890')).toBe('12.345.678,90')
+  })
+
+  it('descarta letras e símbolos e derruba o zero à esquerda', () => {
+    expect(mascaraMoeda('R$ 42,90')).toBe('42,90')
+    expect(mascaraMoeda('12ab3')).toBe('1,23')
+    expect(mascaraMoeda('01234')).toBe('12,34')
+    expect(mascaraMoeda('0')).toBe('0,00')
+    expect(mascaraMoeda('00')).toBe('0,00')
+  })
+
+  it('é idempotente: reaplicar sobre o próprio resultado não muda nada', () => {
+    for (const texto of ['', '0', '5', '1234', '123456', '1234567890123456']) {
+      const um = mascaraMoeda(texto)
+      expect(mascaraMoeda(um)).toBe(um)
+    }
+  })
+
+  it('limita a parte inteira a 12 dígitos', () => {
+    // 15 dígitos → os 14 primeiros sobrevivem: 12 inteiros + 2 centavos.
+    expect(mascaraMoeda('123456789012345')).toBe('123.456.789.012,34')
+  })
+
+  it('respeita a quantidade de casas informada', () => {
+    expect(mascaraMoeda('12345678', 8)).toBe('0,12345678')
+    expect(mascaraMoeda('1234', 0)).toBe('1.234')
+  })
+
+  it('nenhuma tecla de dígito é descartada', () => {
+    // O bug do campo de valor: com os centavos cheios, digitar no fim não
+    // mudava nada e o usuário tinha que apagar para trocar o valor.
+    let campo = ''
+    for (const tecla of '1234567890') {
+      const proximo = mascaraMoeda(campo + tecla)
+      expect(proximo).not.toBe(campo)
+      campo = proximo
+    }
+    expect(campo).toBe('12.345.678,90')
+  })
+
+  it('o valor mascarado continua legível para o parse', () => {
+    expect(parseNumericInput(mascaraMoeda('123456'))).toBe(1234.56)
+    expect(parseNumericInput(mascaraMoeda('5'))).toBe(0.05)
+    expect(parseNumericInput(mascaraMoeda('0'))).toBe(0)
+  })
+})
+
+describe('contarDigitos', () => {
+  it('conta só os dígitos', () => {
+    expect(contarDigitos('1.234,56')).toBe(6)
+    expect(contarDigitos('abc')).toBe(0)
+    expect(contarDigitos('')).toBe(0)
+  })
+})
+
+describe('posicaoDoCursor', () => {
+  it('devolve o fim quando não há dígito à direita', () => {
+    expect(posicaoDoCursor('1.234,56', 0)).toBe('1.234,56'.length)
+    expect(posicaoDoCursor('', 0)).toBe(0)
+  })
+
+  it('mantém a mesma quantidade de dígitos à direita do cursor', () => {
+    const texto = '1.234,56'
+    expect(posicaoDoCursor(texto, 2)).toBe(6)
+    expect(posicaoDoCursor(texto, 6)).toBe(0)
+    expect(posicaoDoCursor(texto, 99)).toBe(0)
   })
 })
 

@@ -6,9 +6,14 @@
  * fazia o campo grudar um zero na frente do que o usuário digitava
  * ("0" + "5" = "05") e impedia apagar o conteúdo por completo.
  *
- * Formato de digitação: pt-BR sem separador de milhar. Agrupar enquanto
- * o usuário digita bagunça a posição do cursor; o agrupamento aparece só
- * na leitura (eco abaixo do campo, listas, gráficos).
+ * Formato de digitação dos campos de quantidade: pt-BR sem separador de
+ * milhar — agrupar enquanto o usuário digita bagunça a posição do cursor.
+ *
+ * O campo de dinheiro é diferente: ele usa `mascaraMoeda`, onde os dígitos
+ * entram pela direita (centavos) e o milhar formata ao vivo. Com as duas
+ * casas fixas no fim nenhuma tecla é descartada — era exatamente o que
+ * travava o campo de valor (com os centavos cheios, digitar no fim do
+ * campo não mudava nada).
  */
 
 export type NumericMode = 'integer' | 'decimal' | 'currency'
@@ -150,6 +155,58 @@ export const formatNumericInput = (
   const casas = Math.max(0, Math.min(decimals, 20))
   const texto = padDecimals ? value.toFixed(casas) : String(Number(value.toFixed(casas)))
   return texto.replace('.', ',')
+}
+
+/** Dígitos inteiros aceitos no campo de dinheiro (R$ 999.999.999.999,99). */
+const MAX_INTEIRO_MOEDA = 12
+
+/** "1234567" → "1.234.567" (milhar pt-BR; só recebe dígitos). */
+export const agruparMilhar = (inteiro: string): string =>
+  inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+
+/** Quantidade de dígitos de um texto — é o que ancora o cursor na máscara. */
+export const contarDigitos = (texto: string): number =>
+  (String(texto ?? '').match(/\d/g) ?? []).length
+
+/**
+ * Máscara de dinheiro: os dígitos entram pela direita (as `casas` últimas
+ * são a fração) e o milhar formata ao vivo — "1" → "0,01" · "1234" →
+ * "12,34" · "123456" → "1.234,56".
+ *
+ * Com a fração sempre no fim, digitar no campo nunca é uma tecla morta: o
+ * novo dígito empurra o número em vez de ser cortado. Só depende dos
+ * dígitos do texto, logo é idempotente — reaplicar sobre o próprio
+ * resultado não muda nada, então serve de exibição e de normalização.
+ */
+export const mascaraMoeda = (texto: string, casas = 2): string => {
+  const decimais = Math.max(0, Math.min(casas, 20))
+  const digitos = String(texto ?? '')
+    .replace(/\D/g, '')
+    .replace(/^0+(?=\d)/, '')
+    .slice(0, MAX_INTEIRO_MOEDA + decimais)
+  if (digitos === '') return ''
+  if (decimais === 0) return agruparMilhar(digitos)
+  const inteiro = digitos.slice(0, -decimais)
+  const fracao = digitos.slice(-decimais)
+  return `${agruparMilhar(inteiro === '' ? '0' : inteiro)},${fracao.padStart(decimais, '0')}`
+}
+
+/**
+ * Onde deixar o cursor na string mascarada para preservar a quantidade de
+ * dígitos à direita dele. Assim digitar no fim, no meio ou apagar no meio
+ * mantém o cursor onde o usuário estava em vez de pular para o fim do campo.
+ */
+export const posicaoDoCursor = (mascarado: string, digitosADireita: number): number => {
+  if (digitosADireita <= 0) return mascarado.length
+  let contados = 0
+  for (let i = mascarado.length - 1; i >= 0; i--) {
+    const c = mascarado[i]
+    if (c >= '0' && c <= '9') {
+      contados += 1
+      if (contados === digitosADireita) return i
+    }
+  }
+  return 0
 }
 
 /**
