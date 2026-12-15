@@ -219,7 +219,7 @@ async function carteiraAgora(userId: string, hoje: string) {
 
 async function pollsDeHoje(userId: string, hoje: string): Promise<PollDeHoje[]> {
   const [polls]: any = await pool.query(
-    `SELECT p.checklist_id, c.name, p.selected_options
+    `SELECT p.checklist_id, c.name, p.selected_options, p.poll_items
        FROM checklist_daily_polls p JOIN checklists c ON c.id = p.checklist_id
       WHERE p.user_id = ? AND p.poll_date = ?
       ORDER BY c.name`,
@@ -235,11 +235,15 @@ async function pollsDeHoje(userId: string, hoje: string): Promise<PollDeHoje[]> 
     ids,
   )
 
-  return polls.map((p: any) => ({
-    nome: p.name || 'Checklist',
-    itens: itens.filter((i: any) => i.checklist_id === p.checklist_id).map((i: any) => i.text),
-    marcados: lerListaJson(p.selected_options),
-  }))
+  return polls.map((p: any) => {
+    const doPoll = p.poll_items == null ? null : lerListaJson(p.poll_items)
+    return {
+      nome: p.name || 'Checklist',
+      // NULL = enquete antiga (todas as metas do checklist).
+      itens: doPoll ?? itens.filter((i: any) => i.checklist_id === p.checklist_id).map((i: any) => i.text),
+      marcados: lerListaJson(p.selected_options),
+    }
+  })
 }
 
 async function anotarGasto(userId: string, args: string, hoje: string, refKey: string): Promise<string> {
@@ -268,7 +272,7 @@ async function marcarItem(userId: string, args: string, hoje: string): Promise<s
   if (!args) return textoUsoMarcar()
 
   const [rows]: any = await pool.query(
-    `SELECT p.id, p.checklist_id, c.name, p.selected_options, p.command_marked, p.total_count
+    `SELECT p.id, p.checklist_id, c.name, p.selected_options, p.command_marked, p.total_count, p.poll_items
        FROM checklist_daily_polls p JOIN checklists c ON c.id = p.checklist_id
       WHERE p.user_id = ? AND p.poll_date = ?
       ORDER BY c.name`,
@@ -284,12 +288,16 @@ async function marcarItem(userId: string, args: string, hoje: string): Promise<s
     ids,
   )
 
-  const polls: PollParaMarcar[] = rows.map((r: any) => ({
-    pollId: r.id,
-    nome: r.name || 'Checklist',
-    itens: itens.filter((i: any) => i.checklist_id === r.checklist_id).map((i: any) => i.text),
-    marcados: lerListaJson(r.selected_options),
-  }))
+  const polls: PollParaMarcar[] = rows.map((r: any) => {
+    const doPoll = r.poll_items == null ? null : lerListaJson(r.poll_items)
+    return {
+      pollId: r.id,
+      nome: r.name || 'Checklist',
+      // NULL = enquete antiga (todas as metas do checklist).
+      itens: doPoll ?? itens.filter((i: any) => i.checklist_id === r.checklist_id).map((i: any) => i.text),
+      marcados: lerListaJson(r.selected_options),
+    }
+  })
 
   const achado = acharItem(polls, args)
   if (achado.tipo === 'nenhum') return textoItemNaoEncontrado(args, polls)

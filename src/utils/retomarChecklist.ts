@@ -12,7 +12,9 @@ export function mensagemRetomada(
     return { tipo: 'warning', texto: `"${nome}" retomado, mas a enquete de hoje não foi enviada. Tente "Enviar agora".` }
   }
   if (!resultado.sent) {
-    return { tipo: 'success', texto: `"${nome}" retomado. A próxima enquete sai no horário de sempre.` }
+    // Sem erro explícito, o envio pode ter sido pulado por não haver 2 metas
+    // ativas hoje — não dá para prometer que saiu.
+    return { tipo: 'warning', texto: `"${nome}" retomado, mas a enquete de hoje não foi enviada. Use "Enviar agora" para tentar.` }
   }
   return { tipo: 'success', texto: `"${nome}" retomado. A enquete de hoje está no seu WhatsApp.` }
 }

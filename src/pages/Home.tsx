@@ -17,6 +17,7 @@ import { useToast } from '../context/ToastContext'
 import { parseISO, isToday, isTomorrow } from 'date-fns'
 import { totalCarteira } from '../utils/carteira'
 import { rotuloPaga } from '../utils/pagamento'
+import { MINIMO_ITENS_ENQUETE } from '../utils/checklistDias'
 
 function mesAtualSaoPaulo(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -147,8 +148,8 @@ const Home: React.FC = () => {
       const updated = await checklistsApi.dashboard(checklist.checklist.id)
       setChecklist(updated)
       success('Checklist enviado para o WhatsApp.')
-    } catch {
-      showError('Não foi possível enviar o checklist.')
+    } catch (err: any) {
+      showError(err.response?.data?.error ?? 'Não foi possível enviar o checklist.')
     } finally {
       setEnviandoChecklist(false)
     }
@@ -374,12 +375,26 @@ const Home: React.FC = () => {
             <button onClick={() => navigate('/checklists/lista')} className="btn-primary mx-auto min-h-[44px]">Criar checklist</button>
           </div>
         ) : !checklist.today ? (
-          <div className="text-center py-2">
-            <p className="text-sm text-on-surface-variant mb-3">O checklist ainda não foi enviado hoje.</p>
-            <button onClick={enviarChecklist} disabled={enviandoChecklist} className="btn-primary mx-auto min-h-[44px] disabled:opacity-50">
-              {enviandoChecklist ? 'Enviando…' : 'Enviar checklist para o WhatsApp'}
-            </button>
-          </div>
+          checklist.todayInfo && !checklist.todayInfo.canSend ? (
+            <div className="text-center py-2">
+              <span className="material-symbols-outlined text-2xl text-yellow-400 mb-1 block">event_busy</span>
+              <p className="text-sm text-on-surface-variant mb-3">
+                Hoje não haverá enquete: {checklist.todayInfo.count === 0
+                  ? 'nenhuma meta está ativa.'
+                  : `só ${checklist.todayInfo.count} meta está ativa (mínimo ${MINIMO_ITENS_ENQUETE}).`}
+              </p>
+              <button onClick={() => navigate('/checklists/lista')} className="btn-ghost mx-auto min-h-[44px] text-sm">
+                Ajustar dias das metas
+              </button>
+            </div>
+          ) : (
+            <div className="text-center py-2">
+              <p className="text-sm text-on-surface-variant mb-3">O checklist ainda não foi enviado hoje.</p>
+              <button onClick={enviarChecklist} disabled={enviandoChecklist} className="btn-primary mx-auto min-h-[44px] disabled:opacity-50">
+                {enviandoChecklist ? 'Enviando…' : 'Enviar checklist para o WhatsApp'}
+              </button>
+            </div>
+          )
         ) : (
           <>
             {checklist.today.status === 'pending' && (
@@ -392,14 +407,14 @@ const Home: React.FC = () => {
               <span className="text-sm font-semibold tabular-nums text-on-surface">{checklist.today.completed_count}/{checklist.today.total_count}</span>
             </div>
             <div className="divide-y divide-outline-variant/30">
-              {checklist.checklist.items.map((item) => {
-                const marcado = checklist.today!.selected_options.includes(item.text)
-                const ocupado = marcandoItem === item.text
+              {(checklist.today.items ?? checklist.checklist.items.map((i) => i.text)).map((texto) => {
+                const marcado = checklist.today!.selected_options.includes(texto)
+                const ocupado = marcandoItem === texto
                 return (
                   <button
-                    key={item.id}
+                    key={texto}
                     type="button"
-                    onClick={() => marcarItem(item.text)}
+                    onClick={() => marcarItem(texto)}
                     disabled={marcado || !!marcandoItem || checklist.today!.status === 'pending'}
                     aria-pressed={marcado}
                     className="w-full min-h-[48px] flex items-center gap-3 py-2 text-left disabled:cursor-default"
@@ -407,7 +422,7 @@ const Home: React.FC = () => {
                     <span className={`material-symbols-outlined text-xl ${marcado ? 'text-tertiary' : 'text-on-surface-variant/60'}`} style={marcado ? { fontVariationSettings: "'FILL' 1" } : undefined} aria-hidden="true">
                       {marcado ? 'check_circle' : 'radio_button_unchecked'}
                     </span>
-                    <span className={`flex-1 text-sm ${marcado ? 'text-on-surface' : 'text-on-surface-variant'}`}>{item.text}</span>
+                    <span className={`flex-1 text-sm ${marcado ? 'text-on-surface' : 'text-on-surface-variant'}`}>{texto}</span>
                     {!marcado && <span className="text-xs text-primary">{ocupado ? 'Marcando…' : 'Marcar'}</span>}
                     {marcado && <span className="sr-only">Marcado hoje</span>}
                   </button>

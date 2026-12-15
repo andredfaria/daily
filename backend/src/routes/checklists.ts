@@ -1,23 +1,106 @@
 import { Router, Request, Response } from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
-import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist } from '../services/checklistDispatcher'
+import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist, EnqueteIndisponivelError } from '../services/checklistDispatcher'
 import { pausadoPorInatividade } from '../services/checklistInactivity'
 import { computeItemStats, computeItemStreaks } from '../services/checklistStats'
 import { computeConsistency, constanciaZerada, PollResumo } from '../services/checklistConsistency'
 import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
+import {
+  getDayOfWeekSaoPaulo,
+  itensAtivosNoDia,
+  contarDiasComEnqueteNaJanela,
+  normalizarDias,
+  MINIMO_ITENS_ENQUETE,
+} from '../services/checklistRecurrence'
 
 const router = Router()
 
 // -------- Helpers --------
 
 const CAMPOS_CHECKLIST = 'id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, consecutive_misses, created_at, updated_at'
+const CAMPOS_ITEM = 'id, checklist_id, text, sort_order, recurrence_type, recurrence_days'
 
 // O contador interno não sai na API; sai só a conclusão "pausado por falta de
 // resposta", que a tela usa para explicar a pausa e oferecer "Retomar".
 function formatarChecklist(row: any) {
   const { consecutive_misses, ...resto } = row
   return { ...resto, paused_by_inactivity: pausadoPorInatividade(row.is_active, consecutive_misses) }
+}
+
+function formatarItem(row: any) {
+  return {
+    ...row,
+    recurrence_type: row.recurrence_type || 'inherit',
+    recurrence_days: normalizarDias(row.recurrence_days),
+  }
+}
+
+interface ItemPayload {
+  text: string
+  recurrence_type: 'inherit' | 'daily' | 'weekdays' | 'custom'
+  recurrence_days: number[] | null
+}
+
+type RecorrenciaNormalizada =
+  | { recurrence_type: ItemPayload['recurrence_type']; recurrence_days: number[] | null }
+  | { erro: string }
+
+// Uma meta pode herdar os dias do checklist (padrão) ou ter os próprios.
+function normalizarRecorrenciaDoItem(raw: any): RecorrenciaNormalizada {
+  const tipo = raw?.recurrence_type
+  if (tipo === undefined || tipo === null || tipo === 'inherit') {
+    return { recurrence_type: 'inherit', recurrence_days: null }
+  }
+  if (tipo === 'daily' || tipo === 'weekdays') {
+    return { recurrence_type: tipo, recurrence_days: null }
+  }
+  if (tipo === 'custom') {
+    const dias = normalizarDias(raw?.recurrence_days)
+    if (!dias || dias.length === 0) {
+      return { erro: 'Escolha ao menos um dia da semana para as metas personalizadas.' }
+    }
+    return { recurrence_type: 'custom', recurrence_days: dias }
+  }
+  return { erro: 'Recorrência de meta inválida.' }
+}
+
+function validarItens(items: any): { erro?: string; itens?: ItemPayload[] } {
+  if (!Array.isArray(items) || items.length < 2 || items.length > 12) {
+    return { erro: 'Checklist deve ter entre 2 e 12 itens.' }
+  }
+
+  const normalizados: ItemPayload[] = []
+  for (const raw of items) {
+    const text = typeof raw?.text === 'string' ? raw.text.trim() : ''
+    const recorrencia = normalizarRecorrenciaDoItem(raw)
+    if ('erro' in recorrencia) return { erro: recorrencia.erro }
+    if (text) normalizados.push({ text, ...recorrencia })
+  }
+
+  if (normalizados.length < 2 || normalizados.length > 12) {
+    return { erro: 'Checklist deve ter entre 2 e 12 itens com texto.' }
+  }
+  if (new Set(normalizados.map((i) => i.text.toLowerCase())).size !== normalizados.length) {
+    return { erro: 'Itens duplicados não são permitidos.' }
+  }
+  return { itens: normalizados }
+}
+
+function valoresDosItens(itens: ItemPayload[], checklistId: string): any[][] {
+  return itens.map((item, i) => [
+    uuidv4(),
+    checklistId,
+    item.text,
+    i,
+    item.recurrence_type,
+    item.recurrence_days ? JSON.stringify(item.recurrence_days) : null,
+  ])
+}
+
+function dataISO(valor: any): string | null {
+  if (!valor) return null
+  return valor instanceof Date ? valor.toISOString().slice(0, 10) : String(valor).slice(0, 10)
 }
 
 async function getAllChecklists(userId: string) {
@@ -54,10 +137,10 @@ async function getMostRecentChecklist(userId: string) {
 
 async function getItems(checklistId: string) {
   const [rows]: any = await pool.query(
-    'SELECT id, checklist_id, text, sort_order FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC',
+    `SELECT ${CAMPOS_ITEM} FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC`,
     [checklistId],
   )
-  return rows
+  return rows.map(formatarItem)
 }
 
 // -------- GET /api/checklists - retorna todos os checklists do usuário --------
@@ -79,17 +162,8 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     const { name, send_time, timezone, recurrence_type, recurrence_days, items } = req.body
 
-    if (!items || !Array.isArray(items) || items.length < 2 || items.length > 12) {
-      return res.status(400).json({ error: 'Checklist deve ter entre 2 e 12 itens.' })
-    }
-
-    const texts = items.map((i: any) => i.text?.trim()).filter(Boolean)
-    if (texts.length < 2 || texts.length > 12) {
-      return res.status(400).json({ error: 'Checklist deve ter entre 2 e 12 itens com texto.' })
-    }
-    if (new Set(texts.map((t: string) => t.toLowerCase())).size !== texts.length) {
-      return res.status(400).json({ error: 'Itens duplicados não são permitidos.' })
-    }
+    const validacao = validarItens(items)
+    if (validacao.erro) return res.status(400).json({ error: validacao.erro })
 
     const rType = recurrence_type || 'daily'
     const rDays = recurrence_days ? JSON.stringify(recurrence_days) : null
@@ -100,10 +174,9 @@ router.post('/', async (req: Request, res: Response) => {
       [checklistId, req.userId!, name || 'Checklist Diário', send_time ?? 9, rType, rDays, timezone || 'America/Sao_Paulo'],
     )
 
-    const itemValues = texts.map((text: string, i: number) => [uuidv4(), checklistId, text, i])
     await pool.query(
-      'INSERT INTO checklist_items (id, checklist_id, text, sort_order) VALUES ?',
-      [itemValues],
+      'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+      [valoresDosItens(validacao.itens!, checklistId)],
     )
 
     const checklist = await getChecklistById(checklistId, req.userId!)
@@ -126,17 +199,11 @@ router.put('/:id', async (req: Request, res: Response) => {
 
     const { name, send_time, timezone, recurrence_type, recurrence_days, items, is_active } = req.body
 
+    let itensValidados: ItemPayload[] | undefined
     if (items) {
-      if (!Array.isArray(items) || items.length < 2 || items.length > 12) {
-        return res.status(400).json({ error: 'Checklist deve ter entre 2 e 12 itens.' })
-      }
-      const texts = items.map((i: any) => i.text?.trim()).filter(Boolean)
-      if (texts.length < 2 || texts.length > 12) {
-        return res.status(400).json({ error: 'Checklist deve ter entre 2 e 12 itens com texto.' })
-      }
-      if (new Set(texts.map((t: string) => t.toLowerCase())).size !== texts.length) {
-        return res.status(400).json({ error: 'Itens duplicados não são permitidos.' })
-      }
+      const validacao = validarItens(items)
+      if (validacao.erro) return res.status(400).json({ error: validacao.erro })
+      itensValidados = validacao.itens
     }
 
     const updates: string[] = []
@@ -154,18 +221,19 @@ router.put('/:id', async (req: Request, res: Response) => {
 
     if (is_active === true) await retomarChecklist(req.params.id)
 
-    const hasChanges = updates.length > 0 || !!items
+    const hasChanges = updates.length > 0 || !!itensValidados
     if (hasChanges) {
       updates.push('updated_at = NOW()')
       values.push(req.params.id)
       await pool.query(`UPDATE checklists SET ${updates.join(', ')} WHERE id = ?`, values)
     }
 
-    if (items) {
+    if (itensValidados) {
       await pool.query('DELETE FROM checklist_items WHERE checklist_id = ?', [req.params.id])
-      const texts = items.map((i: any) => i.text?.trim()).filter(Boolean)
-      const itemValues = texts.map((text: string, i: number) => [uuidv4(), req.params.id, text, i])
-      await pool.query('INSERT INTO checklist_items (id, checklist_id, text, sort_order) VALUES ?', [itemValues])
+      await pool.query(
+        'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+        [valoresDosItens(itensValidados, req.params.id)],
+      )
     }
 
     const checklist = await getChecklistById(req.params.id, req.userId!)
@@ -282,8 +350,11 @@ router.get('/polls', async (req: Request, res: Response) => {
 // -------- GET /api/checklists/stats - contadores de conclusão por checklist --------
 router.get('/stats', async (req: Request, res: Response) => {
   try {
+    const hoje = getTodaySaoPaulo()
     const [rows]: any = await pool.query(
       `SELECT c.id AS checklist_id,
+              c.recurrence_type, c.recurrence_days,
+              DATE(c.created_at) AS created_date,
               SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) THEN 1 ELSE 0 END) AS week_count,
               SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= DATE_SUB(CURDATE(), INTERVAL 29 DAY) THEN 1 ELSE 0 END) AS month_count,
               SUM(CASE WHEN cdp.completion_pct = 100 THEN 1 ELSE 0 END) AS total_count
@@ -295,12 +366,34 @@ router.get('/stats', async (req: Request, res: Response) => {
       [req.userId!],
     )
 
-    const stats = rows.map((r: any) => ({
-      checklist_id: r.checklist_id,
-      week_count: Number(r.week_count) || 0,
-      month_count: Number(r.month_count) || 0,
-      total_count: Number(r.total_count) || 0,
-    }))
+    // A recorrência de cada meta define quantos dias a janela realmente tinha.
+    // Sem isso, um checklist de seg–sex aparecia como "5/7" e "22/30".
+    const [itemRows]: any = await pool.query(
+      `SELECT i.checklist_id, i.text, i.recurrence_type, i.recurrence_days
+         FROM checklist_items i
+         JOIN checklists c ON c.id = i.checklist_id
+        WHERE c.user_id = ?`,
+      [req.userId!],
+    )
+    const itensPorChecklist = new Map<string, any[]>()
+    for (const item of itemRows) {
+      const lista = itensPorChecklist.get(item.checklist_id) ?? []
+      lista.push(item)
+      itensPorChecklist.set(item.checklist_id, lista)
+    }
+
+    const stats = rows.map((r: any) => {
+      const itens = itensPorChecklist.get(r.checklist_id) ?? []
+      const criadoEm = dataISO(r.created_date)
+      return {
+        checklist_id: r.checklist_id,
+        week_count: Number(r.week_count) || 0,
+        month_count: Number(r.month_count) || 0,
+        total_count: Number(r.total_count) || 0,
+        week_expected: contarDiasComEnqueteNaJanela(itens, r, hoje, 7, criadoEm),
+        month_expected: contarDiasComEnqueteNaJanela(itens, r, hoje, 30, criadoEm),
+      }
+    })
 
     res.json(stats)
   } catch (err: any) {
@@ -316,7 +409,7 @@ router.get('/history', async (req: Request, res: Response) => {
   try {
     const today = getTodaySaoPaulo()
     const [rows]: any = await pool.query(
-      `SELECT cdp.checklist_id, cdp.poll_date, cdp.completion_pct, cdp.selected_options
+      `SELECT cdp.checklist_id, cdp.poll_date, cdp.completion_pct, cdp.selected_options, cdp.poll_items
        FROM checklist_daily_polls cdp
        JOIN checklists c ON c.id = cdp.checklist_id
        WHERE c.user_id = ? AND cdp.poll_date >= DATE_SUB(?, INTERVAL 83 DAY)
@@ -324,13 +417,16 @@ router.get('/history', async (req: Request, res: Response) => {
       [req.userId!, today],
     )
 
-    const porChecklist: Record<string, Array<{ poll_date: string; completion_pct: number; selected_options: string[] }>> = {}
+    const porChecklist: Record<string, Array<{ poll_date: string; completion_pct: number; selected_options: string[]; items: string[] | null }>> = {}
     for (const r of rows) {
       const raw = r.selected_options
+      const rawItems = r.poll_items
       ;(porChecklist[r.checklist_id] ??= []).push({
         poll_date: r.poll_date,
         completion_pct: Number(r.completion_pct),
         selected_options: Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : []),
+        // NULL = enquete antiga (todas as metas). Array = metas realmente enviadas.
+        items: rawItems == null ? null : (Array.isArray(rawItems) ? rawItems : JSON.parse(rawItems)),
       })
     }
 
@@ -353,12 +449,12 @@ router.get('/dashboard', async (req: Request, res: Response) => {
     } else {
       checklist = await getMostRecentChecklist(req.userId!)
     }
-    if (!checklist) return res.json({ checklist: null, today: null, history: [], itemStats: [], constancia: constanciaZerada() })
+    if (!checklist) return res.json({ checklist: null, today: null, todayInfo: null, history: [], itemStats: [], constancia: constanciaZerada() })
 
     const today = getTodaySaoPaulo()
 
     const [todayRows]: any = await pool.query(
-      `SELECT id, poll_date, waha_poll_id, selected_options,
+      `SELECT id, poll_date, waha_poll_id, selected_options, poll_items,
               completed_count, total_count, completion_pct, status, created_at
        FROM checklist_daily_polls
        WHERE checklist_id = ? AND poll_date = ?`,
@@ -367,11 +463,29 @@ router.get('/dashboard', async (req: Request, res: Response) => {
 
     const rawOpts = todayRows[0]?.selected_options
     const selectedOptions = Array.isArray(rawOpts) ? rawOpts : (rawOpts ? JSON.parse(rawOpts) : [])
+    const rawPollItems = todayRows[0]?.poll_items
+    const pollItems = rawPollItems == null
+      ? null
+      : (Array.isArray(rawPollItems) ? rawPollItems : JSON.parse(rawPollItems))
+
+    const items = await getItems(checklist.id)
+    // Sem enquete ainda: a prévia é o que seria enviado hoje pela configuração.
+    const itensAtivosHoje = itensAtivosNoDia(items, checklist, getDayOfWeekSaoPaulo())
 
     const todayPoll = todayRows.length > 0 ? {
       ...todayRows[0],
       selected_options: selectedOptions,
+      // NULL = enquete antiga (todas as metas do checklist).
+      items: pollItems ?? items.map((i: any) => i.text),
     } : null
+
+    const quantidadeHoje = todayPoll?.items.length ?? itensAtivosHoje.length
+    const todayInfo = {
+      count: quantidadeHoje,
+      canSend: quantidadeHoje >= MINIMO_ITENS_ENQUETE,
+      reason: quantidadeHoje === 0 ? 'nenhum_item' : quantidadeHoje < MINIMO_ITENS_ENQUETE ? 'poucos_itens' : 'ok',
+      items: todayPoll?.items ?? itensAtivosHoje.map((i: any) => i.text),
+    }
 
     const [historyRows]: any = await pool.query(
       `SELECT poll_date, completed_count, total_count, completion_pct, status
@@ -387,31 +501,37 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       selected_options: undefined,
     }))
 
-    const items = await getItems(checklist.id)
-
     const [itemPollRows]: any = await pool.query(
-      `SELECT selected_options
+      `SELECT selected_options, poll_items
        FROM checklist_daily_polls
        WHERE checklist_id = ? AND status IN ('sent', 'completed')
          AND poll_date >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)`,
       [checklist.id],
     )
-    const pollsSelectedOptions: string[][] = itemPollRows.map((r: any) => {
+    const pollsRecentes = itemPollRows.map((r: any) => {
       const raw = r.selected_options
-      return Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : [])
+      const rawItens = r.poll_items
+      return {
+        selected: Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : []),
+        items: rawItens == null ? null : (Array.isArray(rawItens) ? rawItens : JSON.parse(rawItens)),
+      }
     })
-    const itemStats = computeItemStats(items.map((i: any) => i.text), pollsSelectedOptions)
+    const itemStats = computeItemStats(items.map((i: any) => i.text), pollsRecentes)
 
     const [streakPollRows]: any = await pool.query(
-      `SELECT poll_date, completed_count, completion_pct, selected_options
+      `SELECT poll_date, completed_count, completion_pct, selected_options, poll_items
          FROM checklist_daily_polls
         WHERE checklist_id = ? AND status IN ('sent', 'completed')
         ORDER BY poll_date ASC`,
       [checklist.id],
     )
-    const pollsChronological: string[][] = streakPollRows.map((r: any) => {
+    const pollsChronological = streakPollRows.map((r: any) => {
       const raw = r.selected_options
-      return Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : [])
+      const rawItens = r.poll_items
+      return {
+        selected: Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : []),
+        items: rawItens == null ? null : (Array.isArray(rawItens) ? rawItens : JSON.parse(rawItens)),
+      }
     })
     const itemStreaks = computeItemStreaks(items.map((i: any) => i.text), pollsChronological)
 
@@ -433,7 +553,7 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       }
     })
 
-    res.json({ checklist: { ...checklist, items }, today: todayPoll, history, itemStats: itemStatsWithStreak, constancia })
+    res.json({ checklist: { ...checklist, items }, today: todayPoll, todayInfo, history, itemStats: itemStatsWithStreak, constancia })
   } catch (err: any) {
     console.error('[checklists] GET /dashboard', err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -448,7 +568,7 @@ router.post('/:id/today/mark', async (req: Request, res: Response) => {
 
     const today = getTodaySaoPaulo()
     const [pollRows]: any = await pool.query(
-      `SELECT id, selected_options, command_marked, total_count, status
+      `SELECT id, selected_options, command_marked, total_count, status, poll_items
          FROM checklist_daily_polls
         WHERE checklist_id = ? AND user_id = ? AND poll_date = ?`,
       [req.params.id, req.userId, today],
@@ -459,9 +579,11 @@ router.post('/:id/today/mark', async (req: Request, res: Response) => {
       return res.status(409).json({ error: 'Checklist ainda não está disponível para marcação.' })
     }
 
-    const items = await getItems(req.params.id)
-    const itemTexts = items.map((item: any) => item.text)
-    if (!itemTexts.includes(itemText)) return res.status(404).json({ error: 'Item não encontrado neste checklist.' })
+    // Só as metas que foram enviadas hoje podem ser marcadas. NULL = enquete
+    // antiga, quando todas as metas do checklist entravam.
+    const itensDoPoll = poll.poll_items == null ? null : lerListaJson(poll.poll_items)
+    const itemTexts = itensDoPoll ?? (await getItems(req.params.id)).map((item: any) => item.text)
+    if (!itemTexts.includes(itemText)) return res.status(404).json({ error: 'Item não encontrado na enquete de hoje.' })
 
     const selected = lerListaJson(poll.selected_options)
     const commandMarked = lerListaJson(poll.command_marked)
@@ -554,6 +676,9 @@ router.post('/send-now', async (req: Request, res: Response) => {
     try {
       await sendDailyPoll(checklist.id, req.userId!, { force })
     } catch (err: any) {
+      if (err instanceof EnqueteIndisponivelError) {
+        return res.status(409).json({ error: err.message })
+      }
       console.error('[checklists] POST /send-now erro no dispatch:', err.message)
       return res.status(502).json({ error: `Erro ao enviar pelo WAHA: ${err.message}` })
     }

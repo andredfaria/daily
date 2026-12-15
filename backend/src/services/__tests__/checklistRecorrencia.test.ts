@@ -1,4 +1,13 @@
-import { shouldSendToday, getDayOfWeekSaoPaulo } from '../checklistRecurrence'
+import {
+  shouldSendToday,
+  getDayOfWeekSaoPaulo,
+  diasDaRecorrencia,
+  diasEfetivosDoItem,
+  itensAtivosNoDia,
+  diasComEnquete,
+  contarDiasComEnqueteNaJanela,
+  normalizarDias,
+} from '../checklistRecurrence'
 
 // Datas em UTC para o teste não depender do relógio da máquina.
 const emUtc = (iso: string) => new Date(iso)
@@ -36,5 +45,111 @@ describe('shouldSendToday', () => {
 
   it('custom sem dias definidos cai no padrão de enviar', () => {
     expect(shouldSendToday('custom', null, 2)).toBe(true)
+  })
+})
+
+describe('normalizarDias', () => {
+  it('aceita JSON em string, remove repetidos e ordena', () => {
+    expect(normalizarDias('[5,1,3,3]')).toEqual([1, 3, 5])
+    expect(normalizarDias([6, 0, 6])).toEqual([0, 6])
+  })
+
+  it('descarta valores fora da semana e entradas inválidas', () => {
+    expect(normalizarDias('[1, 9, -1, 2]')).toEqual([1, 2])
+    expect(normalizarDias(null)).toBeNull()
+    expect(normalizarDias('não é json')).toBeNull()
+  })
+})
+
+describe('diasDaRecorrencia', () => {
+  it('daily é a semana inteira', () => {
+    expect(diasDaRecorrencia('daily', null)).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
+
+  it('weekdays é segunda a sexta', () => {
+    expect(diasDaRecorrencia('weekdays', null)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('custom sem dias válidos cai na semana inteira, como o comportamento antigo', () => {
+    expect(diasDaRecorrencia('custom', null)).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(diasDaRecorrencia('custom', [])).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
+})
+
+describe('diasEfetivosDoItem', () => {
+  const checklistPadrao = { recurrence_type: 'daily', recurrence_days: null }
+  const checklistUteis = { recurrence_type: 'weekdays', recurrence_days: null }
+
+  it('inherit segue os dias do checklist', () => {
+    expect(diasEfetivosDoItem({ recurrence_type: 'inherit' }, checklistPadrao)).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(diasEfetivosDoItem({ recurrence_type: 'inherit' }, checklistUteis)).toEqual([1, 2, 3, 4, 5])
+    expect(diasEfetivosDoItem({}, checklistUteis)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('meta com dias próprios pode estender além dos dias padrão do checklist', () => {
+    expect(diasEfetivosDoItem({ recurrence_type: 'daily' }, checklistUteis)).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(diasEfetivosDoItem({ recurrence_type: 'custom', recurrence_days: [0, 6] }, checklistUteis)).toEqual([0, 6])
+  })
+})
+
+describe('itensAtivosNoDia', () => {
+  const checklist = { recurrence_type: 'weekdays', recurrence_days: null }
+  const itens = [
+    { text: 'Academia', recurrence_type: 'custom', recurrence_days: [1, 3, 5] },
+    { text: 'Ler', recurrence_type: 'inherit', recurrence_days: null },
+    { text: 'Alongar', recurrence_type: 'daily', recurrence_days: null },
+  ]
+
+  it('na segunda entram as três metas', () => {
+    expect(itensAtivosNoDia(itens, checklist, 1).map((i) => i.text)).toEqual(['Academia', 'Ler', 'Alongar'])
+  })
+
+  it('no sábado entram só as metas com dias próprios que valem no fim de semana', () => {
+    expect(itensAtivosNoDia(itens, checklist, 6).map((i) => i.text)).toEqual(['Alongar'])
+  })
+})
+
+describe('diasComEnquete', () => {
+  it('só marca o dia que tem pelo menos duas metas ativas', () => {
+    const checklist = { recurrence_type: 'daily', recurrence_days: null }
+    const itens = [
+      { recurrence_type: 'custom', recurrence_days: [1, 3, 5] },
+      { recurrence_type: 'daily', recurrence_days: null },
+    ]
+    // Nos dias sem a meta personalizada só a diária está ativa (1 meta).
+    expect(diasComEnquete(itens, checklist)).toEqual([1, 3, 5])
+  })
+
+  it('um dia com uma meta só não gera enquete', () => {
+    const checklist = { recurrence_type: 'daily', recurrence_days: null }
+    const itens = [{ recurrence_type: 'custom', recurrence_days: [1] }]
+    expect(diasComEnquete(itens, checklist)).toEqual([])
+  })
+})
+
+describe('contarDiasComEnqueteNaJanela', () => {
+  // 2026-12-15 é uma terça-feira.
+  const terça = '2026-12-15'
+  const checklist = { recurrence_type: 'daily', recurrence_days: null }
+
+  it('conta os dias ativos dos últimos 7 dias', () => {
+    const itens = [{ recurrence_type: 'daily', recurrence_days: null }]
+    // Uma meta só: nenhum dia com 2.
+    expect(contarDiasComEnqueteNaJanela(itens, checklist, terça, 7)).toBe(0)
+
+    const duas = [
+      { recurrence_type: 'daily', recurrence_days: null },
+      { recurrence_type: 'weekdays', recurrence_days: null },
+    ]
+    // Daily + úteis: só os cinco dias úteis da janela têm duas metas ativas.
+    expect(contarDiasComEnqueteNaJanela(duas, checklist, terça, 7)).toBe(5)
+  })
+
+  it('respeita a data de criação como início da janela', () => {
+    const duas = [
+      { recurrence_type: 'daily', recurrence_days: null },
+      { recurrence_type: 'daily', recurrence_days: null },
+    ]
+    expect(contarDiasComEnqueteNaJanela(duas, checklist, terça, 7, '2026-12-13')).toBe(3)
   })
 })

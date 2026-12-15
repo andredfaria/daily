@@ -20,16 +20,35 @@ describe('estadoDoItem', () => {
     const dia = { poll_date: '2026-09-01', completion_pct: 0, selected_options: null as unknown as string[] }
     expect(estadoDoItem(dia, 'Beber água')).toBe('unchecked')
   })
+
+  it('meta fora da enquete do dia é não programada, não não marcada', () => {
+    const dia = { poll_date: '2026-09-01', completion_pct: 50, selected_options: [], items: ['Ler'] }
+    expect(estadoDoItem(dia, 'Academia')).toBe('not_scheduled')
+    expect(estadoDoItem(dia, 'Ler')).toBe('unchecked')
+  })
+
+  it('enquete legada (sem lista de itens) vale para todas as metas', () => {
+    const dia = { poll_date: '2026-09-01', completion_pct: 50, selected_options: ['Ler'], items: null }
+    expect(estadoDoItem(dia, 'Academia')).toBe('unchecked')
+  })
 })
 
 describe('resumirItem', () => {
-  it('conta dias marcados e dias com envio', () => {
+  it('conta dias marcados e dias em que a meta estava programada', () => {
     const r = resumirItem([
       { poll_date: '2026-09-01', completion_pct: 100, selected_options: ['A', 'B'] },
       { poll_date: '2026-09-02', completion_pct: 50, selected_options: ['B'] },
       { poll_date: '2026-09-03', completion_pct: 0, selected_options: [] },
     ], 'A')
-    expect(r).toEqual({ marcados: 1, enviados: 3 })
+    expect(r).toEqual({ marcados: 1, programados: 3 })
+  })
+
+  it('dia em que a meta não foi enviada não entra no denominador', () => {
+    const r = resumirItem([
+      { poll_date: '2026-09-01', completion_pct: 100, selected_options: ['Academia'], items: ['Academia'] },
+      { poll_date: '2026-09-02', completion_pct: 0, selected_options: [], items: ['Ler'] },
+    ], 'Academia')
+    expect(r).toEqual({ marcados: 1, programados: 1 })
   })
 })
 

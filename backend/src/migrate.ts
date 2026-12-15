@@ -558,6 +558,30 @@ CREATE TABLE IF NOT EXISTS activity_log (
       await addColumnIfNotExists('expenses', 'notes', 'VARCHAR(255) DEFAULT NULL', 'product_url')
     },
   },
+  {
+    // Cada meta (item do checklist) pode ter os próprios dias. `inherit` segue a
+    // recorrência do checklist; `daily`, `weekdays` e `custom` valem por si.
+    name: '034_checklist_items_recurrence',
+    run: async () => {
+      await addColumnIfNotExists(
+        'checklist_items',
+        'recurrence_type',
+        "ENUM('inherit','daily','weekdays','custom') NOT NULL DEFAULT 'inherit'",
+        'text',
+      )
+      await addColumnIfNotExists('checklist_items', 'recurrence_days', 'JSON DEFAULT NULL', 'recurrence_type')
+    },
+  },
+  {
+    // Itens que realmente foram enviados em cada enquete. É a fonte para
+    // estatísticas, heatmap e /marcar: sem isso, uma meta de seg/qua/sex
+    // apareceria como "não marcada" nos outros dias. NULL = enquete antiga,
+    // quando todas as metas do checklist eram enviadas — vale "todos os itens".
+    name: '035_checklist_polls_items',
+    run: async () => {
+      await addColumnIfNotExists('checklist_daily_polls', 'poll_items', 'JSON DEFAULT NULL', 'selected_options')
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

@@ -136,9 +136,13 @@ export interface ChecklistItem {
   checklist_id: string
   text: string
   sort_order: number
+  // inherit = segue os dias do checklist (padrão); os demais valem por si
+  recurrence_type?: ChecklistItemRecurrenceType
+  recurrence_days: number[] | null
 }
 
 export type ChecklistRecurrenceType = 'daily' | 'weekdays' | 'custom'
+export type ChecklistItemRecurrenceType = 'inherit' | 'daily' | 'weekdays' | 'custom'
 
 export interface Checklist {
   id: string
@@ -161,6 +165,9 @@ export interface DailyPoll {
   poll_date: string
   waha_poll_id?: string
   selected_options: string[]
+  // Metas que foram enviadas nesta enquete. Ausente/undefined em enquetes
+  // antigas, quando todas as metas do checklist entravam.
+  items?: string[]
   completed_count: number
   total_count: number
   completion_pct: number
@@ -173,6 +180,9 @@ export interface ChecklistStatsEntry {
   week_count: number
   month_count: number
   total_count: number
+  // Dias da janela em que a configuração atual prevê enquete (>= 2 metas ativas)
+  week_expected: number
+  month_expected: number
 }
 
 export interface ChecklistHistoryDay {
@@ -180,6 +190,8 @@ export interface ChecklistHistoryDay {
   completion_pct: number
   // Texto dos itens marcados no dia — é o que pinta o heatmap de cada item
   selected_options: string[]
+  // Itens enviados na enquete daquele dia. null = enquete antiga (todos).
+  items?: string[] | null
 }
 
 export interface ChecklistItemStat {
@@ -210,9 +222,18 @@ export interface ConstanciaChecklist {
   sequencia: { atual: number; melhor: number }
 }
 
+export interface ChecklistTodayInfo {
+  count: number
+  canSend: boolean
+  reason: 'ok' | 'poucos_itens' | 'nenhum_item'
+  // Texto das metas ativas hoje (ou das que foram enviadas, se já houve enquete)
+  items: string[]
+}
+
 export interface ChecklistDashboardData {
   checklist: Checklist | null
   today: DailyPoll | null
+  todayInfo: ChecklistTodayInfo | null
   history: Array<{
     poll_date: string
     completed_count: number

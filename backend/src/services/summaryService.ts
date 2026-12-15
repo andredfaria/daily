@@ -94,7 +94,7 @@ async function blocoCarteira(userId: string, hoje: string): Promise<string | nul
 async function blocoChecklists(userId: string, hoje: string): Promise<string | null> {
   const [[pollRows], [itemRows]]: any = await Promise.all([
     pool.query(
-      `SELECT p.checklist_id, c.name, p.selected_options
+      `SELECT p.checklist_id, c.name, p.selected_options, p.poll_items
        FROM checklist_daily_polls p JOIN checklists c ON c.id = p.checklist_id
       WHERE p.user_id = ? AND p.poll_date BETWEEN ? AND ? AND p.status IN ('sent', 'completed')`,
       [userId, somarDias(hoje, -7), somarDias(hoje, -1)]
@@ -124,7 +124,9 @@ async function blocoChecklists(userId: string, hoje: string): Promise<string | n
     checklistId: r.checklist_id,
     nome: r.name || 'Checklist',
     marcados: lerOpcoes(r.selected_options),
-    itens: itensPorChecklist.get(r.checklist_id) ?? [],
+    // NULL = enquete antiga (todas as metas). Nas novas, só as do dia — senão
+    // uma meta de seg/qua/sex apareceria como não marcada no fim de semana.
+    itens: r.poll_items == null ? (itensPorChecklist.get(r.checklist_id) ?? []) : lerOpcoes(r.poll_items),
   })))
 }
 

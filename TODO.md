@@ -2,7 +2,19 @@
 
 > Consolida o que foi entregue a partir das specs/plans que existiam em
 > `docs/superpowers/` (agora removido, conteúdo consumido) e o que permanece pendente.
-> Última atualização: 2026-10-04.
+> Última atualização: 2026-12-15.
+
+## ✅ Concluído nesta rodada (2026-12-15)
+
+### Dias por meta no checklist
+- [x] Cada meta tem os próprios dias (`inherit` = padrão do checklist, `daily`, `weekdays`, `custom`); dias próprios podem estender além do padrão (migration `034_checklist_items_recurrence`).
+- [x] Enquete só sai com 2 ou mais metas ativas no dia (`MINIMO_ITENS_ENQUETE`); dia com 0 ou 1 não envia e a API (`todayInfo`) explica o motivo na Home e na Lista; "Enviar agora" nesse caso responde 409.
+- [x] `checklist_daily_polls.poll_items` (migration `035`) guarda as metas realmente enviadas; ranking, sequência, heatmap, `/hoje`, `/marcar`, votos e resumo semanal passam a usar esse denominador (dia fora da enquete não conta como falha).
+- [x] Heatmap ganhou o estado `not_scheduled`; card e análise usam `week_expected`/`month_expected` em vez de `/7` e `/30` fixos.
+- [x] Editor de checklist com seletor de dias por meta e prévia da semana mostrando os dias sem enquete.
+- [x] Story: `docs/stories/2026-12-15-dias-por-meta-checklist.md`.
+
+---
 
 ## ✅ Concluído nesta rodada (2026-10-04)
 

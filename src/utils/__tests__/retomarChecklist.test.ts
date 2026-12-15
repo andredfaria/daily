@@ -23,6 +23,8 @@ describe('mensagemRetomada', () => {
 
   it('envio pedido sem enquete criada não promete o WhatsApp', () => {
     const m = mensagemRetomada('Manhã', true, { sent: false, sendError: null })
+    expect(m.tipo).toBe('warning')
     expect(m.texto).not.toContain('está no seu WhatsApp')
+    expect(m.texto).toContain('não foi enviada')
   })
 })

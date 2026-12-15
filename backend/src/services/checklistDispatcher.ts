@@ -3,8 +3,21 @@ import pool from '../db'
 import { registrarAtividade } from './activityLog'
 import { sendWhatsAppPoll, sendWhatsAppText, WhatsAppNumberNotFoundError } from './waha'
 import { nextMissState, buildInactivityMessage, INACTIVITY_THRESHOLD } from './checklistInactivity'
-import { shouldSendToday, getDayOfWeekSaoPaulo } from './checklistRecurrence'
+import { getDayOfWeekSaoPaulo, itensAtivosNoDia, MINIMO_ITENS_ENQUETE } from './checklistRecurrence'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
+
+// Enquete impossível hoje: menos de 2 metas ativas. O envio natural só registra
+// e segue; o "Enviar agora" explícito recebe esta mensagem para explicar o motivo.
+export class EnqueteIndisponivelError extends Error {
+  constructor(public readonly quantidade: number) {
+    super(
+      quantidade === 0
+        ? 'Nenhuma meta está ativa hoje. Ajuste os dias das metas para enviar a enquete.'
+        : `Hoje há apenas ${quantidade} meta ativa (mínimo ${MINIMO_ITENS_ENQUETE} para a enquete). Ajuste os dias das metas.`,
+    )
+    this.name = 'EnqueteIndisponivelError'
+  }
+}
 
 export function getTodaySaoPaulo(): string {
   // formatToParts garante YYYY-MM-DD independente da versão do ICU/Node
@@ -128,7 +141,7 @@ export async function sendDailyPoll(
 ): Promise<void> {
   try {
     const [checklistRows]: any = await pool.query(
-      `SELECT c.id, c.name, c.user_id, u.whatsapp_number
+      `SELECT c.id, c.name, c.user_id, c.recurrence_type, c.recurrence_days, u.whatsapp_number
        FROM checklists c
        JOIN users u ON u.id = c.user_id
        WHERE c.id = ? AND c.is_active = 1 AND u.is_active = 1`,
@@ -152,7 +165,28 @@ export async function sendDailyPoll(
         void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: 'poll de hoje já enviado', meta: { checklist_id: checklistId } })
         return
       }
+    }
 
+    // A enquete do dia leva só as metas ativas hoje. O texto é o que liga voto,
+    // estatística e marcação, então o poll_items guarda exatamente esta lista.
+    const [itemRows]: any = await pool.query(
+      `SELECT text, recurrence_type, recurrence_days
+         FROM checklist_items
+        WHERE checklist_id = ?
+        ORDER BY sort_order ASC`,
+      [checklistId],
+    )
+    const ativos = itensAtivosNoDia(itemRows, checklist, getDayOfWeekSaoPaulo())
+
+    if (ativos.length < MINIMO_ITENS_ENQUETE) {
+      const motivo = `hoje só ${ativos.length} meta(s) ativa(s) (mínimo ${MINIMO_ITENS_ENQUETE})`
+      console.log(`[checklistDispatcher] checklist ${checklistId} não enviado: ${motivo}`)
+      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: motivo, meta: { checklist_id: checklistId } })
+      if (opts.force) throw new EnqueteIndisponivelError(ativos.length)
+      return
+    }
+
+    if (!opts.force) {
       // Avalia a trava de inatividade só na primeira tentativa natural do dia
       // (force=true é reenvio manual/teste e não deve mexer no contador, senão
       // um duplo clique em "enviar agora" incrementaria o contador duas vezes).
@@ -170,17 +204,7 @@ export async function sendDailyPoll(
       await releaseMessageClaim(userId, 'checklist_poll', `${checklistId}:${today}`)
     }
 
-    const [itemRows]: any = await pool.query(
-      'SELECT text FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC',
-      [checklistId],
-    )
-    if (itemRows.length < 2) {
-      console.log(`[checklistDispatcher] checklist ${checklistId} tem menos de 2 itens`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: 'checklist com menos de 2 itens', meta: { checklist_id: checklistId } })
-      return
-    }
-
-    const options = itemRows.map((r: any) => r.text)
+    const options = ativos.map((r: any) => r.text)
     const phone = checklist.whatsapp_number
     if (!phone || phone.replace(/\D/g, '').length < 10) {
       console.log(`[checklistDispatcher] usuário ${userId} sem whatsapp válido`)
@@ -209,13 +233,14 @@ export async function sendDailyPoll(
 
     const dailyPollId = uuidv4()
     await pool.query(
-      `INSERT INTO checklist_daily_polls (id, checklist_id, user_id, poll_date, waha_poll_id, total_count, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'sent')`,
-      [dailyPollId, checklistId, userId, today, result.id, options.length],
+      `INSERT INTO checklist_daily_polls (id, checklist_id, user_id, poll_date, waha_poll_id, total_count, poll_items, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'sent')`,
+      [dailyPollId, checklistId, userId, today, result.id, options.length, JSON.stringify(options)],
     )
 
     console.log(`[checklistDispatcher] poll enviado com sucesso: ${result.id}`)
   } catch (err: any) {
+    if (err instanceof EnqueteIndisponivelError) throw err
     if (err instanceof WhatsAppNumberNotFoundError) {
       console.log(`[checklistDispatcher] número não encontrado no WAHA: ${err.message}`)
       return
@@ -227,8 +252,10 @@ export async function sendDailyPoll(
 
 export async function sendPollsForHour(hour: number): Promise<void> {
   try {
+    // Sem gate pelo checklist: os dias padrão viram o default das metas que os
+    // herdam, e quem decide se há enquete hoje é a contagem de metas ativas.
     const [rows]: any = await pool.query(
-      `SELECT c.id, c.user_id, c.recurrence_type, c.recurrence_days
+      `SELECT c.id, c.user_id
        FROM checklists c
        JOIN users u ON u.id = c.user_id
        WHERE c.send_time = ? AND c.is_active = 1 AND u.is_active = 1 AND u.whatsapp_alerts_enabled = 1`,
@@ -240,18 +267,10 @@ export async function sendPollsForHour(hour: number): Promise<void> {
       return
     }
 
-    console.log(`[checklistDispatcher] ${rows.length} checklist(s) para enviar às ${hour}h`)
+    console.log(`[checklistDispatcher] ${rows.length} checklist(s) para avaliar às ${hour}h`)
 
     for (const row of rows) {
       try {
-        const rDays = Array.isArray(row.recurrence_days)
-          ? row.recurrence_days
-          : (row.recurrence_days ? JSON.parse(row.recurrence_days) : null)
-
-        if (!shouldSendToday(row.recurrence_type || 'daily', rDays, getDayOfWeekSaoPaulo())) {
-          console.log(`[checklistDispatcher] checklist ${row.id} não enviado hoje (recurrence=${row.recurrence_type})`)
-          continue
-        }
         await sendDailyPoll(row.id, row.user_id)
       } catch (err: any) {
         console.error(`[checklistDispatcher] erro checklist ${row.id}:`, err.message)

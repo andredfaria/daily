@@ -173,13 +173,18 @@ const ChecklistsAnalise: React.FC = () => {
                     {/* Colunas automáticas: cabem quantas grades de 12 semanas a largura permitir */}
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(272px,100%),1fr))] gap-3">
                       {c.items.map((item) => {
-                        const { marcados } = resumirItem(hist, item.text)
+                        const { marcados, programados } = resumirItem(hist, item.text)
                         return (
                           <div key={item.id} className="rounded-xl border border-outline-variant/40 bg-surface-container/40 p-3">
                             <div className="flex items-baseline justify-between gap-3 mb-2">
                               <p className="text-sm text-on-surface truncate">{item.text}</p>
-                              <span className="text-xs text-on-surface-variant tabular-nums flex-shrink-0">
-                                {marcados} de {enviados} {enviados === 1 ? 'dia' : 'dias'}
+                              <span
+                                className="text-xs text-on-surface-variant tabular-nums flex-shrink-0"
+                                title={programados === 0 ? 'Meta sem dias programados na janela' : undefined}
+                              >
+                                {programados === 0
+                                  ? 'sem dias programados'
+                                  : `${marcados} de ${programados} ${programados === 1 ? 'dia' : 'dias'}`}
                               </span>
                             </div>
                             <ChecklistHeatmap history={hist} itemText={item.text} showLegend={false} />

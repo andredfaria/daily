@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Checklist, ChecklistStatsEntry } from '../../types'
 import { RECURRENCE_LABELS, DAYS_LABELS } from './constants'
+import { rotuloDias, diasEfetivosDoItem } from '../../utils/checklistDias'
 
 interface ChecklistCardProps {
   checklist: Checklist
@@ -70,7 +71,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
       {/* Selos */}
       <div className="flex flex-wrap items-center gap-1.5 mt-3">
         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-          {customDays ?? recLabel}
+          Padrão: {customDays ?? recLabel}
         </span>
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
           ativo ? 'bg-tertiary/15 text-tertiary' : 'bg-outline/15 text-outline'
@@ -89,18 +90,28 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
 
       {/* Frequência de resposta */}
       <div className={`flex items-center justify-around py-3 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-60'}`}>
-        <MiniStat label="Semana" value={stats ? `${stats.week_count}/7` : '–/7'} />
-        <MiniStat label="Mês" value={stats ? `${stats.month_count}/30` : '–/30'} />
+        <MiniStat label="Semana" value={stats ? `${stats.week_count}/${stats.week_expected}` : '–'} />
+        <MiniStat label="Mês" value={stats ? `${stats.month_count}/${stats.month_expected}` : '–'} />
         <MiniStat label="Total" value={stats ? `${stats.total_count}` : '0'} />
       </div>
 
       {/* Itens */}
       <div className="flex flex-wrap gap-1.5 mt-3">
-        {checklist.items.slice(0, 4).map((item) => (
-          <span key={item.id} className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant max-w-full truncate">
-            {item.text}
-          </span>
-        ))}
+        {checklist.items.slice(0, 4).map((item) => {
+          const diasProprios = item.recurrence_type && item.recurrence_type !== 'inherit'
+            ? rotuloDias(diasEfetivosDoItem(item, checklist))
+            : null
+          return (
+            <span
+              key={item.id}
+              title={diasProprios ? `${item.text} · ${diasProprios}` : item.text}
+              className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant max-w-full truncate"
+            >
+              {item.text}
+              {diasProprios && <span className="text-primary"> · {diasProprios}</span>}
+            </span>
+          )
+        })}
         {checklist.items.length > 4 && (
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant">
             +{checklist.items.length - 4} mais

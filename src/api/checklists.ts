@@ -1,5 +1,11 @@
 import client from './client'
-import type { Checklist, ChecklistDashboardData, ChecklistHistoryDay, ChecklistPollNotif, ChecklistRecurrenceType, ChecklistStatsEntry } from '../types'
+import type { Checklist, ChecklistDashboardData, ChecklistHistoryDay, ChecklistItemRecurrenceType, ChecklistPollNotif, ChecklistRecurrenceType, ChecklistStatsEntry } from '../types'
+
+export interface ChecklistItemPayload {
+  text: string
+  recurrence_type?: ChecklistItemRecurrenceType
+  recurrence_days?: number[] | null
+}
 
 export interface CreateChecklistPayload {
   name?: string
@@ -7,7 +13,7 @@ export interface CreateChecklistPayload {
   timezone?: string
   recurrence_type?: ChecklistRecurrenceType
   recurrence_days?: number[]
-  items: { text: string }[]
+  items: ChecklistItemPayload[]
 }
 
 export interface UpdateChecklistPayload {
@@ -16,7 +22,7 @@ export interface UpdateChecklistPayload {
   timezone?: string
   recurrence_type?: ChecklistRecurrenceType
   recurrence_days?: number[] | null
-  items?: { text: string }[]
+  items?: ChecklistItemPayload[]
   is_active?: boolean
 }
 

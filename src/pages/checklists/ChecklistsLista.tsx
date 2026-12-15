@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { checklistsApi, CreateChecklistPayload, UpdateChecklistPayload } from '../../api/checklists'
-import type { Checklist, ChecklistDashboardData, ChecklistRecurrenceType, ChecklistStatsEntry } from '../../types'
+import type { Checklist, ChecklistDashboardData, ChecklistItemRecurrenceType, ChecklistRecurrenceType, ChecklistStatsEntry } from '../../types'
 import { useToast } from '../../context/ToastContext'
 import { SkeletonCard } from '../../components/ui/Skeleton'
 import Modal from '../../components/ui/Modal'
@@ -9,9 +9,24 @@ import { ChecklistCard } from '../../components/checklist/ChecklistCard'
 import { ChecklistsPausadosAviso } from '../../components/checklist/ChecklistsPausadosAviso'
 import { useRetomarChecklist } from '../../hooks/useRetomarChecklist'
 import { LinhaItemHoje } from '../../components/checklist/LinhaItemHoje'
-import { RECURRENCE_LABELS, DAYS_LABELS } from '../../components/checklist/constants'
+import { RECURRENCE_LABELS, ITEM_RECURRENCE_LABELS, DAYS_LABELS } from '../../components/checklist/constants'
 import { separarItensColados } from '../../utils/checklistItem'
+import {
+  diasComEnquete,
+  diasEfetivosDoItem,
+  rotuloEfetivoDoItem,
+  rotuloModoDoItem,
+  MINIMO_ITENS_ENQUETE,
+} from '../../utils/checklistDias'
 import Select from '../../components/ui/Select'
+
+interface FormItem {
+  text: string
+  recurrence_type: ChecklistItemRecurrenceType
+  recurrence_days: number[]
+}
+
+const itemVazio = (): FormItem => ({ text: '', recurrence_type: 'inherit', recurrence_days: [] })
 
 // -------- Checklist Page --------
 const ChecklistsLista: React.FC = () => {
@@ -29,11 +44,14 @@ const ChecklistsLista: React.FC = () => {
 
   // Form state
   const [formName, setFormName] = useState('')
-  const [formItems, setFormItems] = useState<string[]>(['', ''])
+  const [formItems, setFormItems] = useState<FormItem[]>([itemVazio(), itemVazio()])
   const [formSendTime, setFormSendTime] = useState(9)
   const [formTimezone] = useState('America/Sao_Paulo')
   const [formRecurrenceType, setFormRecurrenceType] = useState<ChecklistRecurrenceType>('daily')
   const [formRecurrenceDays, setFormRecurrenceDays] = useState<number[]>([])
+  // Qual item está com o seletor de dias aberto (um por vez, para não estourar
+  // a tela no celular).
+  const [diaAberto, setDiaAberto] = useState<number | null>(null)
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<Checklist | null>(null)
@@ -79,26 +97,32 @@ const ChecklistsLista: React.FC = () => {
   const openEdit = (c: Checklist) => {
     setEditTarget(c)
     setFormName(c.name)
-    setFormItems(c.items.map((i) => i.text))
+    setFormItems(c.items.map((i) => ({
+      text: i.text,
+      recurrence_type: i.recurrence_type ?? 'inherit',
+      recurrence_days: i.recurrence_days ?? [],
+    })))
     setFormSendTime(c.send_time)
     setFormRecurrenceType(c.recurrence_type ?? 'daily')
     setFormRecurrenceDays(c.recurrence_days ?? [])
+    setDiaAberto(null)
     setShowForm(true)
   }
 
   const openNew = () => {
     setEditTarget('new')
     setFormName('')
-    setFormItems(['', ''])
+    setFormItems([itemVazio(), itemVazio()])
     setFormSendTime(9)
     setFormRecurrenceType('daily')
     setFormRecurrenceDays([])
+    setDiaAberto(null)
     setShowForm(true)
   }
 
   // -------- Item management --------
   const updateItem = (index: number, value: string) => {
-    setFormItems((prev) => { const next = [...prev]; next[index] = value; return next })
+    setFormItems((prev) => prev.map((item, i) => (i === index ? { ...item, text: value } : item)))
   }
   // Lista colada (bloco de notas, WhatsApp) vira um item por linha a partir do
   // campo atual, sobrescrevendo os vazios e criando os que faltam até 12.
@@ -110,16 +134,20 @@ const ChecklistsLista: React.FC = () => {
       const next = [...prev]
       let pos = index
       for (const linha of linhas) {
-        while (pos < next.length && pos !== index && next[pos].trim()) pos++
+        while (pos < next.length && pos !== index && next[pos].text.trim()) pos++
         if (pos >= 12) break
-        next[pos] = linha
+        // O texto colado substitui o texto, preservando os dias já escolhidos.
+        next[pos] = { ...next[pos], text: linha }
         pos++
       }
       return next
     })
   }
-  const addItem = () => setFormItems((prev) => (prev.length < 12 ? [...prev, ''] : prev))
-  const removeItem = (index: number) => setFormItems((prev) => (prev.length > 2 ? prev.filter((_, i) => i !== index) : prev))
+  const addItem = () => setFormItems((prev) => (prev.length < 12 ? [...prev, itemVazio()] : prev))
+  const removeItem = (index: number) => {
+    setFormItems((prev) => (prev.length > 2 ? prev.filter((_, i) => i !== index) : prev))
+    setDiaAberto((aberto) => (aberto === index ? null : aberto !== null && aberto > index ? aberto - 1 : aberto))
+  }
 
   const toggleDay = (day: number) => {
     setFormRecurrenceDays((prev) =>
@@ -127,9 +155,24 @@ const ChecklistsLista: React.FC = () => {
     )
   }
 
+  const setItemModo = (index: number, tipo: ChecklistItemRecurrenceType) => {
+    setFormItems((prev) => prev.map((item, i) => (i === index ? { ...item, recurrence_type: tipo } : item)))
+  }
+
+  const toggleItemDay = (index: number, day: number) => {
+    setFormItems((prev) => prev.map((item, i) => {
+      if (i !== index) return item
+      const dias = item.recurrence_days.includes(day)
+        ? item.recurrence_days.filter((d) => d !== day)
+        : [...item.recurrence_days, day].sort((a, b) => a - b)
+      return { ...item, recurrence_days: dias }
+    }))
+  }
+
   // -------- Save --------
   const handleSave = async () => {
-    const texts = formItems.map((t) => t.trim()).filter(Boolean)
+    const preenchidos = formItems.filter((i) => i.text.trim())
+    const texts = preenchidos.map((i) => i.text.trim())
     if (texts.length < 2) { showError('Adicione pelo menos 2 itens.'); return }
     if (texts.length > 12) { showError('Máximo de 12 itens.'); return }
     if (new Set(texts.map((t) => t.toLowerCase())).size !== texts.length) {
@@ -137,6 +180,9 @@ const ChecklistsLista: React.FC = () => {
     }
     if (formRecurrenceType === 'custom' && formRecurrenceDays.length === 0) {
       showError('Selecione ao menos um dia para recorrência personalizada.'); return
+    }
+    if (preenchidos.some((i) => i.recurrence_type === 'custom' && i.recurrence_days.length === 0)) {
+      showError('Escolha ao menos um dia para cada meta personalizada.'); return
     }
 
     setSaving(true)
@@ -147,7 +193,11 @@ const ChecklistsLista: React.FC = () => {
         timezone: formTimezone,
         recurrence_type: formRecurrenceType,
         recurrence_days: formRecurrenceType === 'custom' ? formRecurrenceDays : undefined,
-        items: texts.map((t) => ({ text: t })),
+        items: preenchidos.map((item) => ({
+          text: item.text.trim(),
+          recurrence_type: item.recurrence_type,
+          recurrence_days: item.recurrence_type === 'custom' ? item.recurrence_days : null,
+        })),
       }
 
       if (editTarget === 'new') {
@@ -235,14 +285,34 @@ const ChecklistsLista: React.FC = () => {
   // -------- Today's Poll Section --------
   const renderTodaySection = () => {
     if (!dashChecklist) return null
+    const info = dashboard?.todayInfo
     if (!today) {
+      if (info && !info.canSend) {
+        return (
+          <div className="glass-card rounded-2xl border border-yellow-400/30 p-6 text-center">
+            <span className="material-symbols-outlined text-3xl text-yellow-400 mb-2 block">event_busy</span>
+            <p className="text-on-surface font-semibold mb-1">Hoje não haverá enquete</p>
+            <p className="text-sm text-on-surface-variant mb-4">
+              {info.count === 0
+                ? 'Nenhuma meta está ativa hoje.'
+                : `Só ${info.count} meta está ativa hoje; a enquete precisa de pelo menos ${MINIMO_ITENS_ENQUETE}.`}{' '}
+              Ajuste os dias das metas para receber o checklist.
+            </p>
+            <button onClick={() => openEdit(dashChecklist)} className="btn-ghost mx-auto text-sm">
+              <span className="material-symbols-outlined text-lg">edit_calendar</span>
+              Ajustar dias das metas
+            </button>
+          </div>
+        )
+      }
       return (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-6 text-center">
           <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">today</span>
           <p className="text-on-surface font-semibold mb-1">Nenhum envio hoje</p>
           <p className="text-sm text-on-surface-variant mb-4">
             O checklist <strong>{dashChecklist.name}</strong> será enviado às{' '}
-            <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong>.
+            <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong> com{' '}
+            <strong>{info?.count ?? dashChecklist.items.length}</strong> metas.
           </p>
           <button
             onClick={() => handleSendNow(dashChecklist, false)}
@@ -259,6 +329,8 @@ const ChecklistsLista: React.FC = () => {
         </div>
       )
     }
+
+    const itensHoje = today.items ?? dashChecklist.items.map((i) => i.text)
 
     return (
       <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
@@ -287,14 +359,14 @@ const ChecklistsLista: React.FC = () => {
           </div>
         </div>
         <ProgressBar pct={today.completion_pct} />
-        {dashChecklist.items.length > 0 && (
+        {itensHoje.length > 0 && (
           <div className="mt-4 space-y-2.5">
-            {dashChecklist.items.map((item) => (
+            {itensHoje.map((texto) => (
               <LinhaItemHoje
-                key={item.id}
-                texto={item.text}
-                marcado={today.selected_options.includes(item.text)}
-                stat={statsPorTexto.get(item.text)}
+                key={texto}
+                texto={texto}
+                marcado={today.selected_options.includes(texto)}
+                stat={statsPorTexto.get(texto)}
               />
             ))}
           </div>
@@ -305,10 +377,16 @@ const ChecklistsLista: React.FC = () => {
 
   // -------- Editor --------
   const renderEditor = () => {
-    const texts = formItems.map((t) => t.trim()).filter(Boolean)
+    const texts = formItems.map((i) => i.text.trim()).filter(Boolean)
     const validCount = texts.length
     const hasDuplicates = new Set(texts.map((t) => t.toLowerCase())).size !== validCount
     const isEdit = editTarget !== 'new'
+    const configChecklist = { recurrence_type: formRecurrenceType, recurrence_days: formRecurrenceDays }
+    const itensPreenchidos = formItems.filter((i) => i.text.trim())
+    const diasAtivos = diasComEnquete(itensPreenchidos, configChecklist)
+    const contagemPorDia = [0, 1, 2, 3, 4, 5, 6].map(
+      (dia) => itensPreenchidos.filter((i) => diasEfetivosDoItem(i, configChecklist).includes(dia)).length,
+    )
 
     return (
       <div
@@ -338,43 +416,148 @@ const ChecklistsLista: React.FC = () => {
           />
         </div>
 
-        {/* Items */}
-        <p className="label mb-1">Itens</p>
+        {/* Items — cada meta pode ter os próprios dias */}
+        <div className="flex items-center justify-between mb-1">
+          <p className="label mb-0">Metas</p>
+          <p className="text-[11px] text-on-surface-variant">Toque no calendário para escolher os dias</p>
+        </div>
         <div className="space-y-2 mb-4">
-          {formItems.map((item, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="text-xs text-on-surface-variant w-5 text-right">{i + 1}.</span>
-              <input
-                className="input-field flex-1"
-                value={item}
-                onChange={(e) => updateItem(i, e.target.value)}
-                onPaste={(e) => colarItens(i, e)}
-                placeholder="Digite a tarefa..."
-                aria-label={`Item ${i + 1}`}
-                maxLength={255}
-              />
-              <button
-                onClick={() => removeItem(i)}
-                disabled={formItems.length <= 2}
-                aria-label={`Remover item ${i + 1}`}
-                className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-          ))}
+          {formItems.map((item, i) => {
+            const aberto = diaAberto === i
+            return (
+              <div key={i} className="rounded-xl border border-outline-variant/40 bg-surface-container/20 p-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-on-surface-variant w-5 text-right">{i + 1}.</span>
+                  <input
+                    className="input-field flex-1"
+                    value={item.text}
+                    onChange={(e) => updateItem(i, e.target.value)}
+                    onPaste={(e) => colarItens(i, e)}
+                    placeholder="Digite a meta..."
+                    aria-label={`Item ${i + 1}`}
+                    maxLength={255}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDiaAberto(aberto ? null : i)}
+                    aria-expanded={aberto}
+                    aria-label={`Dias da meta ${i + 1}: ${rotuloModoDoItem(item)}`}
+                    title="Dias desta meta"
+                    className={`min-h-[44px] px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold border transition-colors ${
+                      item.recurrence_type === 'inherit'
+                        ? 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
+                        : 'bg-primary/15 text-primary border-primary/40'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-base">calendar_month</span>
+                    <span className="hidden sm:inline max-w-[9rem] truncate">{rotuloModoDoItem(item)}</span>
+                  </button>
+                  <button
+                    onClick={() => removeItem(i)}
+                    disabled={formItems.length <= 2}
+                    aria-label={`Remover item ${i + 1}`}
+                    className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
+                  >
+                    <span className="material-symbols-outlined text-lg">close</span>
+                  </button>
+                </div>
+
+                <p className="sm:hidden pl-7 mt-1 text-[11px] text-on-surface-variant truncate">
+                  {rotuloModoDoItem(item)}
+                </p>
+
+                {aberto && (
+                  <div className="mt-2 pl-7 pr-1 space-y-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(Object.keys(ITEM_RECURRENCE_LABELS) as ChecklistItemRecurrenceType[]).map((tipo) => (
+                        <button
+                          key={tipo}
+                          type="button"
+                          onClick={() => setItemModo(i, tipo)}
+                          aria-pressed={item.recurrence_type === tipo}
+                          className={`px-2.5 min-h-[40px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                            item.recurrence_type === tipo
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
+                          }`}
+                        >
+                          {ITEM_RECURRENCE_LABELS[tipo]}
+                        </button>
+                      ))}
+                    </div>
+
+                    {item.recurrence_type === 'custom' && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {DAYS_LABELS.map((label, day) => (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => toggleItemDay(i, day)}
+                            aria-pressed={item.recurrence_days.includes(day)}
+                            className={`px-2.5 min-h-[40px] min-w-[40px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                              item.recurrence_days.includes(day)
+                                ? 'bg-primary text-on-primary border-primary'
+                                : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="text-[11px] text-on-surface-variant">
+                      Vale em: <strong className="text-on-surface">{rotuloEfetivoDoItem(item, configChecklist)}</strong>
+                    </p>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
 
         {formItems.length < 12 && (
           <button onClick={addItem} className="btn-ghost text-sm mb-4">
             <span className="material-symbols-outlined text-lg">add</span>
-            Adicionar Item
+            Adicionar Meta
           </button>
         )}
 
         {hasDuplicates && (
           <p role="alert" className="text-xs text-error mb-3">Itens duplicados não são permitidos.</p>
         )}
+
+        {/* Prévia da semana: mostra o efeito dos dias no envio */}
+        <div className="mb-4 rounded-xl border border-outline-variant/40 bg-surface-container/30 p-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="label mb-0">Prévia da semana</p>
+            <span className="text-[11px] text-on-surface-variant">mínimo {MINIMO_ITENS_ENQUETE} metas por dia</span>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {contagemPorDia.map((qtd, dia) => {
+              const ok = diasAtivos.includes(dia)
+              return (
+                <div
+                  key={dia}
+                  title={ok ? `${qtd} metas ativas` : `${qtd} meta(s) ativa(s) — sem enquete`}
+                  className={`rounded-lg py-2 text-center border ${
+                    ok
+                      ? 'bg-tertiary/10 border-tertiary/30 text-tertiary'
+                      : 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400'
+                  }`}
+                >
+                  <div className="text-[10px] font-semibold">{DAYS_LABELS[dia]}</div>
+                  <div className="text-sm font-bold tabular-nums">{qtd}</div>
+                </div>
+              )
+            })}
+          </div>
+          {itensPreenchidos.length > 0 && diasAtivos.length < 7 && (
+            <p className="mt-2 text-[11px] text-on-surface-variant">
+              Dias em amarelo não terão enquete: não chegam a {MINIMO_ITENS_ENQUETE} metas ativas.
+            </p>
+          )}
+        </div>
 
         {/* Send Time */}
         <div className="mb-4">
@@ -387,20 +570,23 @@ const ChecklistsLista: React.FC = () => {
           />
         </div>
 
-        {/* Recurrence */}
+        {/* Recurrence — vira o padrão das metas que herdam */}
         <div className="mb-4">
-          <label htmlFor="checklist-recorrencia" className="label mb-1">Recorrência</label>
+          <label htmlFor="checklist-recorrencia" className="label mb-1">Dias padrão do checklist</label>
           <Select
             id="checklist-recorrencia"
             value={formRecurrenceType}
             onChange={setFormRecurrenceType}
             options={(Object.keys(RECURRENCE_LABELS) as ChecklistRecurrenceType[]).map((key) => ({ value: key, label: RECURRENCE_LABELS[key], icon: 'event_repeat' }))}
           />
+          <p className="mt-1 text-[11px] text-on-surface-variant">
+            Vale para as metas que estão em “Padrão do checklist”. Metas com dias próprios podem estender para outros dias.
+          </p>
         </div>
 
         {formRecurrenceType === 'custom' && (
           <div className="mb-4">
-            <p className="label mb-2">Dias da Semana</p>
+            <p className="label mb-2">Dias padrão da semana</p>
             <div className="flex flex-wrap gap-2">
               {DAYS_LABELS.map((label, day) => (
                 <button

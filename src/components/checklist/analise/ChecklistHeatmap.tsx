@@ -4,6 +4,8 @@ interface HistoryDay {
   poll_date: string
   completion_pct: number
   selected_options: string[] | null
+  // Itens enviados na enquete do dia. null/undefined = enquete antiga (todos).
+  items?: string[] | null
 }
 
 interface ChecklistHeatmapProps {
@@ -13,27 +15,30 @@ interface ChecklistHeatmapProps {
   showLegend?: boolean
 }
 
-export type ItemDayState = 'empty' | 'unchecked' | 'checked'
+export type ItemDayState = 'empty' | 'not_scheduled' | 'unchecked' | 'checked'
 
 const DAY_ROWS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 // Como no GitHub, só dias alternados ganham rótulo — a grade fica legível sem apertar.
 const DAY_ROWS_VISIBLE = new Set([1, 3, 5])
 
-// Um item por grade: cinza apagado quando não houve envio, cinza forte quando o
-// poll saiu e o item ficou sem marcar, verde (`tertiary`) quando foi marcado.
+// Um item por grade: cinza apagado quando não houve envio, tracejado quando o
+// poll saiu mas a meta não era daquele dia, cinza forte quando era do dia e
+// ficou sem marcar, verde (`tertiary`) quando foi marcado.
 const STATE_CLASS: Record<ItemDayState, string> = {
   empty: 'bg-surface-container-high/50',
+  not_scheduled: 'bg-transparent border border-dashed border-outline-variant/70',
   unchecked: 'bg-surface-container-highest',
   checked: 'bg-tertiary',
 }
 
 const STATE_LABEL: Record<ItemDayState, string> = {
   empty: 'Sem envio',
+  not_scheduled: 'Não programado',
   unchecked: 'Não marcado',
   checked: 'Marcado',
 }
 
-const LEGEND_ORDER: ItemDayState[] = ['empty', 'unchecked', 'checked']
+const LEGEND_ORDER: ItemDayState[] = ['empty', 'not_scheduled', 'unchecked', 'checked']
 
 // MySQL2 retorna colunas DATE como objetos Date — normaliza para string YYYY-MM-DD
 export const toDateStr = (v: unknown): string => {
@@ -46,15 +51,23 @@ export const toDateStr = (v: unknown): string => {
 // item deixa o histórico anterior sob o nome antigo.
 export function estadoDoItem(dia: HistoryDay | undefined, itemText: string): ItemDayState {
   if (!dia) return 'empty'
+  // Enquete antiga (sem poll_items) levava todas as metas do checklist.
+  if (dia.items != null && !dia.items.includes(itemText)) return 'not_scheduled'
   return (dia.selected_options ?? []).includes(itemText) ? 'checked' : 'unchecked'
 }
 
-export function resumirItem(history: HistoryDay[], itemText: string): { marcados: number; enviados: number } {
+export function resumirItem(history: HistoryDay[], itemText: string): { marcados: number; programados: number } {
   const porDia = new Map<string, HistoryDay>()
   history.forEach((h) => porDia.set(toDateStr(h.poll_date), h))
   let marcados = 0
-  porDia.forEach((dia) => { if (estadoDoItem(dia, itemText) === 'checked') marcados++ })
-  return { marcados, enviados: porDia.size }
+  let programados = 0
+  porDia.forEach((dia) => {
+    const estado = estadoDoItem(dia, itemText)
+    if (estado === 'empty' || estado === 'not_scheduled') return
+    programados++
+    if (estado === 'checked') marcados++
+  })
+  return { marcados, programados }
 }
 
 // Resumo da janela para o cabeçalho do card: quantos dias fecharam 100% e em
@@ -121,13 +134,13 @@ export const ChecklistHeatmap: React.FC<ChecklistHeatmapProps> = ({ history, ite
     return m
   })
 
-  const { marcados, enviados } = resumirItem(history, itemText)
+  const { marcados, programados } = resumirItem(history, itemText)
 
   return (
     <div>
       <div
         role="img"
-        aria-label={`${itemText}: marcado em ${marcados} de ${enviados} dias com envio nas últimas ${days / 7} semanas.`}
+        aria-label={`${itemText}: marcado em ${marcados} de ${programados} dias programados nas últimas ${days / 7} semanas.`}
         className="overflow-x-auto pb-1 no-scrollbar"
       >
         <div className="inline-flex flex-col">
