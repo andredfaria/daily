@@ -7,6 +7,22 @@ export const DIAS_UTEIS = [1, 2, 3, 4, 5]
 // Abaixo disso o WhatsApp não aceita enquete (2 a 12 opções).
 export const MINIMO_ITENS_ENQUETE = 2
 
+// Com 1 meta ativa ainda há o que registrar; o WhatsApp não aceita enquete de
+// uma opção só, então o dia é enviado por mensagem de texto.
+export const MINIMO_ITENS_ENVIO = 1
+
+export type ModoEnvioDoDia = 'nenhum' | 'texto' | 'enquete'
+
+/**
+ * Como o dia deve ser enviado, a partir da quantidade de metas ativas:
+ * 0 = nada, 1 = mensagem de texto com `/marcar`, 2+ = enquete.
+ */
+export function modoDeEnvio(quantidadeAtiva: number): ModoEnvioDoDia {
+  if (quantidadeAtiva < MINIMO_ITENS_ENVIO) return 'nenhum'
+  if (quantidadeAtiva < MINIMO_ITENS_ENQUETE) return 'texto'
+  return 'enquete'
+}
+
 /**
  * Dia da semana em São Paulo (0=Dom, 6=Sáb).
  *
@@ -88,12 +104,22 @@ export function itensAtivosNoDia<T extends { text: string }>(
   return itens.filter((item) => itemAtivoNoDia(item, checklist, diaSemana))
 }
 
-/** Dias da semana que têm pelo menos 2 metas ativas — os dias com enquete. */
-export function diasComEnquete(itens: Recorrencia[], checklist: Recorrencia): number[] {
+/** Dias da semana com pelo menos `minimo` metas ativas. */
+function diasComMinimoAtivo(itens: Recorrencia[], checklist: Recorrencia, minimo: number): number[] {
   const efetivos = itens.map((item) => new Set(diasEfetivosDoItem(item, checklist)))
   return DIAS_TODOS.filter(
-    (dia) => efetivos.filter((dias) => dias.has(dia)).length >= MINIMO_ITENS_ENQUETE,
+    (dia) => efetivos.filter((dias) => dias.has(dia)).length >= minimo,
   )
+}
+
+/** Dias da semana que têm pelo menos 2 metas ativas — os dias com enquete. */
+export function diasComEnquete(itens: Recorrencia[], checklist: Recorrencia): number[] {
+  return diasComMinimoAtivo(itens, checklist, MINIMO_ITENS_ENQUETE)
+}
+
+/** Dias da semana que têm pelo menos 1 meta ativa — os dias com algum envio. */
+export function diasComEnvio(itens: Recorrencia[], checklist: Recorrencia): number[] {
+  return diasComMinimoAtivo(itens, checklist, MINIMO_ITENS_ENVIO)
 }
 
 // Aritmética em UTC só para navegar dias de uma string 'YYYY-MM-DD' — não
@@ -111,13 +137,14 @@ export function diaDaSemanaISO(dataISO: string): number {
 }
 
 /**
- * Quantos dias no intervalo (inclusivo nas duas pontas) têm enquete, pela
- * configuração atual das metas. `desdeISO` limita o início (ex.: criação do
- * checklist), para não cobrar dias anteriores ao cadastro.
+ * Quantos dias no intervalo (inclusivo nas duas pontas) têm pelo menos `minimo`
+ * metas ativas, pela configuração atual. `desdeISO` limita o início (ex.: criação
+ * do checklist), para não cobrar dias anteriores ao cadastro.
  */
-export function contarDiasComEnqueteNoIntervalo(
+function contarDiasComMinimoNoIntervalo(
   itens: Recorrencia[],
   checklist: Recorrencia,
+  minimo: number,
   inicioISO: string,
   fimISO: string,
   desdeISO?: string | null,
@@ -127,12 +154,32 @@ export function contarDiasComEnqueteNoIntervalo(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(fimISO)) return 0
   if (inicio > fimISO) return 0
 
-  const dias = new Set(diasComEnquete(itens, checklist))
+  const dias = new Set(diasComMinimoAtivo(itens, checklist, minimo))
   let total = 0
   for (let data = inicio; data <= fimISO; data = somarDiasISO(data, 1)) {
     if (dias.has(diaDaSemanaISO(data))) total += 1
   }
   return total
+}
+
+export function contarDiasComEnqueteNoIntervalo(
+  itens: Recorrencia[],
+  checklist: Recorrencia,
+  inicioISO: string,
+  fimISO: string,
+  desdeISO?: string | null,
+): number {
+  return contarDiasComMinimoNoIntervalo(itens, checklist, MINIMO_ITENS_ENQUETE, inicioISO, fimISO, desdeISO)
+}
+
+export function contarDiasComEnvioNoIntervalo(
+  itens: Recorrencia[],
+  checklist: Recorrencia,
+  inicioISO: string,
+  fimISO: string,
+  desdeISO?: string | null,
+): number {
+  return contarDiasComMinimoNoIntervalo(itens, checklist, MINIMO_ITENS_ENVIO, inicioISO, fimISO, desdeISO)
 }
 
 export function contarDiasComEnqueteNaJanela(
@@ -145,6 +192,22 @@ export function contarDiasComEnqueteNaJanela(
   if (tamanhoDias <= 0) return 0
   const inicio = somarDiasISO(hojeISO, -(tamanhoDias - 1))
   return contarDiasComEnqueteNoIntervalo(itens, checklist, inicio, hojeISO, desdeISO)
+}
+
+/**
+ * Dias da janela em que houve algum envio (enquete ou mensagem de 1 meta). É o
+ * denominador certo do card: um dia de meta única também pode ser concluído.
+ */
+export function contarDiasComEnvioNaJanela(
+  itens: Recorrencia[],
+  checklist: Recorrencia,
+  hojeISO: string,
+  tamanhoDias: number,
+  desdeISO?: string | null,
+): number {
+  if (tamanhoDias <= 0) return 0
+  const inicio = somarDiasISO(hojeISO, -(tamanhoDias - 1))
+  return contarDiasComEnvioNoIntervalo(itens, checklist, inicio, hojeISO, desdeISO)
 }
 
 /**

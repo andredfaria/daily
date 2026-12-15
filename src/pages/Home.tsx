@@ -17,7 +17,6 @@ import { useToast } from '../context/ToastContext'
 import { parseISO, isToday, isTomorrow } from 'date-fns'
 import { totalCarteira } from '../utils/carteira'
 import { rotuloPaga } from '../utils/pagamento'
-import { MINIMO_ITENS_ENQUETE } from '../utils/checklistDias'
 
 function mesAtualSaoPaulo(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -375,13 +374,11 @@ const Home: React.FC = () => {
             <button onClick={() => navigate('/checklists/lista')} className="btn-primary mx-auto min-h-[44px]">Criar checklist</button>
           </div>
         ) : !checklist.today ? (
-          checklist.todayInfo && !checklist.todayInfo.canSend ? (
+          checklist.todayInfo && checklist.todayInfo.count === 0 ? (
             <div className="text-center py-2">
               <span className="material-symbols-outlined text-2xl text-yellow-400 mb-1 block">event_busy</span>
               <p className="text-sm text-on-surface-variant mb-3">
-                Hoje não haverá enquete: {checklist.todayInfo.count === 0
-                  ? 'nenhuma meta está ativa.'
-                  : `só ${checklist.todayInfo.count} meta está ativa (mínimo ${MINIMO_ITENS_ENQUETE}).`}
+                Hoje não haverá envio: nenhuma meta está ativa.
               </p>
               <button onClick={() => navigate('/checklists/lista')} className="btn-ghost mx-auto min-h-[44px] text-sm">
                 Ajustar dias das metas
@@ -389,7 +386,11 @@ const Home: React.FC = () => {
             </div>
           ) : (
             <div className="text-center py-2">
-              <p className="text-sm text-on-surface-variant mb-3">O checklist ainda não foi enviado hoje.</p>
+              <p className="text-sm text-on-surface-variant mb-3">
+                {checklist.todayInfo?.reason === 'texto'
+                  ? 'Hoje há 1 meta ativa: ela chega por mensagem, para marcar por aqui ou com /marcar.'
+                  : 'O checklist ainda não foi enviado hoje.'}
+              </p>
               <button onClick={enviarChecklist} disabled={enviandoChecklist} className="btn-primary mx-auto min-h-[44px] disabled:opacity-50">
                 {enviandoChecklist ? 'Enviando…' : 'Enviar checklist para o WhatsApp'}
               </button>

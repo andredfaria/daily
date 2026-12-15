@@ -4,6 +4,7 @@ import {
   diasEfetivosDoItem,
   itensAtivosNoDia,
   diasComEnquete,
+  diasComEnvio,
   rotuloDias,
   rotuloModoDoItem,
   rotuloEfetivoDoItem,
@@ -49,6 +50,10 @@ describe('itensAtivosNoDia e diasComEnquete', () => {
     // Nos fins de semana só a meta diária está ativa.
     expect(diasComEnquete(itens, checklist)).toEqual([1, 2, 3, 4, 5])
   })
+
+  it('dias com uma meta só entram no envio (mensagem)', () => {
+    expect(diasComEnvio(itens, checklist)).toEqual([0, 1, 2, 3, 4, 5, 6])
+  })
 })
 
 describe('rótulos', () => {
@@ -64,6 +69,10 @@ describe('rótulos', () => {
     expect(rotuloModoDoItem({ recurrence_type: 'inherit' })).toBe('Padrão do checklist')
     expect(rotuloModoDoItem({ recurrence_type: 'weekdays' })).toBe('Dias úteis')
     expect(rotuloModoDoItem({ recurrence_type: 'custom', recurrence_days: [1, 3] })).toBe('Seg, Qua')
+  })
+
+  it('meta personalizada com um dia vira "1x por semana"', () => {
+    expect(rotuloModoDoItem({ recurrence_type: 'custom', recurrence_days: [1] })).toBe('1x por semana · Seg')
   })
 
   it('rotuloEfetivoDoItem expande o padrão para os herdeiros', () => {

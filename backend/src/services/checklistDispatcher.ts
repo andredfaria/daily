@@ -3,18 +3,15 @@ import pool from '../db'
 import { registrarAtividade } from './activityLog'
 import { sendWhatsAppPoll, sendWhatsAppText, WhatsAppNumberNotFoundError } from './waha'
 import { nextMissState, buildInactivityMessage, INACTIVITY_THRESHOLD } from './checklistInactivity'
-import { getDayOfWeekSaoPaulo, itensAtivosNoDia, MINIMO_ITENS_ENQUETE } from './checklistRecurrence'
+import { getDayOfWeekSaoPaulo, itensAtivosNoDia, modoDeEnvio } from './checklistRecurrence'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
 
-// Enquete impossível hoje: menos de 2 metas ativas. O envio natural só registra
-// e segue; o "Enviar agora" explícito recebe esta mensagem para explicar o motivo.
+// Sem nenhuma meta ativa não há o que enviar. O envio natural só registra e
+// segue; o "Enviar agora" explícito recebe esta mensagem para explicar o motivo.
+// (Com 1 meta ativa o dia vai por mensagem de texto, não é erro.)
 export class EnqueteIndisponivelError extends Error {
-  constructor(public readonly quantidade: number) {
-    super(
-      quantidade === 0
-        ? 'Nenhuma meta está ativa hoje. Ajuste os dias das metas para enviar a enquete.'
-        : `Hoje há apenas ${quantidade} meta ativa (mínimo ${MINIMO_ITENS_ENQUETE} para a enquete). Ajuste os dias das metas.`,
-    )
+  constructor() {
+    super('Nenhuma meta está ativa hoje. Ajuste os dias das metas para receber o checklist.')
     this.name = 'EnqueteIndisponivelError'
   }
 }
@@ -177,12 +174,15 @@ export async function sendDailyPoll(
       [checklistId],
     )
     const ativos = itensAtivosNoDia(itemRows, checklist, getDayOfWeekSaoPaulo())
+    // 0 = nada; 1 = mensagem de texto (o WhatsApp não aceita enquete de 1 opção);
+    // 2+ = enquete normal.
+    const modo = modoDeEnvio(ativos.length)
 
-    if (ativos.length < MINIMO_ITENS_ENQUETE) {
-      const motivo = `hoje só ${ativos.length} meta(s) ativa(s) (mínimo ${MINIMO_ITENS_ENQUETE})`
+    if (modo === 'nenhum') {
+      const motivo = 'nenhuma meta ativa hoje'
       console.log(`[checklistDispatcher] checklist ${checklistId} não enviado: ${motivo}`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: motivo, meta: { checklist_id: checklistId } })
-      if (opts.force) throw new EnqueteIndisponivelError(ativos.length)
+      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: motivo, meta: { checklist_id: checklistId } })
+      if (opts.force) throw new EnqueteIndisponivelError()
       return
     }
 
@@ -204,11 +204,10 @@ export async function sendDailyPoll(
       await releaseMessageClaim(userId, 'checklist_poll', `${checklistId}:${today}`)
     }
 
-    const options = ativos.map((r: any) => r.text)
     const phone = checklist.whatsapp_number
     if (!phone || phone.replace(/\D/g, '').length < 10) {
       console.log(`[checklistDispatcher] usuário ${userId} sem whatsapp válido`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: 'usuário sem WhatsApp válido', meta: { checklist_id: checklistId } })
+      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: 'usuário sem WhatsApp válido', meta: { checklist_id: checklistId } })
       return
     }
 
@@ -218,11 +217,37 @@ export async function sendDailyPoll(
     // passam pelo SELECT de "já enviei hoje" e todas enviam. O claim resolve
     // antes de qualquer uma chamar o WAHA.
     if (!await claimMessage(userId, 'checklist_poll', `${checklistId}:${today}`)) {
-      console.log(`[checklistDispatcher] poll de ${checklistId} em ${today} já reivindicado por outra instância`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: 'trava já tomada', meta: { checklist_id: checklistId } })
+      console.log(`[checklistDispatcher] envio de ${checklistId} em ${today} já reivindicado por outra instância`)
+      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: 'trava já tomada', meta: { checklist_id: checklistId } })
       return
     }
 
+    // Dia de meta única: o WhatsApp exige 2 opções para enquete, então vai por
+    // texto. O registro entra igual (poll_items com a meta), para app, /marcar,
+    // /hoje, ranking, sequência e heatmap funcionarem normalmente.
+    if (modo === 'texto') {
+      const texto = ativos[0].text
+      const mensagem =
+        `📋 *${pollName}*\n\n` +
+        `Hoje a rotina tem só 1 meta:\n• ${texto}\n\n` +
+        `Marque pelo app ou responda:\n/marcar ${texto}`
+      let enviado: { id: string | null }
+      try {
+        enviado = await sendWhatsAppText(phone, mensagem, { userId, tipo: 'checklist_texto' })
+      } catch (err) {
+        await releaseMessageClaimIfUndelivered(userId, 'checklist_poll', `${checklistId}:${today}`, err)
+        throw err
+      }
+      await pool.query(
+        `INSERT INTO checklist_daily_polls (id, checklist_id, user_id, poll_date, waha_poll_id, total_count, poll_items, status)
+         VALUES (?, ?, ?, ?, NULL, 1, ?, 'sent')`,
+        [uuidv4(), checklistId, userId, today, JSON.stringify([texto])],
+      )
+      console.log(`[checklistDispatcher] mensagem de meta única enviada: ${enviado.id}`)
+      return
+    }
+
+    const options = ativos.map((r: any) => r.text)
     let result: { id: string | null }
     try {
       result = await sendWhatsAppPoll(phone, pollName, options, { userId, tipo: 'enquete' })

@@ -5,7 +5,10 @@ import {
   diasEfetivosDoItem,
   itensAtivosNoDia,
   diasComEnquete,
+  diasComEnvio,
   contarDiasComEnqueteNaJanela,
+  contarDiasComEnvioNaJanela,
+  modoDeEnvio,
   normalizarDias,
 } from '../checklistRecurrence'
 
@@ -109,6 +112,21 @@ describe('itensAtivosNoDia', () => {
   })
 })
 
+describe('modoDeEnvio', () => {
+  it('sem meta ativa não envia nada', () => {
+    expect(modoDeEnvio(0)).toBe('nenhum')
+  })
+
+  it('com 1 meta manda mensagem de texto (enquete exige 2 opções)', () => {
+    expect(modoDeEnvio(1)).toBe('texto')
+  })
+
+  it('com 2 ou mais manda enquete', () => {
+    expect(modoDeEnvio(2)).toBe('enquete')
+    expect(modoDeEnvio(12)).toBe('enquete')
+  })
+})
+
 describe('diasComEnquete', () => {
   it('só marca o dia que tem pelo menos duas metas ativas', () => {
     const checklist = { recurrence_type: 'daily', recurrence_days: null }
@@ -124,6 +142,19 @@ describe('diasComEnquete', () => {
     const checklist = { recurrence_type: 'daily', recurrence_days: null }
     const itens = [{ recurrence_type: 'custom', recurrence_days: [1] }]
     expect(diasComEnquete(itens, checklist)).toEqual([])
+  })
+})
+
+describe('diasComEnvio', () => {
+  const checklist = { recurrence_type: 'daily', recurrence_days: null }
+
+  it('inclui o dia com uma meta só, que vai por mensagem', () => {
+    const itens = [{ recurrence_type: 'custom', recurrence_days: [1] }]
+    expect(diasComEnvio(itens, checklist)).toEqual([1])
+  })
+
+  it('sem metas não há dia de envio', () => {
+    expect(diasComEnvio([], checklist)).toEqual([])
   })
 })
 
@@ -151,5 +182,25 @@ describe('contarDiasComEnqueteNaJanela', () => {
       { recurrence_type: 'daily', recurrence_days: null },
     ]
     expect(contarDiasComEnqueteNaJanela(duas, checklist, terça, 7, '2026-12-13')).toBe(3)
+  })
+})
+
+describe('contarDiasComEnvioNaJanela', () => {
+  // 2026-12-15 é uma terça-feira.
+  const terça = '2026-12-15'
+  const checklist = { recurrence_type: 'daily', recurrence_days: null }
+
+  it('conta também os dias com uma meta só (mensagem)', () => {
+    const itens = [{ recurrence_type: 'daily', recurrence_days: null }]
+    expect(contarDiasComEnvioNaJanela(itens, checklist, terça, 7)).toBe(7)
+  })
+
+  it('respeita a data de criação como início da janela', () => {
+    const itens = [{ recurrence_type: 'daily', recurrence_days: null }]
+    expect(contarDiasComEnvioNaJanela(itens, checklist, terça, 7, '2026-12-13')).toBe(3)
+  })
+
+  it('sem metas ativas não conta nenhum dia', () => {
+    expect(contarDiasComEnvioNaJanela([], checklist, terça, 7)).toBe(0)
   })
 })

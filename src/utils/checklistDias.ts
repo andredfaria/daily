@@ -5,6 +5,7 @@ import type { ChecklistItemRecurrenceType, ChecklistRecurrenceType } from '../ty
 export const DIAS_TODOS = [0, 1, 2, 3, 4, 5, 6]
 export const DIAS_UTEIS = [1, 2, 3, 4, 5]
 export const MINIMO_ITENS_ENQUETE = 2
+export const MINIMO_ITENS_ENVIO = 1
 
 export type RecorrenciaTipo = ChecklistRecurrenceType | ChecklistItemRecurrenceType
 
@@ -44,11 +45,20 @@ export function itensAtivosNoDia<T extends RecorrenciaConfig>(
   return itens.filter((item) => diasEfetivosDoItem(item, checklist).includes(diaSemana))
 }
 
-export function diasComEnquete(itens: RecorrenciaConfig[], checklist: RecorrenciaConfig): number[] {
+function diasComMinimoAtivo(itens: RecorrenciaConfig[], checklist: RecorrenciaConfig, minimo: number): number[] {
   const efetivos = itens.map((item) => new Set(diasEfetivosDoItem(item, checklist)))
   return DIAS_TODOS.filter(
-    (dia) => efetivos.filter((dias) => dias.has(dia)).length >= MINIMO_ITENS_ENQUETE,
+    (dia) => efetivos.filter((dias) => dias.has(dia)).length >= minimo,
   )
+}
+
+export function diasComEnquete(itens: RecorrenciaConfig[], checklist: RecorrenciaConfig): number[] {
+  return diasComMinimoAtivo(itens, checklist, MINIMO_ITENS_ENQUETE)
+}
+
+/** Dias com pelo menos 1 meta ativa — os dias que recebem enquete ou mensagem. */
+export function diasComEnvio(itens: RecorrenciaConfig[], checklist: RecorrenciaConfig): number[] {
+  return diasComMinimoAtivo(itens, checklist, MINIMO_ITENS_ENVIO)
 }
 
 const NOMES_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -73,7 +83,9 @@ export function rotuloModoDoItem(item: RecorrenciaConfig): string {
   if (tipo === 'inherit') return 'Padrão do checklist'
   if (tipo === 'daily') return 'Todos os dias'
   if (tipo === 'weekdays') return 'Dias úteis'
-  return rotuloDias(item.recurrence_days ?? [])
+  const dias = normalizarDias(item.recurrence_days) ?? []
+  if (dias.length === 1) return `1x por semana · ${NOMES_CURTOS[dias[0]]}`
+  return rotuloDias(dias)
 }
 
 /** Rótulo do card: nos itens que herdam, mostra o padrão efetivo. */

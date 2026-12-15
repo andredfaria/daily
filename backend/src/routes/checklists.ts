@@ -9,9 +9,10 @@ import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
 import {
   getDayOfWeekSaoPaulo,
   itensAtivosNoDia,
-  contarDiasComEnqueteNaJanela,
+  contarDiasComEnvioNaJanela,
   normalizarDias,
   MINIMO_ITENS_ENQUETE,
+  MINIMO_ITENS_ENVIO,
 } from '../services/checklistRecurrence'
 
 const router = Router()
@@ -390,8 +391,8 @@ router.get('/stats', async (req: Request, res: Response) => {
         week_count: Number(r.week_count) || 0,
         month_count: Number(r.month_count) || 0,
         total_count: Number(r.total_count) || 0,
-        week_expected: contarDiasComEnqueteNaJanela(itens, r, hoje, 7, criadoEm),
-        month_expected: contarDiasComEnqueteNaJanela(itens, r, hoje, 30, criadoEm),
+        week_expected: contarDiasComEnvioNaJanela(itens, r, hoje, 7, criadoEm),
+        month_expected: contarDiasComEnvioNaJanela(itens, r, hoje, 30, criadoEm),
       }
     })
 
@@ -482,8 +483,9 @@ router.get('/dashboard', async (req: Request, res: Response) => {
     const quantidadeHoje = todayPoll?.items.length ?? itensAtivosHoje.length
     const todayInfo = {
       count: quantidadeHoje,
-      canSend: quantidadeHoje >= MINIMO_ITENS_ENQUETE,
-      reason: quantidadeHoje === 0 ? 'nenhum_item' : quantidadeHoje < MINIMO_ITENS_ENQUETE ? 'poucos_itens' : 'ok',
+      canSend: quantidadeHoje >= MINIMO_ITENS_ENVIO,
+      // 0 = nada hoje; 1 = mensagem de texto (enquete exige 2 opções); 2+ = enquete.
+      reason: quantidadeHoje === 0 ? 'nenhum_item' : quantidadeHoje < MINIMO_ITENS_ENQUETE ? 'texto' : 'ok',
       items: todayPoll?.items ?? itensAtivosHoje.map((i: any) => i.text),
     }
 

@@ -12,10 +12,9 @@ import { LinhaItemHoje } from '../../components/checklist/LinhaItemHoje'
 import { RECURRENCE_LABELS, ITEM_RECURRENCE_LABELS, DAYS_LABELS } from '../../components/checklist/constants'
 import { separarItensColados } from '../../utils/checklistItem'
 import {
-  diasComEnquete,
+  diasComEnvio,
   diasEfetivosDoItem,
   rotuloEfetivoDoItem,
-  rotuloModoDoItem,
   MINIMO_ITENS_ENQUETE,
 } from '../../utils/checklistDias'
 import Select from '../../components/ui/Select'
@@ -49,9 +48,6 @@ const ChecklistsLista: React.FC = () => {
   const [formTimezone] = useState('America/Sao_Paulo')
   const [formRecurrenceType, setFormRecurrenceType] = useState<ChecklistRecurrenceType>('daily')
   const [formRecurrenceDays, setFormRecurrenceDays] = useState<number[]>([])
-  // Qual item está com o seletor de dias aberto (um por vez, para não estourar
-  // a tela no celular).
-  const [diaAberto, setDiaAberto] = useState<number | null>(null)
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<Checklist | null>(null)
@@ -105,7 +101,6 @@ const ChecklistsLista: React.FC = () => {
     setFormSendTime(c.send_time)
     setFormRecurrenceType(c.recurrence_type ?? 'daily')
     setFormRecurrenceDays(c.recurrence_days ?? [])
-    setDiaAberto(null)
     setShowForm(true)
   }
 
@@ -116,7 +111,6 @@ const ChecklistsLista: React.FC = () => {
     setFormSendTime(9)
     setFormRecurrenceType('daily')
     setFormRecurrenceDays([])
-    setDiaAberto(null)
     setShowForm(true)
   }
 
@@ -146,7 +140,6 @@ const ChecklistsLista: React.FC = () => {
   const addItem = () => setFormItems((prev) => (prev.length < 12 ? [...prev, itemVazio()] : prev))
   const removeItem = (index: number) => {
     setFormItems((prev) => (prev.length > 2 ? prev.filter((_, i) => i !== index) : prev))
-    setDiaAberto((aberto) => (aberto === index ? null : aberto !== null && aberto > index ? aberto - 1 : aberto))
   }
 
   const toggleDay = (day: number) => {
@@ -287,16 +280,13 @@ const ChecklistsLista: React.FC = () => {
     if (!dashChecklist) return null
     const info = dashboard?.todayInfo
     if (!today) {
-      if (info && !info.canSend) {
+      if (info && info.count === 0) {
         return (
           <div className="glass-card rounded-2xl border border-yellow-400/30 p-6 text-center">
             <span className="material-symbols-outlined text-3xl text-yellow-400 mb-2 block">event_busy</span>
-            <p className="text-on-surface font-semibold mb-1">Hoje não haverá enquete</p>
+            <p className="text-on-surface font-semibold mb-1">Hoje não haverá envio</p>
             <p className="text-sm text-on-surface-variant mb-4">
-              {info.count === 0
-                ? 'Nenhuma meta está ativa hoje.'
-                : `Só ${info.count} meta está ativa hoje; a enquete precisa de pelo menos ${MINIMO_ITENS_ENQUETE}.`}{' '}
-              Ajuste os dias das metas para receber o checklist.
+              Nenhuma meta está ativa hoje. Ajuste os dias das metas para receber o checklist.
             </p>
             <button onClick={() => openEdit(dashChecklist)} className="btn-ghost mx-auto text-sm">
               <span className="material-symbols-outlined text-lg">edit_calendar</span>
@@ -310,9 +300,19 @@ const ChecklistsLista: React.FC = () => {
           <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">today</span>
           <p className="text-on-surface font-semibold mb-1">Nenhum envio hoje</p>
           <p className="text-sm text-on-surface-variant mb-4">
-            O checklist <strong>{dashChecklist.name}</strong> será enviado às{' '}
-            <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong> com{' '}
-            <strong>{info?.count ?? dashChecklist.items.length}</strong> metas.
+            {info?.reason === 'texto' ? (
+              <>
+                Hoje há <strong>1 meta ativa</strong>. Ela é enviada por mensagem às{' '}
+                <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong>; marque pelo app ou responda{' '}
+                <code className="text-on-surface">/marcar</code>.
+              </>
+            ) : (
+              <>
+                O checklist <strong>{dashChecklist.name}</strong> será enviado às{' '}
+                <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong> com{' '}
+                <strong>{info?.count ?? dashChecklist.items.length}</strong> metas.
+              </>
+            )}
           </p>
           <button
             onClick={() => handleSendNow(dashChecklist, false)}
@@ -383,7 +383,7 @@ const ChecklistsLista: React.FC = () => {
     const isEdit = editTarget !== 'new'
     const configChecklist = { recurrence_type: formRecurrenceType, recurrence_days: formRecurrenceDays }
     const itensPreenchidos = formItems.filter((i) => i.text.trim())
-    const diasAtivos = diasComEnquete(itensPreenchidos, configChecklist)
+    const diasComAlgumEnvio = diasComEnvio(itensPreenchidos, configChecklist)
     const contagemPorDia = [0, 1, 2, 3, 4, 5, 6].map(
       (dia) => itensPreenchidos.filter((i) => diasEfetivosDoItem(i, configChecklist).includes(dia)).length,
     )
@@ -416,104 +416,80 @@ const ChecklistsLista: React.FC = () => {
           />
         </div>
 
-        {/* Items — cada meta pode ter os próprios dias */}
+        {/* Metas — cada uma tem a própria frequência */}
         <div className="flex items-center justify-between mb-1">
           <p className="label mb-0">Metas</p>
-          <p className="text-[11px] text-on-surface-variant">Toque no calendário para escolher os dias</p>
+          <p className="text-[11px] text-on-surface-variant">Cada meta tem a própria frequência</p>
         </div>
         <div className="space-y-2 mb-4">
-          {formItems.map((item, i) => {
-            const aberto = diaAberto === i
-            return (
-              <div key={i} className="rounded-xl border border-outline-variant/40 bg-surface-container/20 p-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-on-surface-variant w-5 text-right">{i + 1}.</span>
-                  <input
-                    className="input-field flex-1"
-                    value={item.text}
-                    onChange={(e) => updateItem(i, e.target.value)}
-                    onPaste={(e) => colarItens(i, e)}
-                    placeholder="Digite a meta..."
-                    aria-label={`Item ${i + 1}`}
-                    maxLength={255}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setDiaAberto(aberto ? null : i)}
-                    aria-expanded={aberto}
-                    aria-label={`Dias da meta ${i + 1}: ${rotuloModoDoItem(item)}`}
-                    title="Dias desta meta"
-                    className={`min-h-[44px] px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold border transition-colors ${
-                      item.recurrence_type === 'inherit'
-                        ? 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
-                        : 'bg-primary/15 text-primary border-primary/40'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-base">calendar_month</span>
-                    <span className="hidden sm:inline max-w-[9rem] truncate">{rotuloModoDoItem(item)}</span>
-                  </button>
-                  <button
-                    onClick={() => removeItem(i)}
-                    disabled={formItems.length <= 2}
-                    aria-label={`Remover item ${i + 1}`}
-                    className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
-                  >
-                    <span className="material-symbols-outlined text-lg">close</span>
-                  </button>
+          {formItems.map((item, i) => (
+            <div key={i} className="rounded-xl border border-outline-variant/40 bg-surface-container/20 p-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-on-surface-variant w-5 text-right">{i + 1}.</span>
+                <input
+                  className="input-field flex-1"
+                  value={item.text}
+                  onChange={(e) => updateItem(i, e.target.value)}
+                  onPaste={(e) => colarItens(i, e)}
+                  placeholder="Digite a meta..."
+                  aria-label={`Item ${i + 1}`}
+                  maxLength={255}
+                />
+                <button
+                  onClick={() => removeItem(i)}
+                  disabled={formItems.length <= 2}
+                  aria-label={`Remover item ${i + 1}`}
+                  className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                </button>
+              </div>
+
+              <div className="mt-2 pl-7 pr-1 space-y-2">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Frequência da meta ${i + 1}`}>
+                  {(Object.keys(ITEM_RECURRENCE_LABELS) as ChecklistItemRecurrenceType[]).map((tipo) => (
+                    <button
+                      key={tipo}
+                      type="button"
+                      onClick={() => setItemModo(i, tipo)}
+                      aria-pressed={item.recurrence_type === tipo}
+                      className={`px-2 min-h-[36px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                        item.recurrence_type === tipo
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
+                      }`}
+                    >
+                      {ITEM_RECURRENCE_LABELS[tipo]}
+                    </button>
+                  ))}
                 </div>
 
-                <p className="sm:hidden pl-7 mt-1 text-[11px] text-on-surface-variant truncate">
-                  {rotuloModoDoItem(item)}
-                </p>
-
-                {aberto && (
-                  <div className="mt-2 pl-7 pr-1 space-y-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      {(Object.keys(ITEM_RECURRENCE_LABELS) as ChecklistItemRecurrenceType[]).map((tipo) => (
-                        <button
-                          key={tipo}
-                          type="button"
-                          onClick={() => setItemModo(i, tipo)}
-                          aria-pressed={item.recurrence_type === tipo}
-                          className={`px-2.5 min-h-[40px] rounded-lg text-[11px] font-semibold border transition-colors ${
-                            item.recurrence_type === tipo
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
-                          }`}
-                        >
-                          {ITEM_RECURRENCE_LABELS[tipo]}
-                        </button>
-                      ))}
-                    </div>
-
-                    {item.recurrence_type === 'custom' && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {DAYS_LABELS.map((label, day) => (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => toggleItemDay(i, day)}
-                            aria-pressed={item.recurrence_days.includes(day)}
-                            className={`px-2.5 min-h-[40px] min-w-[40px] rounded-lg text-[11px] font-semibold border transition-colors ${
-                              item.recurrence_days.includes(day)
-                                ? 'bg-primary text-on-primary border-primary'
-                                : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="text-[11px] text-on-surface-variant">
-                      Vale em: <strong className="text-on-surface">{rotuloEfetivoDoItem(item, configChecklist)}</strong>
-                    </p>
+                {item.recurrence_type === 'custom' && (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Dias da meta ${i + 1}`}>
+                    {DAYS_LABELS.map((label, day) => (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleItemDay(i, day)}
+                        aria-pressed={item.recurrence_days.includes(day)}
+                        className={`px-2 min-h-[36px] min-w-[36px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                          item.recurrence_days.includes(day)
+                            ? 'bg-primary text-on-primary border-primary'
+                            : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 )}
+
+                <p className="text-[11px] text-on-surface-variant">
+                  Vale em: <strong className="text-on-surface">{rotuloEfetivoDoItem(item, configChecklist)}</strong>
+                </p>
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
 
         {formItems.length < 12 && (
@@ -531,20 +507,25 @@ const ChecklistsLista: React.FC = () => {
         <div className="mb-4 rounded-xl border border-outline-variant/40 bg-surface-container/30 p-3">
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="label mb-0">Prévia da semana</p>
-            <span className="text-[11px] text-on-surface-variant">mínimo {MINIMO_ITENS_ENQUETE} metas por dia</span>
+            <span className="text-[11px] text-on-surface-variant">1 meta = mensagem · {MINIMO_ITENS_ENQUETE}+ = enquete</span>
           </div>
           <div className="grid grid-cols-7 gap-1">
             {contagemPorDia.map((qtd, dia) => {
-              const ok = diasAtivos.includes(dia)
+              const classe = qtd === 0
+                ? 'bg-surface-container text-on-surface-variant/60 border-outline-variant/30'
+                : qtd < MINIMO_ITENS_ENQUETE
+                  ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400'
+                  : 'bg-tertiary/10 border-tertiary/30 text-tertiary'
+              const titulo = qtd === 0
+                ? 'Sem meta ativa — não envia'
+                : qtd < MINIMO_ITENS_ENQUETE
+                  ? '1 meta ativa — envia por mensagem'
+                  : `${qtd} metas ativas — enquete`
               return (
                 <div
                   key={dia}
-                  title={ok ? `${qtd} metas ativas` : `${qtd} meta(s) ativa(s) — sem enquete`}
-                  className={`rounded-lg py-2 text-center border ${
-                    ok
-                      ? 'bg-tertiary/10 border-tertiary/30 text-tertiary'
-                      : 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400'
-                  }`}
+                  title={titulo}
+                  className={`rounded-lg py-2 text-center border ${classe}`}
                 >
                   <div className="text-[10px] font-semibold">{DAYS_LABELS[dia]}</div>
                   <div className="text-sm font-bold tabular-nums">{qtd}</div>
@@ -552,9 +533,9 @@ const ChecklistsLista: React.FC = () => {
               )
             })}
           </div>
-          {itensPreenchidos.length > 0 && diasAtivos.length < 7 && (
+          {itensPreenchidos.length > 0 && diasComAlgumEnvio.length < 7 && (
             <p className="mt-2 text-[11px] text-on-surface-variant">
-              Dias em amarelo não terão enquete: não chegam a {MINIMO_ITENS_ENQUETE} metas ativas.
+              Dias em cinza não têm meta ativa. Dias em amarelo têm 1 meta e recebem mensagem em vez de enquete.
             </p>
           )}
         </div>

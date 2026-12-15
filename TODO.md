@@ -8,10 +8,10 @@
 
 ### Dias por meta no checklist
 - [x] Cada meta tem os próprios dias (`inherit` = padrão do checklist, `daily`, `weekdays`, `custom`); dias próprios podem estender além do padrão (migration `034_checklist_items_recurrence`).
-- [x] Enquete só sai com 2 ou mais metas ativas no dia (`MINIMO_ITENS_ENQUETE`); dia com 0 ou 1 não envia e a API (`todayInfo`) explica o motivo na Home e na Lista; "Enviar agora" nesse caso responde 409.
+- [x] Enquete só sai com 2 ou mais metas ativas no dia (`MINIMO_ITENS_ENQUETE`); com 0 não envia e a API (`todayInfo`) explica o motivo na Home e na Lista ("Enviar agora" responde 409), e com **1 meta** o dia vai por mensagem de texto com `/marcar` (registro do dia criado igual, sem enquete falsa).
 - [x] `checklist_daily_polls.poll_items` (migration `035`) guarda as metas realmente enviadas; ranking, sequência, heatmap, `/hoje`, `/marcar`, votos e resumo semanal passam a usar esse denominador (dia fora da enquete não conta como falha).
-- [x] Heatmap ganhou o estado `not_scheduled`; card e análise usam `week_expected`/`month_expected` em vez de `/7` e `/30` fixos.
-- [x] Editor de checklist com seletor de dias por meta e prévia da semana mostrando os dias sem enquete.
+- [x] Heatmap ganhou o estado `not_scheduled`; card e análise usam `week_expected`/`month_expected` (dias com algum envio) em vez de `/7` e `/30` fixos.
+- [x] Editor de checklist com frequência inline por meta (Todo dia / Dias úteis / Personalizado + dias) e prévia da semana mostrando dias com mensagem e dias sem envio.
 - [x] Story: `docs/stories/2026-12-15-dias-por-meta-checklist.md`.
 
 ---

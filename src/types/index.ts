@@ -225,7 +225,7 @@ export interface ConstanciaChecklist {
 export interface ChecklistTodayInfo {
   count: number
   canSend: boolean
-  reason: 'ok' | 'poucos_itens' | 'nenhum_item'
+  reason: 'ok' | 'texto' | 'nenhum_item'
   // Texto das metas ativas hoje (ou das que foram enviadas, se já houve enquete)
   items: string[]
 }
