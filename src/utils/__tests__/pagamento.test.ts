@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diaDoPagamento, rotuloPaga, valorSugeridoDoPagamento } from '../pagamento'
+import { diaDoPagamento, passaNoFiltroPagamento, rotuloPaga, valorSugeridoDoPagamento } from '../pagamento'
 
 describe('diaDoPagamento', () => {
   it('converte ISO em UTC para o dia de São Paulo', () => {
@@ -37,5 +37,27 @@ describe('valorSugeridoDoPagamento', () => {
 
   it('usa a estimativa quando o valor do mês ainda é estimado', () => {
     expect(valorSugeridoDoPagamento({ amount: 150, amount_is_actual: 0 }, '160.00')).toBe(160)
+  })
+})
+
+describe('passaNoFiltroPagamento', () => {
+  const paga = { paid_at: '2026-10-05T13:00:00.000Z' }
+  const aberta = { paid_at: null }
+
+  it('"todas" aceita qualquer conta, inclusive sem vencimento', () => {
+    expect(passaNoFiltroPagamento(paga, 'all')).toBe(true)
+    expect(passaNoFiltroPagamento(null, 'all')).toBe(true)
+  })
+
+  it('separa pagas e a pagar pelo paid_at', () => {
+    expect(passaNoFiltroPagamento(paga, 'paga')).toBe(true)
+    expect(passaNoFiltroPagamento(paga, 'pendente')).toBe(false)
+    expect(passaNoFiltroPagamento(aberta, 'pendente')).toBe(true)
+    expect(passaNoFiltroPagamento(aberta, 'paga')).toBe(false)
+  })
+
+  it('conta sem vencimento não entra em pagas nem em a pagar', () => {
+    expect(passaNoFiltroPagamento(null, 'paga')).toBe(false)
+    expect(passaNoFiltroPagamento(undefined, 'pendente')).toBe(false)
   })
 })

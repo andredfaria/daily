@@ -18,7 +18,7 @@ import { SkeletonCard } from '../../components/ui/Skeleton'
 import { useToast } from '../../context/ToastContext'
 import { useCategorias } from '../../hooks/useCategorias'
 import { infoCategoria } from '../../utils/categoriasGasto'
-import { rotuloPaga, valorSugeridoDoPagamento } from '../../utils/pagamento'
+import { passaNoFiltroPagamento, rotuloPaga, valorSugeridoDoPagamento, type FiltroPagamento } from '../../utils/pagamento'
 import Select from '../../components/ui/Select'
 import { ordenarContas, type OrdemContas } from '../../utils/ordemContas'
 
@@ -452,6 +452,7 @@ const ContasLista: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [recurrenceFilter, setRecurrenceFilter] = useState<RecurrenceFilter>('all')
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
+  const [pagamentoFilter, setPagamentoFilter] = useState<FiltroPagamento>('all')
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
   const [ordem, setOrdem] = useState<OrdemContas>('vencimento')
   const categorias = useCategorias()
@@ -514,7 +515,8 @@ const ContasLista: React.FC = () => {
       (activeFilter === 'active' && b.is_active) ||
       (activeFilter === 'inactive' && !b.is_active)
     const categoryMatch = categoryFilter === 'all' || categoriaDaConta(b) === categoryFilter
-    return recMatch && activeMatch && categoryMatch
+    const pagamentoMatch = passaNoFiltroPagamento(b.ocorrencia_atual, pagamentoFilter)
+    return recMatch && activeMatch && categoryMatch && pagamentoMatch
   }), ordem)
 
   const totalAmount = filtered.reduce((s, b) => s + valorDoMes(b), 0)
@@ -557,6 +559,13 @@ const ContasLista: React.FC = () => {
     { value: 'inactive', label: 'Inativas' },
   ]
 
+  // Pelo vencimento atual (mês corrente ou o próximo), o mesmo do botão de pagar.
+  const pagamentoFilters: { value: FiltroPagamento; label: string; icon?: string }[] = [
+    { value: 'all', label: 'Pagas e a pagar', icon: 'payments' },
+    { value: 'pendente', label: 'A pagar', icon: 'schedule' },
+    { value: 'paga', label: 'Pagas', icon: 'check_circle' },
+  ]
+
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Page Header — sem título: o Header da app e a TabNav já situam a página */}
@@ -590,6 +599,16 @@ const ContasLista: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {/* Situação do pagamento do vencimento atual */}
+        <Select
+          variant="chip"
+          aria-label="Filtrar por pagamento"
+          value={pagamentoFilter}
+          onChange={setPagamentoFilter}
+          ativo={pagamentoFilter !== 'all'}
+          options={pagamentoFilters}
+        />
 
         {/* Recurrence filter select */}
         <Select

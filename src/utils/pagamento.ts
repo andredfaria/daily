@@ -40,3 +40,19 @@ export const valorSugeridoDoPagamento = (
   ocorrencia: { amount: number | string; amount_is_actual: boolean | number },
   estimativa: number | string,
 ): number => Number(Number(ocorrencia.amount_is_actual) ? ocorrencia.amount : estimativa)
+
+export type FiltroPagamento = 'all' | 'pendente' | 'paga'
+
+/**
+ * Se a conta entra no filtro de pagamento da lista, pelo vencimento atual
+ * (`ocorrencia_atual`: o do mês corrente ou o próximo). Conta sem vencimento
+ * não é nem paga nem a pagar, então só aparece em "todas".
+ */
+export const passaNoFiltroPagamento = (
+  ocorrencia: { paid_at: string | null } | null | undefined,
+  filtro: FiltroPagamento,
+): boolean => {
+  if (filtro === 'all') return true
+  if (!ocorrencia) return false
+  return filtro === 'paga' ? !!ocorrencia.paid_at : !ocorrencia.paid_at
+}
