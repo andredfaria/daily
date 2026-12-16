@@ -21,10 +21,16 @@ import { infoCategoria } from '../../utils/categoriasGasto'
 import { passaNoFiltroPagamento, rotuloPaga, valorSugeridoDoPagamento, type FiltroPagamento } from '../../utils/pagamento'
 import Select from '../../components/ui/Select'
 import { ordenarContas, type OrdemContas } from '../../utils/ordemContas'
+import {
+  carregarFiltrosContas,
+  salvarFiltrosContas,
+  type FiltroAtivoContas,
+  type FiltroRecorrenciaContas,
+} from '../../utils/filtrosContas'
 
 // --- Filter types ---
-type RecurrenceFilter = 'all' | RecurrenceType
-type ActiveFilter = 'all' | 'active' | 'inactive'
+type RecurrenceFilter = FiltroRecorrenciaContas
+type ActiveFilter = FiltroAtivoContas
 type CategoryFilter = 'all' | BillCategory
 
 /**
@@ -125,7 +131,7 @@ const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtu
   return (
     <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-outline-variant/30">
       <p className="flex items-center gap-1 text-xs text-on-surface-variant min-w-0">
-        <span className="material-symbols-outlined text-sm" aria-hidden="true">schedule</span>
+        <span className="material-symbols-outlined text-base" aria-hidden="true">schedule</span>
         Em aberto · vence {vencimento}
       </p>
       <button
@@ -250,7 +256,7 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
   return (
     <div className="flex items-end justify-between gap-3 mt-4">
       <div className="min-w-0">
-        <div className="text-xl font-bold text-primary">{formatBRL(ocorrencia.amount)}</div>
+        <div className="text-xl font-bold text-primary tabular-nums">{formatBRL(ocorrencia.amount)}</div>
         <p className="text-xs text-on-surface-variant mt-0.5">
           {real ? 'Valor real' : 'Estimado'} · vence {formatDate(ocorrencia.due_date, 'dd/MM')}
         </p>
@@ -374,7 +380,7 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
             className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-primary/30 text-primary tabular-nums"
             title="Conta parcelada: se desativa quando a última parcela for paga"
           >
-            <span className="material-symbols-outlined text-xs" aria-hidden="true">event_repeat</span>
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">event_repeat</span>
             {bill.installments_paid ?? 0}/{bill.installments} pagas
           </span>
         )}
@@ -390,20 +396,20 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
 
         {bill.category && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-surface-variant text-on-surface-variant">
-            <span className="material-symbols-outlined text-xs" aria-hidden="true">{infoCategoria(bill.category, categorias).icone}</span>
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">{infoCategoria(bill.category, categorias).icone}</span>
             {infoCategoria(bill.category, categorias).nome}
           </span>
         )}
 
         {hasPix && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-            <span className="material-symbols-outlined text-xs">qr_code</span>
+            <span className="material-symbols-outlined text-sm">qr_code</span>
             PIX
           </span>
         )}
         {hasBoleto && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary-container/50 text-on-secondary-container border border-outline-variant/20">
-            <span className="material-symbols-outlined text-xs">barcode</span>
+            <span className="material-symbols-outlined text-sm">barcode</span>
             BOLETO
           </span>
         )}
@@ -422,9 +428,9 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
       <div className="flex items-end justify-between mt-4">
         <div>
           {!bill.is_fixed && bill.ocorrencia_atual ? (
-            <p className="text-xs text-on-surface-variant">Estimativa: {formatBRL(bill.amount)}</p>
+            <p className="text-xs text-on-surface-variant tabular-nums">Estimativa: {formatBRL(bill.amount)}</p>
           ) : (
-            <div className="text-xl font-bold text-primary">{formatBRL(bill.amount)}</div>
+            <div className="text-xl font-bold text-primary tabular-nums">{formatBRL(bill.amount)}</div>
           )}
           {bill.due_date && (
             <p className="text-xs text-on-surface-variant mt-0.5">
@@ -433,7 +439,7 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
           )}
         </div>
         <p className="flex items-center gap-1 text-[11px] text-on-surface-variant/60">
-          <span className="material-symbols-outlined text-xs">notifications</span>
+          <span className="material-symbols-outlined text-base">notifications</span>
           {bill.days_before_alert} {bill.days_before_alert === 1 ? 'dia' : 'dias'} antes
         </p>
       </div>
@@ -450,11 +456,12 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
 const ContasLista: React.FC = () => {
   const [bills, setBills] = useState<Bill[]>([])
   const [loading, setLoading] = useState(true)
-  const [recurrenceFilter, setRecurrenceFilter] = useState<RecurrenceFilter>('all')
-  const [activeFilter, setActiveFilter] = useState<ActiveFilter>('active')
-  const [pagamentoFilter, setPagamentoFilter] = useState<FiltroPagamento>('all')
-  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
-  const [ordem, setOrdem] = useState<OrdemContas>('vencimento')
+  const [filtrosIniciais] = useState(carregarFiltrosContas)
+  const [recurrenceFilter, setRecurrenceFilter] = useState<RecurrenceFilter>(filtrosIniciais.recurrenceFilter)
+  const [activeFilter, setActiveFilter] = useState<ActiveFilter>(filtrosIniciais.activeFilter)
+  const [pagamentoFilter, setPagamentoFilter] = useState<FiltroPagamento>(filtrosIniciais.pagamentoFilter)
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>(filtrosIniciais.categoryFilter)
+  const [ordem, setOrdem] = useState<OrdemContas>(filtrosIniciais.ordem)
   const categorias = useCategorias()
   // Sem categoria ou de categoria apagada conta como "outro", como na análise.
   const categoriaDaConta = (b: Bill) => infoCategoria(b.category ?? 'outro', categorias).key
@@ -479,6 +486,11 @@ const ContasLista: React.FC = () => {
   useEffect(() => {
     fetchBills()
   }, [fetchBills])
+
+  // Guarda os filtros e a ordem no navegador: sair e voltar mantém a visão.
+  useEffect(() => {
+    salvarFiltrosContas({ recurrenceFilter, activeFilter, pagamentoFilter, categoryFilter, ordem })
+  }, [recurrenceFilter, activeFilter, pagamentoFilter, categoryFilter, ordem])
 
   const handleToggle = async (id: string, active: boolean) => {
     setToggling(id)
