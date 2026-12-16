@@ -42,7 +42,7 @@ export const ChecklistItemRanking: React.FC<ChecklistItemRankingProps> = ({ item
             {(stat.streak_current > 0 || stat.streak_best > 0) && (
               <p className="text-[11px] text-on-surface-variant pl-[8.75rem] flex items-center gap-1">
                 <span
-                  className="material-symbols-outlined text-orange-400 text-xs"
+                  className="material-symbols-outlined text-orange-400 text-base"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                 >
                   local_fire_department

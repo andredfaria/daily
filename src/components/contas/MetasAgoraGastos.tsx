@@ -52,7 +52,7 @@ const Linha: React.FC<{ titulo: string; gasto: number; meta: number; detalhe: Re
 const Sequencia: React.FC<{ n: number }> = ({ n }) =>
   n >= 2 ? (
     <span className="shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-tertiary/15 text-tertiary text-[10px] font-semibold">
-      <span className="material-symbols-outlined text-xs" aria-hidden="true">local_fire_department</span>
+      <span className="material-symbols-outlined text-sm" aria-hidden="true">local_fire_department</span>
       {n} seguidos
     </span>
   ) : null

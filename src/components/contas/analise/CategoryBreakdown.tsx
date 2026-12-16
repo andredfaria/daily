@@ -43,7 +43,7 @@ export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = ({ data, load
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-lg font-bold text-on-surface">{formatBRL(data?.total ?? 0)}</span>
+              <span className="text-lg font-bold text-on-surface tabular-nums">{formatBRL(data?.total ?? 0)}</span>
               <span className="text-[10px] text-on-surface-variant">total</span>
             </div>
           </div>
@@ -55,7 +55,7 @@ export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = ({ data, load
                     <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: d.color }} />
                     {d.name}
                   </span>
-                  <span className="text-on-surface-variant text-xs flex-shrink-0">{formatBRL(d.value)} · {d.pct}%</span>
+                  <span className="text-on-surface-variant text-xs flex-shrink-0 tabular-nums">{formatBRL(d.value)} · {d.pct}%</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-outline-variant/20 overflow-hidden">
                   <div

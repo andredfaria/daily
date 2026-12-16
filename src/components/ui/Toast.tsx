@@ -34,8 +34,8 @@ const colors: Record<ToastType, { bg: string; icon: string; border: string }> = 
   },
   warning: {
     bg: 'bg-surface-container-high',
-    icon: 'text-yellow-400',
-    border: 'border-yellow-400/30',
+    icon: 'text-warning',
+    border: 'border-warning/30',
   },
 }
 

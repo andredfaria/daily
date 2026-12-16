@@ -86,7 +86,7 @@ const AdminUsuarios: React.FC = () => {
             {vazios.length === 1 ? 'usuário vazio' : 'usuários vazios'}: sem nenhum dado e sem acesso há mais de 7 dias.
           </p>
           <button onClick={() => setConfirmando(true)} className="btn-danger">
-            <span className="material-symbols-outlined text-[18px]">delete_sweep</span>Apagar vazios
+            <span className="material-symbols-outlined text-lg">delete_sweep</span>Apagar vazios
           </button>
         </div>
       )}

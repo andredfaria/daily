@@ -36,6 +36,7 @@ const config: Config = {
         'error-container': '#93000a',
         'on-error-container': '#ffdad6',
         'tertiary': '#4ae176',
+        'warning': '#facc15',
         'surface': '#131318',
         'tertiary-fixed': '#6bff8f',
         'surface-container': '#1f1f25',

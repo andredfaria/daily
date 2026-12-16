@@ -25,7 +25,7 @@ export const TopOccurrencesList: React.FC<TopOccurrencesListProps> = ({ occurren
               <p className="text-sm font-medium text-on-surface truncate">{o.bill_name}</p>
               <p className="text-xs text-on-surface-variant">{formatDate(o.due_date)}</p>
             </div>
-            <span className="text-sm font-bold text-on-surface flex-shrink-0">{formatBRL(o.amount)}</span>
+            <span className="text-sm font-bold text-on-surface flex-shrink-0 tabular-nums">{formatBRL(o.amount)}</span>
           </li>
         ))}
       </ul>

@@ -76,7 +76,7 @@ const AtivosAnalise: React.FC = () => {
     <div className="space-y-6">
       {desatualizados.length > 0 && (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-3 flex items-center gap-2">
-          <span className="material-symbols-outlined text-yellow-400 text-lg">schedule</span>
+          <span className="material-symbols-outlined text-warning text-lg">schedule</span>
           <p className="text-xs text-on-surface-variant">
             {desatualizados.length === 1 ? 'Uma cotação é' : `${desatualizados.length} cotações são`} de{' '}
             {formatDate(desatualizados[0].last_quote_at!)} — mercado fechado.

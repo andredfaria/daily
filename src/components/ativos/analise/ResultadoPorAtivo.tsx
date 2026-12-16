@@ -27,7 +27,7 @@ export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ 
             <li key={r.ticker} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-on-surface">{r.ticker}</span>
-                <span className={positivo ? 'text-tertiary' : 'text-error'}>
+                <span className={`tabular-nums ${positivo ? 'text-tertiary' : 'text-error'}`}>
                   {positivo ? '+' : '−'}{formatBRL(Math.abs(r.resultado))} ({positivo ? '+' : '−'}{Math.abs(r.resultadoPct).toFixed(1)}%)
                 </span>
               </div>

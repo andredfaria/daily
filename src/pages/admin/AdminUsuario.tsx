@@ -65,7 +65,7 @@ const AdminUsuario: React.FC = () => {
 
   const voltar = (
     <Link to="/admin/usuarios" className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface min-h-[44px]">
-      <span className="material-symbols-outlined text-[18px]">arrow_back</span>Usuários
+      <span className="material-symbols-outlined text-lg">arrow_back</span>Usuários
     </Link>
   )
 
@@ -139,7 +139,7 @@ const AdminUsuario: React.FC = () => {
             sessões e o histórico de atividade. Não dá para desfazer.
           </p>
           <button onClick={() => setConfirmando(true)} className="btn-danger">
-            <span className="material-symbols-outlined text-[18px]">delete_forever</span>Apagar usuário
+            <span className="material-symbols-outlined text-lg">delete_forever</span>Apagar usuário
           </button>
         </section>
       )}

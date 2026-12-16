@@ -54,7 +54,7 @@ const OccurrenceRow: React.FC<{ occurrence: BillOccurrence }> = ({ occurrence })
             {formatDate(occurrence.due_date)} · {paga && occurrence.paid_at ? rotuloPaga(occurrence.paid_at) : label}
           </p>
         </div>
-        <p className={`text-sm font-bold flex-shrink-0 ${paga ? 'text-on-surface-variant' : 'text-on-surface'}`}>
+        <p className={`text-sm font-bold flex-shrink-0 tabular-nums ${paga ? 'text-on-surface-variant' : 'text-on-surface'}`}>
           {formatBRL(occurrence.amount)}
         </p>
       </div>
@@ -376,7 +376,7 @@ const Home: React.FC = () => {
         ) : !checklist.today ? (
           checklist.todayInfo && checklist.todayInfo.count === 0 ? (
             <div className="text-center py-2">
-              <span className="material-symbols-outlined text-2xl text-yellow-400 mb-1 block">event_busy</span>
+              <span className="material-symbols-outlined text-warning mb-1 block">event_busy</span>
               <p className="text-sm text-on-surface-variant mb-3">
                 Hoje não haverá envio: nenhuma meta está ativa.
               </p>
@@ -437,7 +437,7 @@ const Home: React.FC = () => {
       {!loading && pendencias.length > 0 && (
         <div className="xl:col-span-2">
           <p className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide mb-3 flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-sm text-primary">priority_high</span>
+            <span className="material-symbols-outlined text-base text-primary">priority_high</span>
             Precisa de você hoje
           </p>
           <div className="space-y-2">

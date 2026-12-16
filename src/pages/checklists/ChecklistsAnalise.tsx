@@ -112,8 +112,8 @@ const ChecklistsAnalise: React.FC = () => {
             icon="schedule"
             label="Horário de Envio"
             value={`${String(checklist.send_time).padStart(2, '0')}h`}
-            iconColor="text-yellow-400"
-            iconBg="bg-yellow-400/15"
+            iconColor="text-warning"
+            iconBg="bg-warning/15"
           />
           <StatCard
             icon="today"

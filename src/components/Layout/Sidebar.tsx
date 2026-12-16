@@ -59,7 +59,7 @@ const Sidebar: React.FC = () => {
               `nav-link ${isActive ? 'active' : ''}`
             }
           >
-            <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
+            <span className="material-symbols-outlined text-xl">{item.icon}</span>
             {item.label}
           </NavLink>
         ))}

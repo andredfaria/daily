@@ -230,7 +230,7 @@ const Onboarding: React.FC = () => {
                       ? 'bg-tertiary'
                       : waStatus === 'disconnected'
                       ? 'bg-error'
-                      : 'bg-yellow-400 animate-pulse'
+                      : 'bg-warning animate-pulse'
                   }`}
                 />
                 <span className="text-on-surface-variant">

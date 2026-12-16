@@ -50,7 +50,7 @@ const AdminMensagens: React.FC = () => {
             soFalhas ? 'bg-error text-on-error' : 'bg-surface-container text-on-surface-variant'
           }`}
         >
-          <span className="material-symbols-outlined text-[18px]">error</span>Só falhas
+          <span className="material-symbols-outlined text-lg">error</span>Só falhas
         </button>
         <select
           aria-label="Filtrar por usuário"

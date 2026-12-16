@@ -23,7 +23,7 @@ const TabNav: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => (
           }`
         }
       >
-        <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
+        <span className="material-symbols-outlined text-lg">{tab.icon}</span>
         {tab.label}
       </NavLink>
     ))}

@@ -22,11 +22,11 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
             const disparado = a.target_triggered_at !== null || a.stop_triggered_at !== null
             return (
               <li key={a.id} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs tabular-nums">
                   <span className="font-semibold text-on-surface">{a.ticker}</span>
                   <span className="text-on-surface-variant">
                     {a.current_price !== null ? formatBRL(a.current_price) : 'sem cotação'}
-                    {disparado && <span className="ml-2 text-yellow-400">· alerta pausado</span>}
+                    {disparado && <span className="ml-2 text-warning">· alerta pausado</span>}
                   </span>
                 </div>
 
@@ -38,7 +38,7 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
                         style={{ left: `${progresso}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[11px] text-on-surface-variant">
+                    <div className="flex justify-between text-[11px] text-on-surface-variant tabular-nums">
                       <span>stop {formatBRL(a.stop_price!)}</span>
                       <span>alvo {formatBRL(a.target_price!)}</span>
                     </div>

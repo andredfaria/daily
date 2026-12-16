@@ -35,7 +35,7 @@ const LinhaConta: React.FC<{ conta: ContaDoMes }> = ({ conta }) => {
           {info.nome} · {detalhe}
         </p>
       </div>
-      <span className="text-sm font-bold text-on-surface text-right flex-shrink-0">
+      <span className="text-sm font-bold text-on-surface text-right flex-shrink-0 tabular-nums">
         {formatBRL(conta.amount)}
         {conta.estimado && <span className="block text-[10px] font-normal text-on-surface-variant">estimado</span>}
       </span>

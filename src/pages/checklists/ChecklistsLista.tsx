@@ -298,8 +298,8 @@ const ChecklistsLista: React.FC = () => {
     if (!today) {
       if (info && info.count === 0) {
         return (
-          <div className="glass-card rounded-2xl border border-yellow-400/30 p-6 text-center">
-            <span className="material-symbols-outlined text-3xl text-yellow-400 mb-2 block">event_busy</span>
+          <div className="glass-card rounded-2xl border border-warning/30 p-6 text-center">
+            <span className="material-symbols-outlined text-3xl text-warning mb-2 block">event_busy</span>
             <p className="text-on-surface font-semibold mb-1">Hoje não haverá envio</p>
             <p className="text-sm text-on-surface-variant mb-4">
               Nenhuma meta está ativa hoje. Ajuste os dias das metas para receber o checklist.
@@ -358,7 +358,7 @@ const ChecklistsLista: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-2xl font-bold text-primary">{today.completion_pct}%</span>
+            <span className="text-2xl font-bold text-primary tabular-nums">{today.completion_pct}%</span>
             <button
               onClick={() => handleSendNow(dashChecklist, true)}
               disabled={!!sendingId}
@@ -530,7 +530,7 @@ const ChecklistsLista: React.FC = () => {
               const classe = qtd === 0
                 ? 'bg-surface-container text-on-surface-variant/60 border-outline-variant/30'
                 : qtd < MINIMO_ITENS_ENQUETE
-                  ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400'
+                  ? 'bg-warning/10 border-warning/30 text-warning'
                   : 'bg-tertiary/10 border-tertiary/30 text-tertiary'
               const titulo = qtd === 0
                 ? 'Sem meta ativa — não envia'

@@ -97,8 +97,8 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
       </div>
 
       {checklist.paused_by_inactivity && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-yellow-400">
-          <span className="material-symbols-outlined text-sm leading-4">info</span>
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
+          <span className="material-symbols-outlined text-base leading-4">info</span>
           Pausado após 3 dias seguidos sem resposta. Retome para voltar a receber.
         </p>
       )}

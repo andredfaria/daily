@@ -16,7 +16,7 @@ export const StatCard: React.FC<StatCardProps> = ({ icon, label, value, iconColo
         <span className={`material-symbols-outlined text-lg ${iconColor}`}>{icon}</span>
       </div>
     </div>
-    <div className="text-2xl font-bold text-on-surface mb-0.5">{value}</div>
+    <div className="text-2xl font-bold text-on-surface mb-0.5 tabular-nums">{value}</div>
     <div className="text-xs text-on-surface-variant font-medium">{label}</div>
     {sub && <div className="text-xs text-on-surface-variant/70 mt-0.5">{sub}</div>}
   </div>

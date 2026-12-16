@@ -80,10 +80,10 @@ export const FechamentoContas: React.FC = () => {
         <>
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-on-surface-variant">
+              <span className="text-sm text-on-surface-variant tabular-nums">
                 Pago <span className="text-lg font-bold text-on-surface">{formatBRL(dados.pago)}</span> de {formatBRL(total)}
               </span>
-              <span className="text-xs font-semibold text-tertiary">{pctPago}%</span>
+              <span className="text-xs font-semibold text-tertiary tabular-nums">{pctPago}%</span>
             </div>
             <div className="h-2 rounded-full bg-outline-variant/20 overflow-hidden">
               <div className="h-2 rounded-full bg-tertiary transition-all duration-700" style={{ width: `${pctPago}%` }} />
@@ -109,7 +109,7 @@ export const FechamentoContas: React.FC = () => {
                       <span className="material-symbols-outlined text-lg flex-shrink-0" style={{ color: cor }}>{info.icone}</span>
                       <span className="truncate">{info.nome}</span>
                     </span>
-                    <span className="text-xs text-on-surface-variant flex-shrink-0">
+                    <span className="text-xs text-on-surface-variant flex-shrink-0 tabular-nums">
                       {formatBRL(c.pago)} de {formatBRL(c.total)}
                     </span>
                   </div>
@@ -123,7 +123,7 @@ export const FechamentoContas: React.FC = () => {
                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium flex-shrink-0 ${SELO[item.situacao]}`}>
                           {rotuloSituacao(item)}
                         </span>
-                        <span className="w-24 text-right font-semibold text-on-surface flex-shrink-0">
+                        <span className="w-24 text-right font-semibold text-on-surface flex-shrink-0 tabular-nums">
                           {formatBRL(item.amount)}
                           {item.estimado && <span className="block text-[10px] font-normal text-on-surface-variant">estimado</span>}
                         </span>

@@ -73,7 +73,7 @@ const PollResult: React.FC<{ poll: ChecklistPollNotif }> = ({ poll }) => (
             className={`flex items-center gap-2 text-xs ${done ? 'text-on-surface' : 'text-on-surface-variant line-through'}`}
           >
             <span
-              className={`material-symbols-outlined text-sm flex-shrink-0 ${done ? 'text-tertiary' : 'text-outline'}`}
+              className={`material-symbols-outlined text-base flex-shrink-0 ${done ? 'text-tertiary' : 'text-outline'}`}
               style={done ? { fontVariationSettings: "'FILL' 1" } : undefined}
             >
               {done ? 'check_circle' : 'radio_button_unchecked'}
@@ -149,10 +149,10 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <p className="text-sm font-bold text-on-surface hidden sm:block">{formatBRL(notif.amount)}</p>
+          <p className="text-sm font-bold text-on-surface hidden sm:block tabular-nums">{formatBRL(notif.amount)}</p>
           {notif.status !== 'scheduled' && (
             <span className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${cfg.bg} ${cfg.color}`}>
-              <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>
+              <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
                 {cfg.icon}
               </span>
               <span className="hidden sm:inline">{cfg.label}</span>
@@ -181,7 +181,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
                 >
                   {isResending
                     ? <span className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                    : <span className="material-symbols-outlined text-sm">send</span>
+                    : <span className="material-symbols-outlined text-base">send</span>
                   }
                   Enviar agora
                 </button>
@@ -189,7 +189,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
                   onClick={onCancelRequest}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold min-h-[44px] bg-error/10 text-error border border-error/30 hover:bg-error/20 transition-all duration-200"
                 >
-                  <span className="material-symbols-outlined text-sm">delete</span>
+                  <span className="material-symbols-outlined text-base">delete</span>
                   Cancelar envio
                 </button>
               </>
@@ -197,7 +197,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
 
             {isScheduled && confirmingCancel && (
               <div className="flex items-center gap-2 w-full p-2.5 rounded-lg bg-error/10 border border-error/30">
-                <span className="material-symbols-outlined text-error text-sm">warning</span>
+                <span className="material-symbols-outlined text-error text-base">warning</span>
                 <span className="text-xs text-error flex-1">Remover lembrete agendado?</span>
                 <button
                   onClick={onCancelConfirm}
@@ -226,7 +226,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
               >
                 {isResending
                   ? <span className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                  : <span className="material-symbols-outlined text-sm">refresh</span>
+                  : <span className="material-symbols-outlined text-base">refresh</span>
                 }
                 Reenviar
               </button>
@@ -306,7 +306,7 @@ const ChecklistFeedRow: React.FC<ChecklistFeedRowProps> = ({ poll, isExpanded, o
               </p>
               {poll.items.map((item, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs text-on-surface-variant">
-                  <span className="material-symbols-outlined text-sm text-outline">radio_button_unchecked</span>
+                  <span className="material-symbols-outlined text-base text-outline">radio_button_unchecked</span>
                   {item}
                 </div>
               ))}
@@ -573,7 +573,7 @@ const Notificacoes: React.FC = () => {
         <div className="space-y-2">
           {/* Janela de 30 dias */}
           <div className="flex items-center gap-2 px-1">
-            <span className="material-symbols-outlined text-sm text-on-surface-variant">calendar_month</span>
+            <span className="material-symbols-outlined text-base text-on-surface-variant">calendar_month</span>
             <span className="text-xs text-on-surface-variant">
               Próximos <strong className="text-on-surface">30 dias</strong> · Alerta configurado por conta em{' '}
               <strong className="text-on-surface">Configurações → Antecedência</strong>
@@ -594,11 +594,11 @@ const Notificacoes: React.FC = () => {
               </p>
               <div className="inline-flex flex-col gap-1.5 text-left bg-surface-container rounded-xl px-4 py-3 text-xs text-on-surface-variant">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-sm text-primary">info</span>
+                  <span className="material-symbols-outlined text-base text-primary">info</span>
                   <span>Sem contas ativas com vencimento nos próximos 30 dias</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-sm text-primary">info</span>
+                  <span className="material-symbols-outlined text-base text-primary">info</span>
                   <span>Ou todas as contas próximas já foram pagas</span>
                 </div>
               </div>

@@ -15,11 +15,11 @@ export const ChecklistsPausadosAviso: React.FC<Props> = ({ checklists, retomando
 
   return (
     <section
-      className="glass-card rounded-2xl border border-yellow-400/40 bg-yellow-400/5 p-4"
+      className="glass-card rounded-2xl border border-warning/40 bg-warning/5 p-4"
       aria-label="Checklists pausados por falta de resposta"
     >
       <div className="flex items-start gap-3">
-        <span className="material-symbols-outlined text-yellow-400 flex-shrink-0">pause_circle</span>
+        <span className="material-symbols-outlined text-warning flex-shrink-0">pause_circle</span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-on-surface">
             {pausados.length === 1 ? 'Checklist pausado' : `${pausados.length} checklists pausados`} por falta de resposta

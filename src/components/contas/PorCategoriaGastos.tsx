@@ -31,7 +31,7 @@ const Variacao: React.FC<{ variacao: number | null; anterior: number }> = ({ var
       className={`flex items-center text-[11px] font-semibold tabular-nums ${subiu ? 'text-error' : 'text-tertiary'}`}
       title={`Antes: ${formatBRL(anterior)}`}
     >
-      <span className="material-symbols-outlined text-sm" aria-hidden="true">{subiu ? 'arrow_upward' : 'arrow_downward'}</span>
+      <span className="material-symbols-outlined text-base" aria-hidden="true">{subiu ? 'arrow_upward' : 'arrow_downward'}</span>
       {Math.abs(variacao)}%
       <span className="sr-only">{subiu ? ' a mais' : ' a menos'} que antes ({formatBRL(anterior)})</span>
     </span>

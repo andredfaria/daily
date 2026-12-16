@@ -65,7 +65,7 @@ const LimiteGastos: React.FC<{ total: number; limite: number | null }> = ({ tota
       >
         <div className={`h-full rounded-full ${estourou ? 'bg-error' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className={`text-xs ${estourou ? 'text-error' : 'text-on-surface-variant'}`}>
+      <p className={`text-xs tabular-nums ${estourou ? 'text-error' : 'text-on-surface-variant'}`}>
         {estourou
           ? `${formatBRL(total - limite)} acima do limite de ${formatBRL(limite)}`
           : `${formatBRL(limite - total)} restantes do limite de ${formatBRL(limite)}`}
@@ -550,7 +550,7 @@ const Gastos: React.FC = () => {
               <span className="material-symbols-outlined text-base">close</span>
             </button>
           </div>
-          <span className="shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold">
+          <span className="shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
             TOTAL {formatBRL(resumoDoPeriodo?.total ?? 0)}
           </span>
         </div>
@@ -587,7 +587,7 @@ const Gastos: React.FC = () => {
               <span className="hidden sm:inline">Período</span>
             </button>
           )}
-          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold">
+          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
             TOTAL {formatBRL(total)}
           </span>
         </div>
@@ -746,7 +746,7 @@ const Gastos: React.FC = () => {
                             {infoCategoria(g.category, categorias).nome}
                             {g.kind === 'purchase' && (
                               <span
-                                className="material-symbols-outlined text-xs"
+                                className="material-symbols-outlined text-base"
                                 title="Compra (aba Compras)"
                                 aria-label="compra"
                                 role="img"
@@ -756,7 +756,7 @@ const Gastos: React.FC = () => {
                             )}
                             {g.source === 'whatsapp' && (
                               <span
-                                className="material-symbols-outlined text-xs"
+                                className="material-symbols-outlined text-base"
                                 title="Anotado pelo WhatsApp"
                                 aria-label="anotado pelo WhatsApp"
                                 role="img"
@@ -766,7 +766,7 @@ const Gastos: React.FC = () => {
                             )}
                             {g.source === 'atalho' && (
                               <span
-                                className="material-symbols-outlined text-xs"
+                                className="material-symbols-outlined text-base"
                                 title="Anotado pelo atalho do iPhone"
                                 aria-label="anotado pelo atalho do iPhone"
                                 role="img"
@@ -776,7 +776,7 @@ const Gastos: React.FC = () => {
                             )}
                           </span>
                         </span>
-                        <span className="text-sm font-semibold text-on-surface">{formatBRL(g.amount)}</span>
+                        <span className="text-sm font-semibold text-on-surface tabular-nums">{formatBRL(g.amount)}</span>
                         <button
                           onClick={() => setEditando(g.id)}
                           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"

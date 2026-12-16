@@ -587,7 +587,7 @@ const BillForm: React.FC = () => {
               />
               {errors.name && (
                 <p id="conta-nome-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span className="material-symbols-outlined text-sm">error</span>
+                  <span className="material-symbols-outlined text-base">error</span>
                   {errors.name}
                 </p>
               )}
@@ -739,7 +739,7 @@ const BillForm: React.FC = () => {
                 />
                 {errors.due_date && (
                   <p id="conta-vencimento-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                    <span className="material-symbols-outlined text-sm">error</span>
+                    <span className="material-symbols-outlined text-base">error</span>
                     {errors.due_date}
                   </p>
                 )}
@@ -867,7 +867,7 @@ const BillForm: React.FC = () => {
           <div className="section-card space-y-5">
             <div className="flex items-center gap-3">
               <span
-                className="material-symbols-outlined flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-2xl text-primary"
+                className="material-symbols-outlined flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-primary"
                 aria-hidden="true"
               >
                 {categoriaAtual?.icone ?? getBillIcon(name)}

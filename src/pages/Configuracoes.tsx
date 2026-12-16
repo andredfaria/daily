@@ -503,7 +503,7 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-sm">remove</span>
+                      <span className="material-symbols-outlined text-base">remove</span>
                     </button>
                     <span
                       aria-live="polite"
@@ -520,7 +520,7 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-sm">add</span>
+                      <span className="material-symbols-outlined text-base">add</span>
                     </button>
                   </div>
                 </div>
@@ -668,15 +668,15 @@ const Configuracoes: React.FC = () => {
                 <p className="text-on-surface font-medium mb-2">Resultado do disparo:</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   <span className="flex items-center gap-1 text-tertiary">
-                    <span className="material-symbols-outlined text-sm">check_circle</span>
+                    <span className="material-symbols-outlined text-base">check_circle</span>
                     {dispatchResult.sent} enviadas
                   </span>
                   <span className="flex items-center gap-1 text-error">
-                    <span className="material-symbols-outlined text-sm">cancel</span>
+                    <span className="material-symbols-outlined text-base">cancel</span>
                     {dispatchResult.failed} falhas
                   </span>
                   <span className="flex items-center gap-1 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-sm">skip_next</span>
+                    <span className="material-symbols-outlined text-base">skip_next</span>
                     {dispatchResult.skipped} ignoradas
                   </span>
                 </div>

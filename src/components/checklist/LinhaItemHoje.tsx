@@ -62,7 +62,7 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
             {mostrarStreak && (
               <span className="flex items-center gap-0.5">
                 <span
-                  className="material-symbols-outlined text-orange-400 text-xs"
+                  className="material-symbols-outlined text-orange-400 text-base"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                   aria-hidden="true"
                 >

@@ -70,12 +70,12 @@ const SeloNumero: React.FC<{ existe: boolean | null }> = ({ existe }) => {
   if (existe === null) return null
   return existe ? (
     <span className="flex items-center gap-1 text-xs text-tertiary">
-      <span className="material-symbols-outlined text-sm">verified</span>
+      <span className="material-symbols-outlined text-base">verified</span>
       Número ativo no WhatsApp
     </span>
   ) : (
     <span className="flex items-center gap-1 text-xs text-error">
-      <span className="material-symbols-outlined text-sm">error</span>
+      <span className="material-symbols-outlined text-base">error</span>
       Número não encontrado no WhatsApp
     </span>
   )

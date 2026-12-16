@@ -282,7 +282,7 @@ const NumberField: React.FC<NumberFieldProps> = ({
 
       {error ? (
         <p id={errorId} role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-          <span className="material-symbols-outlined text-sm">error</span>
+          <span className="material-symbols-outlined text-base">error</span>
           {error}
         </p>
       ) : (

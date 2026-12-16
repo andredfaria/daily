@@ -103,14 +103,14 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
 
         {ativo.target_price !== null && (
           <Badge>
-            <span className="material-symbols-outlined text-xs">flag</span>
+            <span className="material-symbols-outlined text-sm">flag</span>
             alvo R$ {brl(ativo.target_price)}
           </Badge>
         )}
 
         {ativo.stop_price !== null && (
           <Badge>
-            <span className="material-symbols-outlined text-xs">shield</span>
+            <span className="material-symbols-outlined text-sm">shield</span>
             stop R$ {brl(ativo.stop_price)}
           </Badge>
         )}
@@ -118,7 +118,7 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
         {ativo.quote_stale && (
           // Ícone junto do texto: a cor sozinha não pode ser o aviso.
           <Badge className="bg-surface-container text-on-surface-variant border border-outline-variant/30">
-            <span className="material-symbols-outlined text-xs">cloud_off</span>
+            <span className="material-symbols-outlined text-sm">cloud_off</span>
             cotação indisponível
           </Badge>
         )}

@@ -32,7 +32,7 @@ const Dica: React.FC<{ active?: boolean; payload?: Array<{ payload: DiaGasto }> 
   return (
     <div className="rounded-xl border border-outline-variant bg-[#1f1f25] px-3 py-2 text-xs shadow-lg">
       <p className="text-on-surface-variant capitalize mb-0.5">{rotuloDia(p.dia)}</p>
-      <p className="text-sm font-semibold text-on-surface">{formatBRL(p.total)}</p>
+      <p className="text-sm font-semibold text-on-surface tabular-nums">{formatBRL(p.total)}</p>
       <p className="text-on-surface-variant">
         {p.quantidade === 0 ? 'Sem gasto' : p.quantidade === 1 ? '1 gasto' : `${p.quantidade} gastos`}
       </p>
@@ -57,10 +57,10 @@ const TooltipCategorias: React.FC<{
       <p className="text-on-surface-variant capitalize mb-1">{rotuloDia(ponto.dia)}</p>
       {valores.map((categoria) => (
         <p key={categoria.key} className="flex justify-between gap-4 text-on-surface-variant">
-          <span>{categoria.nome}</span><span className="text-on-surface">{formatBRL(categoria.valor)}</span>
+          <span>{categoria.nome}</span><span className="text-on-surface tabular-nums">{formatBRL(categoria.valor)}</span>
         </p>
       ))}
-      <p className="mt-1 border-t border-outline-variant pt-1 font-semibold text-on-surface">{acumulado ? 'Acumulado no mês' : 'Total'} {formatBRL(total)}</p>
+      <p className="mt-1 border-t border-outline-variant pt-1 font-semibold text-on-surface tabular-nums">{acumulado ? 'Acumulado no mês' : 'Total'} {formatBRL(total)}</p>
     </div>
   )
 }
@@ -68,7 +68,7 @@ const TooltipCategorias: React.FC<{
 const Destaque: React.FC<{ rotulo: React.ReactNode; valor: string; detalhe?: string }> = ({ rotulo, valor, detalhe }) => (
   <div className="min-w-0">
     <p className="flex items-center gap-1.5 text-[11px] text-on-surface-variant uppercase tracking-wide">{rotulo}</p>
-    <p className="text-base font-semibold text-on-surface truncate">{valor}</p>
+    <p className="text-base font-semibold text-on-surface truncate tabular-nums">{valor}</p>
     {detalhe && <p className="text-[11px] text-on-surface-variant capitalize truncate">{detalhe}</p>}
   </div>
 )

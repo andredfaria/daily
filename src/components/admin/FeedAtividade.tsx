@@ -51,7 +51,7 @@ const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ it
         <span className="flex items-center gap-2">
           <SeloStatus status={item.status} />
           {temDetalhe && (
-            <span className="material-symbols-outlined text-[18px] text-on-surface-variant">
+            <span className="material-symbols-outlined text-lg text-on-surface-variant">
               {aberta ? 'expand_less' : 'expand_more'}
             </span>
           )}

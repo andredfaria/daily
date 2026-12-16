@@ -18,7 +18,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ data, loading }) => (
       <p className="text-sm text-on-surface-variant">Erro ao carregar contas do mês.</p>
     ) : (
       <div>
-        <p className="text-2xl font-bold text-on-surface mb-1">{formatBRL(data.total)}</p>
+        <p className="text-2xl font-bold text-on-surface mb-1 tabular-nums">{formatBRL(data.total)}</p>
         <p className="text-sm text-on-surface-variant">
           em {data.qtdContas} {data.qtdContas === 1 ? 'vencimento' : 'vencimentos'} neste mês
         </p>

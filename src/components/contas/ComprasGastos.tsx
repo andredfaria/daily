@@ -247,7 +247,7 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-0.5 text-primary hover:text-primary/80 font-medium"
                     >
-                      <span className="material-symbols-outlined text-xs" aria-hidden="true">open_in_new</span>
+                      <span className="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>
                       Abrir produto
                     </a>
                   </>

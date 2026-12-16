@@ -218,7 +218,7 @@ const AtivosCarteira: React.FC = () => {
           onClick={() => (formAberto ? fecharForm() : setFormAberto(true))}
           className="flex items-center justify-center gap-1.5 px-4 min-h-[48px] rounded-xl bg-primary text-on-primary text-sm font-medium w-full md:w-auto"
         >
-          <span className="material-symbols-outlined text-[20px]">{formAberto ? 'close' : 'add'}</span>
+          <span className="material-symbols-outlined text-xl">{formAberto ? 'close' : 'add'}</span>
           {formAberto ? 'Cancelar' : 'Novo ativo'}
         </button>
       </div>
@@ -258,7 +258,7 @@ const AtivosCarteira: React.FC = () => {
               />
               {erros.ticker ? (
                 <p id="ativo-ticker-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span className="material-symbols-outlined text-sm">error</span>
+                  <span className="material-symbols-outlined text-base">error</span>
                   {erros.ticker}
                 </p>
               ) : (
