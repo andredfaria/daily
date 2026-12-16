@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import { COMANDOS_WHATSAPP } from '../utils/comandosWhatsapp'
 import { WhatsAppProfileCard, WhatsAppProfile } from '../components/whatsapp/WhatsAppProfileCard'
 import DispositivosCard from '../components/sessoes/DispositivosCard'
+import AtalhoIphoneCard from '../components/sessoes/AtalhoIphoneCard'
 import Select from '../components/ui/Select'
 
 const NOTIFICATION_HOURS = [7, 8, 9, 10, 12, 18]
@@ -709,6 +710,8 @@ const Configuracoes: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <AtalhoIphoneCard />
 
       <DispositivosCard />
 

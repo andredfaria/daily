@@ -338,7 +338,7 @@ export interface Expense {
   /** Chave da categoria (ver utils/categoriasGasto.ts). */
   category: string
   spent_on: string
-  source: 'whatsapp' | 'app'
+  source: 'whatsapp' | 'app' | 'atalho'
   /** 'purchase' = compra da aba Compras (mesmo gasto, com link e observações). */
   kind: 'expense' | 'purchase'
   product_url: string | null

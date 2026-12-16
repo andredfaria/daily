@@ -764,6 +764,16 @@ const Gastos: React.FC = () => {
                                 chat
                               </span>
                             )}
+                            {g.source === 'atalho' && (
+                              <span
+                                className="material-symbols-outlined text-xs"
+                                title="Anotado pelo atalho do iPhone"
+                                aria-label="anotado pelo atalho do iPhone"
+                                role="img"
+                              >
+                                widgets
+                              </span>
+                            )}
                           </span>
                         </span>
                         <span className="text-sm font-semibold text-on-surface">{formatBRL(g.amount)}</span>

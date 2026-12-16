@@ -582,6 +582,32 @@ CREATE TABLE IF NOT EXISTS activity_log (
       await addColumnIfNotExists('checklist_daily_polls', 'poll_items', 'JSON DEFAULT NULL', 'selected_options')
     },
   },
+  {
+    // Atalho do iPhone (app Atalhos, que vira widget na tela de início): lança
+    // gasto com um token próprio, que só serve para POST /api/atalho/*. Fica
+    // separado de `sessions` para não expirar em 90 dias nem dar acesso ao resto
+    // da API. Como na sessão, o banco guarda só o hash.
+    name: '036_atalho_tokens',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS atalho_tokens (
+  id           CHAR(36)     NOT NULL DEFAULT (UUID()),
+  user_id      CHAR(36)     NOT NULL,
+  name         VARCHAR(60)  NOT NULL,
+  token_hash   CHAR(64)     NOT NULL,
+  token_inicio VARCHAR(12)  NOT NULL,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME     DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_atalho_tokens_hash (token_hash),
+  KEY idx_atalho_tokens_user (user_id),
+  CONSTRAINT fk_atalho_tokens_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+      await pool.query(
+        `ALTER TABLE expenses MODIFY source ENUM('whatsapp','app','atalho') NOT NULL DEFAULT 'app'`,
+      )
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {
