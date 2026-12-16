@@ -37,6 +37,11 @@ export const checklistsApi = {
     return res.data
   },
 
+  duplicate: async (id: string): Promise<Checklist> => {
+    const res = await client.post<Checklist>(`/checklists/${id}/duplicate`)
+    return res.data
+  },
+
   update: async (id: string, payload: UpdateChecklistPayload): Promise<Checklist> => {
     const res = await client.put<Checklist>(`/checklists/${id}`, payload)
     return res.data

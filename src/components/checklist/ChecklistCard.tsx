@@ -7,11 +7,13 @@ interface ChecklistCardProps {
   checklist: Checklist
   stats?: ChecklistStatsEntry
   onEdit: (c: Checklist) => void
+  onDuplicate: (c: Checklist) => void
   onDelete: (c: Checklist) => void
   onClearHistory: (c: Checklist) => void
   onSendNow: (c: Checklist) => void
   onReactivate: (c: Checklist, enviarAgora: boolean) => void
   sending: boolean
+  duplicating: boolean
   reactivating: boolean
 }
 
@@ -25,7 +27,7 @@ const MiniStat: React.FC<{ label: string; value: string }> = ({ label, value }) 
 // Mesmo desenho dos botões de ação do card de Contas: 44px de área de toque.
 const ACAO = 'w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant cursor-pointer disabled:opacity-40'
 
-export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, onEdit, onDelete, onClearHistory, onSendNow, onReactivate, sending, reactivating }) => {
+export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, onEdit, onDuplicate, onDelete, onClearHistory, onSendNow, onReactivate, sending, duplicating, reactivating }) => {
   const recLabel = RECURRENCE_LABELS[checklist.recurrence_type] ?? 'Todos os dias'
   const customDays = checklist.recurrence_type === 'custom' && checklist.recurrence_days
     ? checklist.recurrence_days.map((d) => DAYS_LABELS[d]).join(', ')
@@ -52,6 +54,19 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
             <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
               <button onClick={() => onEdit(checklist)} className={`${ACAO} hover:text-primary`} title="Editar" aria-label="Editar checklist">
                 <span className="material-symbols-outlined text-base">edit</span>
+              </button>
+              <button
+                onClick={() => onDuplicate(checklist)}
+                disabled={duplicating}
+                className={`${ACAO} hover:text-primary disabled:opacity-40`}
+                title="Duplicar"
+                aria-label="Duplicar checklist"
+              >
+                {duplicating ? (
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span className="material-symbols-outlined text-base">content_copy</span>
+                )}
               </button>
               <button onClick={() => onClearHistory(checklist)} className={`${ACAO} hover:text-error`} title="Limpar histórico" aria-label="Limpar histórico do checklist">
                 <span className="material-symbols-outlined text-base">restart_alt</span>

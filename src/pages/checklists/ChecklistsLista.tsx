@@ -57,6 +57,8 @@ const ChecklistsLista: React.FC = () => {
 
   // Send now
   const [sendingId, setSendingId] = useState<string | null>(null)
+  // Duplicate
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
 
   const editorRef = useRef<HTMLDivElement>(null)
 
@@ -252,6 +254,20 @@ const ChecklistsLista: React.FC = () => {
       showError(err.response?.data?.error ?? 'Erro ao enviar checklist.')
     } finally {
       setSendingId(null)
+    }
+  }
+
+  // -------- Duplicate --------
+  const handleDuplicate = async (c: Checklist) => {
+    setDuplicatingId(c.id)
+    try {
+      const copia = await checklistsApi.duplicate(c.id)
+      success(`Checklist duplicado: ${copia.name}`)
+      await fetchData()
+    } catch (err: any) {
+      showError(err.response?.data?.error ?? 'Erro ao duplicar checklist.')
+    } finally {
+      setDuplicatingId(null)
     }
   }
 
@@ -661,11 +677,13 @@ const ChecklistsLista: React.FC = () => {
                 checklist={c}
                 stats={statsMap.get(c.id)}
                 onEdit={openEdit}
+                onDuplicate={handleDuplicate}
                 onDelete={setDeleteTarget}
                 onClearHistory={setClearHistoryTarget}
                 onSendNow={(cl) => handleSendNow(cl, false)}
                 onReactivate={retomar}
                 sending={sendingId === c.id}
+                duplicating={duplicatingId === c.id}
                 reactivating={retomandoId === c.id}
               />
             ))}

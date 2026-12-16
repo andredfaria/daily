@@ -5,6 +5,7 @@ import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist, EnqueteIndisponivelE
 import { pausadoPorInatividade } from '../services/checklistInactivity'
 import { computeItemStats, computeItemStreaks } from '../services/checklistStats'
 import { computeConsistency, constanciaZerada, PollResumo } from '../services/checklistConsistency'
+import { nomeDaCopia } from '../services/checklistDuplicate'
 import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
 import {
   getDayOfWeekSaoPaulo,
@@ -186,6 +187,82 @@ router.post('/', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('[checklists] POST /', err)
     res.status(500).json({ error: 'Erro interno do servidor' })
+  }
+})
+
+// -------- POST /api/checklists/:id/duplicate - cria uma cópia sem histórico --------
+// Copia configuração e metas (inclusive recorrência própria de cada meta). A
+// cópia nasce ativa e sem enquetes/histórico: não herda pausa nem respostas.
+router.post('/:id/duplicate', async (req: Request, res: Response) => {
+  const conn = await pool.getConnection()
+  try {
+    const userId = req.userId!
+    const [origemRows]: any = await conn.query(
+      `SELECT id, name, send_time, recurrence_type, recurrence_days, timezone
+         FROM checklists WHERE id = ? AND user_id = ?`,
+      [req.params.id, userId],
+    )
+    if (!origemRows.length) return res.status(404).json({ error: 'Checklist não encontrado.' })
+    const origem = origemRows[0]
+
+    const [itensRows]: any = await conn.query(
+      `SELECT text, sort_order, recurrence_type, recurrence_days
+         FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC`,
+      [req.params.id],
+    )
+    const [nomesRows]: any = await conn.query(
+      'SELECT name FROM checklists WHERE user_id = ?',
+      [userId],
+    )
+    const nome = nomeDaCopia(origem.name, nomesRows.map((r: any) => r.name))
+    const novoId = uuidv4()
+    const diasChecklist = normalizarDias(origem.recurrence_days)
+    const valoresItens = itensRows.map((item: any, i: number) => {
+      const diasItem = normalizarDias(item.recurrence_days)
+      return [
+        uuidv4(),
+        novoId,
+        item.text,
+        item.sort_order ?? i,
+        item.recurrence_type || 'inherit',
+        diasItem ? JSON.stringify(diasItem) : null,
+      ]
+    })
+
+    await conn.beginTransaction()
+    try {
+      await conn.query(
+        'INSERT INTO checklists (id, user_id, name, send_time, recurrence_type, recurrence_days, timezone) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          novoId,
+          userId,
+          nome,
+          origem.send_time,
+          origem.recurrence_type || 'daily',
+          diasChecklist ? JSON.stringify(diasChecklist) : null,
+          origem.timezone || 'America/Sao_Paulo',
+        ],
+      )
+      if (valoresItens.length > 0) {
+        await conn.query(
+          'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+          [valoresItens],
+        )
+      }
+      await conn.commit()
+    } catch (err) {
+      await conn.rollback()
+      throw err
+    }
+
+    const checklist = await getChecklistById(novoId, userId)
+    checklist.items = await getItems(novoId)
+    res.status(201).json(checklist)
+  } catch (err: any) {
+    console.error('[checklists] POST /:id/duplicate', err)
+    res.status(500).json({ error: 'Erro interno do servidor' })
+  } finally {
+    conn.release()
   }
 })
 
