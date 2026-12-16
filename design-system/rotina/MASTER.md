@@ -144,9 +144,10 @@ Sistema 4pt/8pt (Tailwind spacing scale):
 ### Navigation
 
 - **Desktop** (`md+`): Sidebar fixa à esquerda, `w-[220px]`, `bg-surface-container-lowest`
-- **Mobile** (`< md`): Bottom nav fixa na base, `h-[56px]`, com ícone + label
+- **Mobile** (`< md`): Bottom nav fixa na base, `min-h-[56px]`, com ícone 22px + label 11px inteiro (sem abreviar)
+- **Bottom nav:** no máximo 4 itens — Home, Contas, Gastos, Checklists (`mobile: 'barra'` em `navItems`)
+- **Atalhos no header (mobile):** Ativos, Notificações, Configurações e Admin (só admin) viram ícones 44×44 no canto direito, antes do help (`mobile: 'topo'`). Ativo: `text-primary` sobre `bg-surface-container-high`, ícone `FILL: 1`
 - **Active state:** `text-primary` + ícone com `FILL: 1`
-- Máximo de 5 itens no bottom nav (regra Material Design)
 
 ---
 
