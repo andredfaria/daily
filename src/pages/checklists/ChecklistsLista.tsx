@@ -628,6 +628,22 @@ const ChecklistsLista: React.FC = () => {
 
   // -------- Main --------
   const ativos = checklists.filter((c) => c.is_active).length
+  const renderChecklistCard = (c: Checklist) => (
+    <ChecklistCard
+      key={c.id}
+      checklist={c}
+      stats={statsMap.get(c.id)}
+      onEdit={openEdit}
+      onDuplicate={handleDuplicate}
+      onDelete={setDeleteTarget}
+      onClearHistory={setClearHistoryTarget}
+      onSendNow={(cl) => handleSendNow(cl, false)}
+      onReactivate={retomar}
+      sending={sendingId === c.id}
+      duplicating={duplicatingId === c.id}
+      reactivating={retomandoId === c.id}
+    />
+  )
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -670,27 +686,21 @@ const ChecklistsLista: React.FC = () => {
 
       {checklists.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {checklists.map((c) => (
-              <ChecklistCard
-                key={c.id}
-                checklist={c}
-                stats={statsMap.get(c.id)}
-                onEdit={openEdit}
-                onDuplicate={handleDuplicate}
-                onDelete={setDeleteTarget}
-                onClearHistory={setClearHistoryTarget}
-                onSendNow={(cl) => handleSendNow(cl, false)}
-                onReactivate={retomar}
-                sending={sendingId === c.id}
-                duplicating={duplicatingId === c.id}
-                reactivating={retomandoId === c.id}
-              />
-            ))}
-          </div>
+          {checklists.length === 1 && !showForm && dashChecklist ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {renderChecklistCard(checklists[0])}
+              {renderTodaySection()}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {checklists.map(renderChecklistCard)}
+              </div>
 
-          {/* Progresso de hoje do checklist mais recente */}
-          {!showForm && dashChecklist && renderTodaySection()}
+              {/* Progresso de hoje do checklist mais recente */}
+              {!showForm && dashChecklist && renderTodaySection()}
+            </>
+          )}
         </>
       )}
 
