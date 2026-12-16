@@ -4,9 +4,10 @@ import Sidebar, { useNavItems } from './Sidebar'
 import Header from './Header'
 
 const BottomNav: React.FC = () => {
-  const navItems = useNavItems()
-  // Sem botão Sair: ação destrutiva não divide barra com navegação, e a largura
-  // liberada deixa os sete rótulos legíveis no mobile. Sair vive em Configurações.
+  // Só os quatro destinos do dia a dia; Ativos, Avisos, Ajustes e Admin viram atalhos
+  // no cabeçalho. Com quatro células o rótulo cabe inteiro em 11px, sem abreviar.
+  // Sem botão Sair: ação destrutiva não divide barra com navegação. Sair vive em Configurações.
+  const navItems = useNavItems().filter((item) => item.mobile === 'barra')
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest border-t border-outline-variant/50 flex items-stretch">
       {navItems.map((item) => (
@@ -15,7 +16,7 @@ const BottomNav: React.FC = () => {
           to={item.path}
           end={item.exact}
           className={({ isActive }) =>
-            `flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-medium transition-colors min-h-[56px] ${
+            `flex-1 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors min-h-[56px] ${
               isActive ? 'text-primary' : 'text-on-surface-variant'
             }`
           }
@@ -28,7 +29,7 @@ const BottomNav: React.FC = () => {
               >
                 {item.icon}
               </span>
-              <span className="leading-none">{item.short ?? item.label}</span>
+              <span className="leading-none whitespace-nowrap">{item.label}</span>
             </>
           )}
         </NavLink>

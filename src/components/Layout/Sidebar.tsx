@@ -2,22 +2,24 @@ import React from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
-// short: rótulo da barra inferior do celular, onde sete itens dividem a largura.
-type NavItem = { path: string; label: string; icon: string; exact?: boolean; short?: string }
+// mobile: onde o item fica no celular. 'barra' = barra inferior (no máximo 4 itens,
+// rótulo inteiro); 'topo' = atalho de ícone no canto direito do cabeçalho.
+// No desktop a Sidebar mostra todos, nessa ordem.
+export type NavItem = { path: string; label: string; icon: string; exact?: boolean; mobile: 'barra' | 'topo' }
 
 const navItems: NavItem[] = [
-  { path: '/', label: 'Home', icon: 'home', exact: true },
-  { path: '/contas', label: 'Contas', icon: 'receipt_long' },
-  { path: '/gastos', label: 'Gastos', icon: 'payments' },
-  { path: '/ativos', label: 'Ativos', icon: 'trending_up' },
-  { path: '/checklists', label: 'Checklists', icon: 'checklist' },
-  { path: '/notificacoes', label: 'Notificações', icon: 'notifications', short: 'Avisos' },
-  { path: '/configuracoes', label: 'Configurações', icon: 'settings', short: 'Ajustes' },
+  { path: '/', label: 'Home', icon: 'home', exact: true, mobile: 'barra' },
+  { path: '/contas', label: 'Contas', icon: 'receipt_long', mobile: 'barra' },
+  { path: '/gastos', label: 'Gastos', icon: 'payments', mobile: 'barra' },
+  { path: '/ativos', label: 'Ativos', icon: 'trending_up', mobile: 'topo' },
+  { path: '/checklists', label: 'Checklists', icon: 'checklist', mobile: 'barra' },
+  { path: '/notificacoes', label: 'Notificações', icon: 'notifications', mobile: 'topo' },
+  { path: '/configuracoes', label: 'Configurações', icon: 'settings', mobile: 'topo' },
 ]
 
-const itemAdmin: NavItem = { path: '/admin', label: 'Admin', icon: 'admin_panel_settings' }
+const itemAdmin: NavItem = { path: '/admin', label: 'Admin', icon: 'admin_panel_settings', mobile: 'topo' }
 
-// Item Admin só aparece para o dono; Sidebar e barra inferior usam a mesma lista.
+// Item Admin só aparece para o dono; Sidebar, barra inferior e cabeçalho usam a mesma lista.
 export const useNavItems = (): NavItem[] => {
   const { user } = useAuth()
   return user?.is_admin ? [...navItems, itemAdmin] : navItems
