@@ -19,6 +19,7 @@ import analyticsRouter from './routes/analytics'
 import assetsRouter from './routes/assets'
 import expensesRouter from './routes/expenses'
 import expenseGoalsRouter from './routes/expenseGoals'
+import { atalhoRouter, atalhoTokensRouter } from './routes/atalho'
 import { activityErrorsMiddleware } from './middleware/activityErrors'
 import { authMiddleware } from './middleware/auth'
 import { adminMiddleware } from './middleware/admin'
@@ -87,6 +88,8 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRouter)
 app.use('/api/webhooks', webhooksRouter)
+// Atalho do iPhone: autenticado pelo token próprio (rtn_...), não pela sessão.
+app.use('/api/atalho', atalhoRouter)
 app.use(authMiddleware)
 app.use('/api/bills', billsRouter)
 app.use('/api/checklists', checklistsRouter)
@@ -98,6 +101,7 @@ app.use('/api/analytics', analyticsRouter)
 app.use('/api/assets', assetsRouter)
 app.use('/api/expenses', expensesRouter)
 app.use('/api/expense-goals', expenseGoalsRouter)
+app.use('/api/integracoes/atalho', atalhoTokensRouter)
 app.use('/api/admin', adminMiddleware, adminRouter)
 
 app.use((req: Request, res: Response) => {
