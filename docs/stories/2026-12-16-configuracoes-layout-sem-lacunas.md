@@ -13,9 +13,10 @@ Reorganizar os cards para preencher o espaço disponível em celulares, tablets 
 
 ## Solução
 
-- Manter uma coluna em telas menores e usar colunas equilibradas a partir de `lg`.
-- Distribuir cada card separadamente em layout masonry, sem dividir um card entre colunas.
-- Incluir Atalho do iPhone, dispositivos e saída no mesmo fluxo responsivo.
+- Manter uma coluna em telas menores e usar colunas equilibradas para as configurações principais a partir de `lg`.
+- Colocar Atalho do iPhone e Dispositivos conectados em duas colunas iguais no desktop, empilhadas em telas menores.
+- Organizar os comandos do WhatsApp em uma grade de duas colunas e completar o espaço com o link para o guia.
+- Manter a saída como uma ação própria no fim da tela.
 
 ## Checklist
 

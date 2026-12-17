@@ -683,50 +683,54 @@ const Configuracoes: React.FC = () => {
             )}
           </div>
 
-          {/* Comandos por WhatsApp — lista em utils/comandosWhatsapp.ts */}
-          <div className="section-card mb-5 break-inside-avoid">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="material-symbols-outlined text-primary">terminal</span>
-              <h3 className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h3>
-            </div>
-            <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
-              Mande uma destas mensagens para o número do Rotina e receba a resposta na hora.
-            </p>
-            <ul className="space-y-2">
-              {COMANDOS_WHATSAPP.map((c) => (
-                <li key={c.comando} className="flex items-start gap-3 text-sm">
-                  <code className="shrink-0 px-2 py-0.5 rounded-md bg-surface-container text-primary font-mono text-xs">
-                    {c.comando}
-                  </code>
-                  <span className="text-on-surface-variant leading-relaxed">{c.descricao}</span>
-                </li>
-              ))}
-            </ul>
-            <Link to="/como-usar#whatsapp" className="inline-flex items-center gap-1 min-h-[44px] mt-2 text-sm font-medium text-primary">
-              Ver exemplos e guia completo
-              <span className="material-symbols-outlined text-base">arrow_forward</span>
-            </Link>
-          </div>
-
-          <div className="mb-5 break-inside-avoid">
-            <AtalhoIphoneCard />
-          </div>
-
-          <div className="mb-5 break-inside-avoid">
-            <DispositivosCard />
-          </div>
-
-          {/* Sair — saiu do bottom nav mobile: ação destrutiva não divide barra com navegação */}
-          <div className="section-card mb-5 break-inside-avoid">
-            <button
-              onClick={logout}
-              className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
-            >
-              <span className="material-symbols-outlined text-lg">logout</span>
-              Sair da conta
-            </button>
-          </div>
         </div>
+      </div>
+
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Atalho e dispositivos">
+        <AtalhoIphoneCard />
+        <DispositivosCard />
+      </section>
+
+      {/* Comandos por WhatsApp — lista em utils/comandosWhatsapp.ts */}
+      <section className="section-card" aria-labelledby="comandos-whatsapp-titulo">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="material-symbols-outlined text-primary">terminal</span>
+          <h3 id="comandos-whatsapp-titulo" className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h3>
+        </div>
+        <p className="text-sm text-on-surface-variant mb-4 leading-relaxed">
+          Mande uma destas mensagens para o número do Rotina e receba a resposta na hora.
+        </p>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+          {COMANDOS_WHATSAPP.map((c) => (
+            <div key={c.comando} className="min-w-0 flex items-start gap-3 rounded-xl border border-outline-variant/30 bg-surface-container/50 p-3">
+              <code className="shrink-0 px-2 py-0.5 rounded-md bg-surface-container text-primary font-mono text-xs">
+                {c.comando}
+              </code>
+              <span className="min-w-0 text-sm text-on-surface-variant leading-relaxed">{c.descricao}</span>
+            </div>
+          ))}
+          <Link
+            to="/como-usar#whatsapp"
+            className="flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+          >
+            <span className="min-w-0">
+              <span className="block font-semibold">Ver exemplos e guia completo</span>
+              <span className="mt-0.5 block text-xs text-on-surface-variant">Confira respostas e detalhes de uso.</span>
+            </span>
+            <span className="material-symbols-outlined text-base">arrow_forward</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Sair — saiu do bottom nav mobile: ação destrutiva não divide barra com navegação */}
+      <div className="section-card">
+        <button
+          onClick={logout}
+          className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
+        >
+          <span className="material-symbols-outlined text-lg">logout</span>
+          Sair da conta
+        </button>
       </div>
 
     </div>
