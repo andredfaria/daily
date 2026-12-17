@@ -314,11 +314,11 @@ const Configuracoes: React.FC = () => {
           </button>
         </div>
       )}
-      <div className="grid grid-cols-12 gap-6">
-        {/* Left column */}
-        <div className="col-span-12 lg:col-span-8 space-y-5">
+      <div className="columns-1 lg:columns-2 gap-5">
+        <div className="contents">
+
           {/* Profile Card */}
-          <div className="section-card">
+          <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary">person</span>
@@ -386,16 +386,18 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* WhatsApp Profile Card */}
-          <WhatsAppProfileCard
-            profile={wahaProfile}
-            whatsappNumber={user?.whatsapp_number ?? null}
-            loading={loadingProfile}
-            error={profileError}
-            onRefresh={fetchWahaProfile}
-          />
+          <div className="mb-5 break-inside-avoid">
+            <WhatsAppProfileCard
+              profile={wahaProfile}
+              whatsappNumber={user?.whatsapp_number ?? null}
+              loading={loadingProfile}
+              error={profileError}
+              onRefresh={fetchWahaProfile}
+            />
+          </div>
 
           {/* Summary & Budget Card */}
-          <div className="section-card">
+          <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center gap-2 mb-5">
               <span className="material-symbols-outlined text-primary">bar_chart</span>
               <h3 className="text-base font-semibold text-on-surface">Resumo e Orcamento</h3>
@@ -459,12 +461,9 @@ const Configuracoes: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Right column */}
-        <div className="col-span-12 lg:col-span-4 space-y-5">
           {/* Notifications Card */}
-          <div className="section-card">
+          <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center gap-2 mb-5">
               <span className="material-symbols-outlined text-primary">notifications</span>
               <h3 className="text-base font-semibold text-on-surface">Notificações</h3>
@@ -570,7 +569,7 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* Test / Dispatch Card */}
-          <div className="section-card">
+          <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary">send</span>
@@ -685,7 +684,7 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* Comandos por WhatsApp — lista em utils/comandosWhatsapp.ts */}
-          <div className="section-card">
+          <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center gap-2 mb-2">
               <span className="material-symbols-outlined text-primary">terminal</span>
               <h3 className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h3>
@@ -708,22 +707,26 @@ const Configuracoes: React.FC = () => {
               <span className="material-symbols-outlined text-base">arrow_forward</span>
             </Link>
           </div>
+
+          <div className="mb-5 break-inside-avoid">
+            <AtalhoIphoneCard />
+          </div>
+
+          <div className="mb-5 break-inside-avoid">
+            <DispositivosCard />
+          </div>
+
+          {/* Sair — saiu do bottom nav mobile: ação destrutiva não divide barra com navegação */}
+          <div className="section-card mb-5 break-inside-avoid">
+            <button
+              onClick={logout}
+              className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
+            >
+              <span className="material-symbols-outlined text-lg">logout</span>
+              Sair da conta
+            </button>
+          </div>
         </div>
-      </div>
-
-      <AtalhoIphoneCard />
-
-      <DispositivosCard />
-
-      {/* Sair — saiu do bottom nav mobile: ação destrutiva não divide barra com navegação */}
-      <div className="section-card">
-        <button
-          onClick={logout}
-          className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
-        >
-          <span className="material-symbols-outlined text-lg">logout</span>
-          Sair da conta
-        </button>
       </div>
 
     </div>
