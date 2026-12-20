@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { FILTROS_CONTAS_PADRAO, lerFiltrosContas } from '../filtrosContas'
 
 describe('lerFiltrosContas', () => {
-  it('sem nada salvo devolve os padrões da tela', () => {
+  it('padrão da tela sempre abre em "A pagar"', () => {
+    expect(FILTROS_CONTAS_PADRAO.pagamentoFilter).toBe('pendente')
     expect(lerFiltrosContas(null)).toEqual(FILTROS_CONTAS_PADRAO)
     expect(lerFiltrosContas('')).toEqual(FILTROS_CONTAS_PADRAO)
   })
@@ -17,6 +18,21 @@ describe('lerFiltrosContas', () => {
     }
     expect(lerFiltrosContas(JSON.stringify(salvos))).toEqual(salvos)
     expect(lerFiltrosContas(salvos)).toEqual(salvos)
+  })
+
+  it('ignora pagamentoFilter salvo (inclusive "all" antigo) e força "pendente"', () => {
+    const base = {
+      recurrenceFilter: 'weekly',
+      activeFilter: 'inactive',
+      categoryFilter: 'moradia',
+      ordem: 'cadastro',
+    }
+
+    for (const salvo of ['all', 'paga', 'pendente'] as const) {
+      const esperado = { ...base, pagamentoFilter: 'pendente' }
+      expect(lerFiltrosContas(JSON.stringify({ ...base, pagamentoFilter: salvo }))).toEqual(esperado)
+      expect(lerFiltrosContas({ ...base, pagamentoFilter: salvo })).toEqual(esperado)
+    }
   })
 
   it('JSON corrompido ou tipo inesperado volta ao padrão', () => {
@@ -36,7 +52,7 @@ describe('lerFiltrosContas', () => {
     expect(resultado).toEqual({
       recurrenceFilter: 'all',
       activeFilter: 'all',
-      pagamentoFilter: 'paga',
+      pagamentoFilter: 'pendente',
       categoryFilter: 'all',
       ordem: 'vencimento',
     })

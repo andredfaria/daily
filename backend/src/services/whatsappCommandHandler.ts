@@ -359,8 +359,14 @@ async function marcarContaPaga(userId: string, args: string): Promise<string> {
     console.log(`[comandos] conta marcada como paga por mensagem para ${userId}`)
     return textoContaPaga(conta.nome, paga.amount, paga.due_date)
   } catch (err) {
-    // Entre a busca e a gravação a ocorrência pode ter sumido (conta editada).
+    // Entre a busca e a gravação a ocorrência pode ter sumido (conta editada)
+    // ou outra ocorrência do mesmo mês foi paga (app em paralelo).
     if (err instanceof ErroPagamento && err.codigo === 'nao_encontrada') return textoContaSemVencimento(conta.nome)
+    if (err instanceof ErroPagamento && err.codigo === 'ja_paga_no_mes') {
+      const atual = await ocorrenciaAtualDaConta(conta.billId)
+      if (atual?.paid_at) return textoContaJaPaga(conta.nome, atual.paid_at)
+      return `${conta.nome} já foi paga neste mês.`
+    }
     throw err
   }
 }

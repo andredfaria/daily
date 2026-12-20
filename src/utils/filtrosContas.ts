@@ -18,7 +18,8 @@ export const FILTROS_CONTAS_STORAGE_KEY = 'rotina_contas_lista_filtros'
 export const FILTROS_CONTAS_PADRAO: FiltrosContas = {
   recurrenceFilter: 'all',
   activeFilter: 'active',
-  pagamentoFilter: 'all',
+  // A tela sempre abre em "A pagar"; o filtro só muda durante a sessão.
+  pagamentoFilter: 'pendente',
   categoryFilter: 'all',
   ordem: 'vencimento',
 }
@@ -33,7 +34,6 @@ const RECORRENCIAS: RecurrenceType[] = [
   'annual',
 ]
 const ATIVOS: FiltroAtivoContas[] = ['all', 'active', 'inactive']
-const PAGAMENTOS: FiltroPagamento[] = ['all', 'pendente', 'paga']
 const ORDENS: OrdemContas[] = ['vencimento', 'cadastro']
 
 /**
@@ -56,7 +56,6 @@ export function lerFiltrosContas(bruto: unknown): FiltrosContas {
   const dados = obj as Record<string, unknown>
   const recorrencia = dados.recurrenceFilter
   const ativo = dados.activeFilter
-  const pagamento = dados.pagamentoFilter
   const ordem = dados.ordem
   const categoria = typeof dados.categoryFilter === 'string' ? dados.categoryFilter.trim() : ''
 
@@ -68,9 +67,9 @@ export function lerFiltrosContas(bruto: unknown): FiltrosContas {
     activeFilter: ATIVOS.includes(ativo as FiltroAtivoContas)
       ? (ativo as FiltroAtivoContas)
       : FILTROS_CONTAS_PADRAO.activeFilter,
-    pagamentoFilter: PAGAMENTOS.includes(pagamento as FiltroPagamento)
-      ? (pagamento as FiltroPagamento)
-      : FILTROS_CONTAS_PADRAO.pagamentoFilter,
+    // Ignora de propósito qualquer pagamentoFilter salvo (inclusive o antigo
+    // "all"): ao abrir/recarregar a tela ela volta para "A pagar".
+    pagamentoFilter: FILTROS_CONTAS_PADRAO.pagamentoFilter,
     categoryFilter: categoria || 'all',
     ordem: ORDENS.includes(ordem as OrdemContas)
       ? (ordem as OrdemContas)

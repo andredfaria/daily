@@ -244,7 +244,9 @@ async function ocorrenciaDoUsuario(id: string, userId: string | undefined): Prom
 }
 
 // POST /api/occurrences/:id/pagar — marca o vencimento como pago.
-// { amount } é obrigatório na conta variável (vira o valor real) e ignorado na fixa.
+// { amount } é opcional na conta variável: sem valor mantém o amount e a
+// estimativa atuais (marcar em um clique); com valor vira o valor real
+// (amount_is_actual = 1). Na conta fixa é ignorado.
 router.post('/:id/pagar', async (req: Request, res: Response) => {
   try {
     const bruto = req.body?.amount
@@ -262,7 +264,7 @@ router.post('/:id/pagar', async (req: Request, res: Response) => {
     res.json(await marcarPaga(req.params.id, 'app', amount))
   } catch (err: any) {
     if (err instanceof ErroPagamento) {
-      if (err.codigo === 'valor_obrigatorio') return res.status(400).json({ error: err.message })
+      if (err.codigo === 'ja_paga_no_mes') return res.status(409).json({ error: err.message })
       return res.status(404).json({ error: 'Not found' })
     }
     console.error(err)

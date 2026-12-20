@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { billsApi } from '../../api/bills'
 import { occurrencesApi } from '../../api/occurrences'
@@ -14,11 +14,12 @@ import {
 import { formatNumericInput, mascaraMoeda, parseNumericInput } from '../../utils/numberInput'
 import NumberField from '../../components/ui/NumberField'
 import Modal from '../../components/ui/Modal'
+import Confetti from '../../components/ui/Confetti'
 import { SkeletonCard } from '../../components/ui/Skeleton'
 import { useToast } from '../../context/ToastContext'
 import { useCategorias } from '../../hooks/useCategorias'
 import { infoCategoria } from '../../utils/categoriasGasto'
-import { passaNoFiltroPagamento, rotuloPaga, valorSugeridoDoPagamento, type FiltroPagamento } from '../../utils/pagamento'
+import { passaNoFiltroPagamento, rotuloPaga, type FiltroPagamento } from '../../utils/pagamento'
 import Select from '../../components/ui/Select'
 import { ordenarContas, type OrdemContas } from '../../utils/ordemContas'
 import {
@@ -49,25 +50,31 @@ interface PagamentoDoMesProps {
   bill: Bill
   ocorrencia: OcorrenciaAtual
   onAtualizada: (billId: string, ocorrencia: OcorrenciaAtual) => void
+  onPagou?: (x: number, y: number) => void
 }
 
 /**
- * Marca o vencimento corrente como pago. Fixa: um toque. Variável: pede o valor
- * pago num modal (preenchido com o real, se já houver, senão a estimativa).
+ * Marca o vencimento corrente como pago em um toque, para fixa e variável.
+ * Sem valor no corpo: o backend mantém o valor/estimativa que já está no card.
  */
-const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtualizada }) => {
+const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtualizada, onPagou }) => {
   const [enviando, setEnviando] = useState(false)
-  const [modalAberto, setModalAberto] = useState(false)
-  const [valor, setValor] = useState('')
   const { success, error: showError } = useToast()
   const vencimento = formatDate(ocorrencia.due_date, 'dd/MM')
 
-  const pagar = async (amount?: number) => {
+  const pagar = async (evento: React.MouseEvent<HTMLButtonElement>) => {
+    if (enviando) return
+    const alvo = evento.currentTarget.getBoundingClientRect()
+    // Captura o ponto do clique antes do await; no teclado (detail 0) usa o
+    // centro do botão, já que clientX/clientY vêm zerados.
+    const x = evento.detail === 0 ? alvo.left + alvo.width / 2 : evento.clientX
+    const y = evento.detail === 0 ? alvo.top + alvo.height / 2 : evento.clientY
+
     setEnviando(true)
     try {
-      onAtualizada(bill.id, await occurrencesApi.pagar(ocorrencia.id, amount))
+      onAtualizada(bill.id, await occurrencesApi.pagar(ocorrencia.id))
       success(`${bill.name} marcada como paga.`)
-      setModalAberto(false)
+      onPagou?.(x, y)
     } catch (err) {
       showError(erroDaApi(err, 'Erro ao marcar a conta como paga.'))
     } finally {
@@ -85,18 +92,6 @@ const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtu
     } finally {
       setEnviando(false)
     }
-  }
-
-  const marcar = () => {
-    if (bill.is_fixed) return pagar()
-    setValor(formatNumericInput(valorSugeridoDoPagamento(ocorrencia, bill.amount), 2, { padDecimals: true }))
-    setModalAberto(true)
-  }
-
-  const confirmarVariavel = () => {
-    const amount = parseNumericInput(valor)
-    if (amount === null || amount < 0) return showError('Informe o valor pago.')
-    pagar(amount)
   }
 
   const spinner = <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
@@ -136,44 +131,15 @@ const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtu
       </p>
       <button
         type="button"
-        onClick={marcar}
+        onClick={pagar}
         disabled={enviando}
         aria-busy={enviando}
+        aria-label={`Pagar ${bill.name}`}
         className="flex-shrink-0 flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-tertiary/40 text-xs font-semibold text-tertiary hover:bg-tertiary/10 transition-colors disabled:opacity-50 cursor-pointer"
       >
-        {enviando && bill.is_fixed ? spinner : <span className="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>}
-        {enviando && bill.is_fixed ? 'Marcando…' : 'Marcar como paga'}
+        {enviando ? spinner : <span className="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>}
+        {enviando ? 'Pagando…' : 'Pagar'}
       </button>
-
-      {!bill.is_fixed && (
-        <Modal
-          isOpen={modalAberto}
-          onClose={() => !enviando && setModalAberto(false)}
-          onConfirm={confirmarVariavel}
-          title={`Pagar ${bill.name}`}
-          description={`Quanto veio a conta com vencimento em ${vencimento}? O valor fica como o real do mês.`}
-          confirmLabel="Confirmar pagamento"
-          icon="check_circle"
-          loading={enviando}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!enviando) confirmarVariavel()
-            }}
-          >
-            <NumberField
-              label="Valor pago"
-              mode="currency"
-              min={0}
-              prefix="R$"
-              value={valor}
-              onChange={setValor}
-              autoFocus
-            />
-          </form>
-        </Modal>
-      )}
     </div>
   )
 }
@@ -279,10 +245,11 @@ interface BillCardProps {
   onToggle: (id: string, active: boolean) => void
   onDelete: (bill: Bill) => void
   onOcorrenciaAtualizada: (billId: string, ocorrencia: OcorrenciaAtual) => void
+  onPagou: (x: number, y: number) => void
   toggling?: string | null
 }
 
-const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, onOcorrenciaAtualizada, toggling }) => {
+const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, onOcorrenciaAtualizada, onPagou, toggling }) => {
   const categorias = useCategorias()
   const icon = getBillIcon(bill.name)
   const recurrenceLabel = getRecurrenceShortLabel(bill.recurrence_type)
@@ -446,7 +413,12 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
 
       {/* Pagamento do vencimento corrente (fixa e variável) */}
       {bill.is_active && bill.ocorrencia_atual && (
-        <PagamentoDoMes bill={bill} ocorrencia={bill.ocorrencia_atual} onAtualizada={onOcorrenciaAtualizada} />
+        <PagamentoDoMes
+          bill={bill}
+          ocorrencia={bill.ocorrencia_atual}
+          onAtualizada={onOcorrenciaAtualizada}
+          onPagou={onPagou}
+        />
       )}
     </div>
   )
@@ -468,8 +440,15 @@ const ContasLista: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [toggling, setToggling] = useState<string | null>(null)
+  const [confete, setConfete] = useState<{ id: number; x: number; y: number } | null>(null)
+  const proximoConfeteId = useRef(0)
   const { success, error: showError } = useToast()
   const navigate = useNavigate()
+
+  const dispararConfete = useCallback((x: number, y: number) => {
+    proximoConfeteId.current += 1
+    setConfete({ id: proximoConfeteId.current, x, y })
+  }, [])
 
   const fetchBills = useCallback(async () => {
     try {
@@ -694,6 +673,7 @@ const ContasLista: React.FC = () => {
               onToggle={handleToggle}
               onDelete={setDeleteTarget}
               onOcorrenciaAtualizada={ocorrenciaAtualizada}
+              onPagou={dispararConfete}
               toggling={toggling}
             />
           ))}
@@ -712,6 +692,18 @@ const ContasLista: React.FC = () => {
         variant="danger"
         loading={deleting}
       />
+
+      {/* Confete no nível da página: sobrevive ao card sumir do filtro "A pagar" */}
+      {confete && (
+        <Confetti
+          key={confete.id}
+          x={confete.x}
+          y={confete.y}
+          onFinish={() =>
+            setConfete((atual) => (atual?.id === confete.id ? null : atual))
+          }
+        />
+      )}
     </div>
   )
 }

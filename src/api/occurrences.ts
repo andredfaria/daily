@@ -33,7 +33,10 @@ export const occurrencesApi = {
     return res.data
   },
 
-  /** Marca o vencimento como pago. Na conta variável, amount (valor pago) é obrigatório. */
+  /**
+   * Marca o vencimento como pago. Sem `amount`, a conta variável mantém o
+   * valor/estimativa que já está no card.
+   */
   pagar: async (id: string, amount?: number | null): Promise<OcorrenciaAtual> => {
     const res = await client.post<OcorrenciaAtual>(`/occurrences/${id}/pagar`, amount === undefined ? {} : { amount })
     return res.data

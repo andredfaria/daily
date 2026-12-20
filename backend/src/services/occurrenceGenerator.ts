@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
 import { limitarParcelas, parcelamentoEncerrado } from './contaParcelada'
+import { mesDaData, permiteVariasNoMes } from './recorrenciaContas'
+import type { TipoRecorrencia } from './recorrenciaContas'
 
 function lastDayOfMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate()
@@ -68,8 +70,6 @@ function generateNMonthlyDates(dayOfMonth: number, monthStep: number, count = 6)
   return dates
 }
 
-type TipoRecorrencia = 'monthly' | 'weekly' | 'once' | 'biweekly' | 'quarterly' | 'semiannual' | 'annual'
-
 interface ContaParaGerar {
   recurrence_type: TipoRecorrencia
   recurrence_day_of_month?: number | null
@@ -98,27 +98,51 @@ function datasDoGerador(bill: ContaParaGerar): string[] {
   return generateNMonthlyDates(bill.recurrence_day_of_month, 12, 3)
 }
 
+/**
+ * Datas alvo que ainda devem virar ocorrências. Fora semanal/quinzenal, uma
+ * data cujo mês já tem ocorrência (existente ou já escolhida nesta rodada) é
+ * descartada: a conta tem no máximo uma ocorrência por mês.
+ */
+export function datasNovasPermitidas(
+  targetDates: string[], dueDatesExistentes: string[], variasNoMes: boolean,
+): string[] {
+  const existentes = new Set(dueDatesExistentes)
+  const mesesOcupados = new Set(variasNoMes ? [] : dueDatesExistentes.map(mesDaData))
+  const resultado: string[] = []
+  for (const d of targetDates) {
+    if (existentes.has(d)) continue
+    if (!variasNoMes) {
+      const m = mesDaData(d)
+      if (mesesOcupados.has(m)) continue
+      mesesOcupados.add(m)
+    }
+    existentes.add(d)
+    resultado.push(d)
+  }
+  return resultado
+}
+
 // Insere as datas que a conta ainda não tem. Devolve quantas entraram.
 // Conta parcelada não passa do total: as que ela já tem contam como parcelas.
 async function inserirDatasQueFaltam(
-  billId: string, targetDates: string[], amount: number, installments?: number | null,
+  billId: string, targetDates: string[], amount: number,
+  installments: number | null | undefined, variasNoMes: boolean,
 ): Promise<number> {
   if (!targetDates.length) return 0
 
   const [existing]: any = await pool.query(
-    'SELECT due_date FROM bill_occurrences WHERE bill_id = ?',
+    `SELECT DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date FROM bill_occurrences WHERE bill_id = ?`,
     [billId]
   )
-  const existingDates = new Set<string>(
-    existing.map((r: any) => {
-      const d = r.due_date instanceof Date ? toDateString(r.due_date) : String(r.due_date).slice(0, 10)
-      return d
-    })
-  )
+  const existingDates: string[] = existing.map((r: any) => {
+    const d = r.due_date instanceof Date ? toDateString(r.due_date) : String(r.due_date).slice(0, 10)
+    return d
+  })
 
+  const novas = datasNovasPermitidas(targetDates, existingDates, variasNoMes)
   const toInsert = limitarParcelas(
-    targetDates.filter(d => !existingDates.has(d)),
-    installments, existingDates.size, toDateString(new Date()),
+    novas,
+    installments, existingDates.length, toDateString(new Date()),
   )
   if (!toInsert.length) return 0
 
@@ -132,7 +156,10 @@ async function inserirDatasQueFaltam(
 }
 
 export async function generateOccurrencesForBill(billId: string, bill: ContaParaGerar): Promise<void> {
-  await inserirDatasQueFaltam(billId, datasDoGerador(bill), bill.amount, bill.installments)
+  await inserirDatasQueFaltam(
+    billId, datasDoGerador(bill), bill.amount, bill.installments,
+    permiteVariasNoMes(bill.recurrence_type),
+  )
 }
 
 // Quinzenal, trimestral, semestral e anual contam a partir de hoje no
@@ -195,7 +222,10 @@ export async function completarOcorrencias(): Promise<number> {
       const datas = segueCiclo
         ? continuarDatas(conta.recurrence_type, conta.ultima, conta.recurrence_day_of_month, doGerador[doGerador.length - 1] ?? conta.ultima)
         : doGerador
-      total += await inserirDatasQueFaltam(conta.id, datas, Number(conta.amount), conta.installments)
+      total += await inserirDatasQueFaltam(
+        conta.id, datas, Number(conta.amount), conta.installments,
+        permiteVariasNoMes(conta.recurrence_type),
+      )
     } catch (err: any) {
       console.error(`[occurrences] erro ao completar bill ${conta.id}:`, err.message)
     }
@@ -203,10 +233,113 @@ export async function completarOcorrencias(): Promise<number> {
   return total
 }
 
+export interface OcorrenciaParaReconciliar {
+  id: string
+  due_date: string // YYYY-MM-DD
+  paid_at: string | null
+}
+
+export interface PlanoReconciliacao {
+  /** Ocorrências em aberto que continuam no ciclo, com a data alvo (id preservado). */
+  atualizar: Array<{ id: string; due_date: string }>
+  /** Ocorrências em aberto excedentes a apagar. Pagas nunca entram aqui. */
+  remover: string[]
+  /** Datas alvo que precisam de ocorrência nova. */
+  inserir: string[]
+}
+
+/**
+ * Parte pura da regeneração: decide o que fazer com as ocorrências existentes
+ * diante das novas datas alvo.
+ * - Nunca remove ocorrência paga, mesmo futura.
+ * - Semanal/quinzenal: mantém pagas e abertas atrasadas; apaga e recria só as
+ *   abertas de hoje em diante.
+ * - Demais recorrências: a partir do mês corrente garante no máximo uma
+ *   ocorrência por mês. Mês com paga preserva a paga e remove as abertas; mês
+ *   com aberta e data alvo atualiza a aberta (preservando o id) e remove
+ *   excedentes; mês sem alvo no ciclo remove as abertas; mês já pago não ganha
+ *   ocorrência nova.
+ */
+export function planejarReconciliacao(
+  existentes: OcorrenciaParaReconciliar[],
+  alvoDatas: string[],
+  opcoes: { recorrencia: string; hoje: string },
+): PlanoReconciliacao {
+  const { recorrencia, hoje } = opcoes
+  const alvos = [...new Set(alvoDatas)].sort()
+  const atualizar: PlanoReconciliacao['atualizar'] = []
+  const remover: string[] = []
+  const inserir: string[] = []
+
+  if (permiteVariasNoMes(recorrencia)) {
+    const mantidas = new Set<string>()
+    for (const o of existentes) {
+      if (o.paid_at || o.due_date <= hoje) mantidas.add(o.due_date)
+      else remover.push(o.id)
+    }
+    for (const d of alvos) {
+      if (mantidas.has(d)) continue
+      inserir.push(d)
+      mantidas.add(d)
+    }
+    return { atualizar, remover, inserir }
+  }
+
+  const mesAtual = mesDaData(hoje)
+  const mesesComPaga = new Set(
+    existentes.filter((o) => o.paid_at).map((o) => mesDaData(o.due_date))
+  )
+  const abertasAntigas = existentes.filter(
+    (o) => !o.paid_at && mesDaData(o.due_date) < mesAtual
+  )
+  const candidatas = existentes.filter(
+    (o) => !o.paid_at && mesDaData(o.due_date) >= mesAtual
+  )
+  const mesesOcupados = new Set<string>([
+    ...mesesComPaga,
+    ...abertasAntigas.map((o) => mesDaData(o.due_date)),
+  ])
+
+  const alvoPorMes = new Map<string, string>()
+  for (const d of alvos) {
+    const m = mesDaData(d)
+    if (!alvoPorMes.has(m)) alvoPorMes.set(m, d)
+  }
+
+  const candidatasPorMes = new Map<string, OcorrenciaParaReconciliar[]>()
+  for (const o of candidatas) {
+    const m = mesDaData(o.due_date)
+    const lista = candidatasPorMes.get(m) ?? []
+    lista.push(o)
+    candidatasPorMes.set(m, lista)
+  }
+
+  for (const [mes, lista] of candidatasPorMes) {
+    const alvo = alvoPorMes.get(mes)
+    if (mesesComPaga.has(mes) || !alvo) {
+      for (const o of lista) remover.push(o.id)
+      continue
+    }
+    const ordenadas = [...lista].sort((a, b) =>
+      a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id)
+    )
+    const escolhida = ordenadas.find((o) => o.due_date === alvo) ?? ordenadas[ordenadas.length - 1]
+    atualizar.push({ id: escolhida.id, due_date: alvo })
+    for (const o of lista) if (o.id !== escolhida.id) remover.push(o.id)
+    mesesOcupados.add(mes)
+  }
+
+  for (const [mes, data] of alvoPorMes) {
+    if (mesesOcupados.has(mes)) continue
+    inserir.push(data)
+  }
+  return { atualizar, remover, inserir }
+}
+
 export async function regenerateOccurrencesForBill(
   billId: string,
   bill: {
-    recurrence_type: 'monthly' | 'weekly' | 'once' | 'biweekly' | 'quarterly' | 'semiannual' | 'annual'
+    recurrence_type: TipoRecorrencia
     recurrence_day_of_month?: number | null
     recurrence_day_of_week?: number | null
     due_date?: string | null
@@ -215,11 +348,54 @@ export async function regenerateOccurrencesForBill(
   }
 ): Promise<void> {
   const today = toDateString(new Date())
-  await pool.query(
-    `DELETE FROM bill_occurrences WHERE bill_id = ? AND due_date >= ?`,
-    [billId, today]
+  const [rows]: any = await pool.query(
+    `SELECT o.id, DATE_FORMAT(o.due_date, '%Y-%m-%d') AS due_date, o.paid_at
+       FROM bill_occurrences o
+      WHERE o.bill_id = ?
+      ORDER BY o.due_date ASC, o.id ASC`,
+    [billId]
   )
-  await generateOccurrencesForBill(billId, bill)
+  const existentes: OcorrenciaParaReconciliar[] = rows.map((r: any) => ({
+    id: r.id,
+    due_date: r.due_date instanceof Date ? toDateString(r.due_date) : String(r.due_date).slice(0, 10),
+    paid_at: r.paid_at
+      ? (r.paid_at instanceof Date ? r.paid_at.toISOString() : String(r.paid_at))
+      : null,
+  }))
+  const plano = planejarReconciliacao(existentes, datasDoGerador(bill), {
+    recorrencia: bill.recurrence_type,
+    hoje: today,
+  })
+
+  const dueAnterior = new Map(existentes.map((o) => [o.id, o.due_date]))
+  const agora = new Date()
+  for (const mudanca of plano.atualizar) {
+    if (dueAnterior.get(mudanca.id) !== mudanca.due_date) {
+      // A data mudou: lembretes ainda agendados ficam para a data antiga.
+      // Apaga os agendados (enviados continuam no histórico) para o
+      // materializador recriá-los na nova data.
+      await pool.query(
+        `DELETE FROM notifications WHERE bill_occurrence_id = ? AND status = 'scheduled'`,
+        [mudanca.id]
+      )
+    }
+    await pool.query(
+      `UPDATE bill_occurrences
+          SET due_date = ?, amount = ?, amount_is_actual = 0, updated_at = ?
+        WHERE id = ? AND bill_id = ? AND paid_at IS NULL`,
+      [mudanca.due_date, bill.amount, agora, mudanca.id, billId]
+    )
+  }
+  if (plano.remover.length) {
+    await pool.query(
+      `DELETE FROM bill_occurrences WHERE bill_id = ? AND paid_at IS NULL AND id IN (?)`,
+      [billId, plano.remover]
+    )
+  }
+  await inserirDatasQueFaltam(
+    billId, plano.inserir, bill.amount, bill.installments,
+    permiteVariasNoMes(bill.recurrence_type),
+  )
 }
 
 /**

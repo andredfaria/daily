@@ -1,5 +1,6 @@
 import pool from './db'
 import { inferirCategoria } from './services/expenseCategories'
+import { diaDoMesNoMes, mesDaData } from './services/recorrenciaContas'
 
 async function addColumnIfNotExists(table: string, column: string, definition: string, after?: string): Promise<void> {
   const [rows]: any = await pool.query(
@@ -606,6 +607,246 @@ CREATE TABLE IF NOT EXISTS atalho_tokens (
       await pool.query(
         `ALTER TABLE expenses MODIFY source ENUM('whatsapp','app','atalho') NOT NULL DEFAULT 'app'`,
       )
+    },
+  },
+  {
+    // Repara ocorrências duplicadas no mesmo mês para contas que não são
+    // semanal/quinzenal (no máximo uma paga e uma ocorrência por mês). Idempotente:
+    // só age em grupos (bill_id + mês) com mais de uma ocorrência e roda em
+    // transação. Remove os excedentes (notificações caem por CASCADE), apaga os
+    // bill_payments vinculados ao grupo e recria um único registro para a
+    // ocorrência canônica paga.
+    name: '037_reparo_ocorrencias_mes',
+    run: async () => {
+      const conn = await pool.getConnection()
+      try {
+        await conn.beginTransaction()
+
+        const [contas]: any = await conn.query(
+          `SELECT b.id, b.user_id, b.name, COALESCE(b.category, 'outro') AS category,
+                  b.is_fixed, b.recurrence_type, b.recurrence_day_of_month,
+                  DATE_FORMAT(b.due_date, '%Y-%m-%d') AS due_date_conta
+             FROM bills b
+            WHERE b.recurrence_type NOT IN ('weekly','biweekly')`
+        )
+        const [ocorrencias]: any = await conn.query(
+          `SELECT o.id, o.bill_id,
+                  DATE_FORMAT(o.due_date, '%Y-%m-%d') AS due_date,
+                  DATE_FORMAT(o.due_date, '%Y-%m') AS mes,
+                  o.amount, o.amount_is_actual, o.paid_at, o.paid_source
+             FROM bill_occurrences o
+             JOIN bills b ON b.id = o.bill_id
+            WHERE b.recurrence_type NOT IN ('weekly','biweekly')
+            ORDER BY o.due_date ASC, o.created_at ASC, o.id ASC`
+        )
+
+        const porConta = new Map<string, any[]>()
+        for (const o of ocorrencias) {
+          const lista = porConta.get(o.bill_id) ?? []
+          lista.push(o)
+          porConta.set(o.bill_id, lista)
+        }
+
+        const comoData = (v: any): Date | null => {
+          if (v == null) return null
+          const d = v instanceof Date ? v : new Date(v)
+          return Number.isNaN(d.getTime()) ? null : d
+        }
+        // Conta que já foi semanal/quinzenal e virou mensal pode ter várias
+        // pagas legítimas no mês. Cadência de 7/14 dias entre elas é histórico
+        // real: não apagar (só loga para conferência manual).
+        const pareceHistoricoSemanalOuQuinzenal = (datasPagas: string[]): boolean => {
+          if (datasPagas.length < 2) return false
+          const ordenadas = [...datasPagas].sort()
+          return ordenadas.slice(1).every((d, i) => {
+            const a = Date.parse(`${ordenadas[i]}T00:00:00Z`)
+            const b = Date.parse(`${d}T00:00:00Z`)
+            const dias = Math.round((b - a) / 86_400_000)
+            return dias === 7 || dias === 14
+          })
+        }
+
+        const contasCorrigidas = new Set<string>()
+        let gruposCorrigidos = 0
+        const agora = new Date()
+
+        for (const conta of contas) {
+          const lista = porConta.get(conta.id) ?? []
+          const porMes = new Map<string, any[]>()
+          for (const o of lista) {
+            const m = o.mes ?? mesDaData(o.due_date)
+            const g = porMes.get(m) ?? []
+            g.push(o)
+            porMes.set(m, g)
+          }
+          const variavel = !Number(conta.is_fixed)
+
+          for (const [mes, grupo] of porMes) {
+            if (grupo.length <= 1) continue
+            const ids = grupo.map((o) => o.id as string)
+
+            const [pagamentos]: any = await conn.query(
+              `SELECT id, occurrence_id, paid_at, source, amount, created_at
+                 FROM bill_payments
+                WHERE occurrence_id IN (?)
+                ORDER BY paid_at ASC, created_at ASC, id ASC`,
+              [ids]
+            )
+
+            const pairados = grupo
+              .filter((o) => o.paid_at != null)
+              .sort((a, b) => {
+                const ta = comoData(a.paid_at)?.getTime() ?? Infinity
+                const tb = comoData(b.paid_at)?.getTime() ?? Infinity
+                if (ta !== tb) return ta - tb
+                return String(a.due_date).localeCompare(String(b.due_date))
+              })
+
+            if (pareceHistoricoSemanalOuQuinzenal(
+              pairados.map((o) => String(o.due_date).slice(0, 10)),
+            )) {
+              console.warn(
+                `[migrate] 037_reparo_ocorrencias_mes: pulando ${conta.name} ${mes} ` +
+                `(parece histórico semanal/quinzenal com ${pairados.length} pagamentos)`,
+              )
+              continue
+            }
+
+            // Pagamento mais antigo do grupo: prioriza bill_payments; cai para a
+            // ocorrência paga mais antiga se a tabela estiver sem o registro.
+            let maisAntigo: { paid_at: Date; source: string; amount: number } | null = null
+            if (pagamentos.length) {
+              const d = comoData(pagamentos[0].paid_at)
+              if (d) {
+                maisAntigo = {
+                  paid_at: d,
+                  source: pagamentos[0].source ?? 'app',
+                  amount: Number(pagamentos[0].amount),
+                }
+              }
+            } else if (pairados.length) {
+              const d = comoData(pairados[0].paid_at)
+              if (d) {
+                maisAntigo = {
+                  paid_at: d,
+                  source: pairados[0].paid_source ?? 'app',
+                  amount: Number(pairados[0].amount),
+                }
+              }
+            }
+
+            const casaDiaAtual = (o: any): boolean => {
+              if (conta.recurrence_type === 'once') {
+                return conta.due_date_conta != null &&
+                  String(o.due_date) === String(conta.due_date_conta)
+              }
+              if (conta.recurrence_day_of_month == null) return false
+              const dia = diaDoMesNoMes(Number(conta.recurrence_day_of_month), mes)
+              return Number(String(o.due_date).slice(8, 10)) === dia
+            }
+
+            const abertas = grupo.filter((o) => o.paid_at == null)
+            const abertaAtual = abertas.find(casaDiaAtual) ?? null
+            const pagaAtual = pairados.find(casaDiaAtual) ?? null
+
+            let canonica: any
+            let pagarCanonica: { paid_at: Date; source: string; amount: number } | null = null
+
+            if (abertaAtual && maisAntigo) {
+              // Mantém a ocorrência atual em aberto como canônica paga, usando o
+              // pagamento mais antigo do grupo (caso NUBANK: 22/12 vira paga).
+              canonica = abertaAtual
+              pagarCanonica = maisAntigo
+            } else if (pagaAtual ?? pairados[0]) {
+              canonica = pagaAtual ?? pairados[0]
+            } else if (maisAntigo && abertas.length) {
+              // Pagamento sem ocorrência paga (dado inconsistente): aplica na
+              // ocorrência que casa com o dia atual ou na mais recente.
+              const escolhida = abertaAtual ?? [...abertas].sort((a, b) =>
+                String(b.due_date).localeCompare(String(a.due_date))
+              )[0]
+              canonica = escolhida
+              pagarCanonica = maisAntigo
+            } else {
+              // Grupo sem pagamento: mantém a que casa com o dia atual ou a mais recente.
+              canonica = abertaAtual ?? [...grupo].sort((a, b) =>
+                String(b.due_date).localeCompare(String(a.due_date))
+              )[0]
+            }
+
+            if (pagarCanonica) {
+              // Se a ocorrência atual já tem valor real digitado (variável), ele
+              // é mais confiável do que o valor da ocorrência antiga duplicada.
+              const preservarValorAtual = variavel && Number(canonica.amount_is_actual) === 1
+              const amountCanonica = preservarValorAtual
+                ? Number(canonica.amount)
+                : pagarCanonica.amount
+              const isActualCanonica = variavel ? 1 : Number(canonica.amount_is_actual)
+              await conn.query(
+                `UPDATE bill_occurrences
+                    SET paid_at = ?, paid_source = ?, amount = ?,
+                        amount_is_actual = ?, updated_at = ?
+                  WHERE id = ?`,
+                [pagarCanonica.paid_at, pagarCanonica.source, amountCanonica,
+                 isActualCanonica, agora, canonica.id]
+              )
+              canonica = {
+                ...canonica,
+                paid_at: pagarCanonica.paid_at,
+                paid_source: pagarCanonica.source,
+                amount: amountCanonica,
+                amount_is_actual: isActualCanonica,
+              }
+              await conn.query(
+                `UPDATE notifications SET status = 'skipped', updated_at = ?
+                  WHERE bill_occurrence_id = ? AND status = 'scheduled'`,
+                [agora, canonica.id]
+              )
+            }
+
+            const restantes = ids.filter((id) => id !== canonica.id)
+            await conn.query('DELETE FROM bill_payments WHERE occurrence_id IN (?)', [ids])
+            if (restantes.length) {
+              await conn.query('DELETE FROM bill_occurrences WHERE id IN (?)', [restantes])
+            }
+            if (canonica.paid_at != null) {
+              await conn.query(
+                `INSERT INTO bill_payments
+                   (user_id, occurrence_id, bill_id, bill_name, category, due_date, amount, paid_at, source)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  conta.user_id,
+                  canonica.id,
+                  conta.id,
+                  conta.name,
+                  conta.category ?? 'outro',
+                  String(canonica.due_date).slice(0, 10),
+                  Number(canonica.amount),
+                  comoData(canonica.paid_at) ?? canonica.paid_at,
+                  canonica.paid_source ?? 'app',
+                ]
+              )
+            }
+
+            contasCorrigidas.add(conta.id)
+            gruposCorrigidos++
+          }
+        }
+
+        await conn.commit()
+        console.log(
+          `[migrate] 037_reparo_ocorrencias_mes: ${contasCorrigidas.size} conta(s), ` +
+          `${gruposCorrigidos} grupo(s) corrigido(s)`
+        )
+        if (gruposCorrigidos > 0) {
+          console.log(`[migrate] contas corrigidas: ${[...contasCorrigidas].join(', ')}`)
+        }
+      } catch (err) {
+        await conn.rollback().catch(() => {})
+        throw err
+      } finally {
+        conn.release()
+      }
     },
   },
 ]
