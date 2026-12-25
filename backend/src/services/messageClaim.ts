@@ -14,6 +14,8 @@ export type ClaimKind =
   | 'asset_alert'
   | 'checklist_poll'
   | 'checklist_inactivity'
+  // Lembrete do que falta marcar, um por checklist por dia.
+  | 'checklist_reminder'
   // Resposta a um comando (/contas, /hoje...). A chave é o id da mensagem
   // recebida: o WAHA pode reentregar o mesmo evento, e a resposta sai uma vez.
   | 'command_reply'

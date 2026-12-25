@@ -167,8 +167,13 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
   const salvar = async (amount: number | null) => {
     setSalvando(true)
     try {
-      onAtualizada(bill.id, await occurrencesApi.setAmount(ocorrencia.id, amount))
-      success(amount === null ? 'Voltou para o valor estimado.' : 'Valor do mês salvo!')
+      const { variacao, ...atualizada } = await occurrencesApi.setAmount(ocorrencia.id, amount)
+      onAtualizada(bill.id, atualizada)
+      if (amount === null) success('Voltou para o valor estimado.')
+      else if (variacao) {
+        const lado = variacao.pct > 0 ? 'acima' : 'abaixo'
+        success(`Valor salvo: ${Math.abs(variacao.pct)}% ${lado} da média dos últimos ${variacao.pagamentos} pagamentos (${formatBRL(variacao.media)}).`)
+      } else success('Valor do mês salvo!')
       setEditando(false)
     } catch {
       showError('Erro ao salvar o valor do mês.')

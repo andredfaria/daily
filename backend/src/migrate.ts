@@ -866,6 +866,13 @@ CREATE TABLE IF NOT EXISTS whatsapp_last_actions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     },
   },
+  {
+    // Hora do lembrete do que falta no checklist (São Paulo). NULL = desligado.
+    name: '039_checklists_reminder_hour',
+    run: async () => {
+      await addColumnIfNotExists('checklists', 'reminder_hour', 'TINYINT UNSIGNED NULL DEFAULT NULL', 'send_time')
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

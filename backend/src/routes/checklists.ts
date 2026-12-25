@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
 import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist, EnqueteIndisponivelError } from '../services/checklistDispatcher'
+import { validarHoraLembrete } from '../services/checklistReminderTexto'
 import { pausadoPorInatividade } from '../services/checklistInactivity'
 import { computeItemStats, computeItemStreaks } from '../services/checklistStats'
 import { computeConsistency, constanciaZerada, PollResumo } from '../services/checklistConsistency'
@@ -20,7 +21,7 @@ const router = Router()
 
 // -------- Helpers --------
 
-const CAMPOS_CHECKLIST = 'id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, consecutive_misses, created_at, updated_at'
+const CAMPOS_CHECKLIST = 'id, user_id, name, send_time, reminder_hour, recurrence_type, recurrence_days, timezone, is_active, consecutive_misses, created_at, updated_at'
 const CAMPOS_ITEM = 'id, checklist_id, text, sort_order, recurrence_type, recurrence_days'
 
 // O contador interno não sai na API; sai só a conclusão "pausado por falta de
@@ -167,13 +168,16 @@ router.post('/', async (req: Request, res: Response) => {
     const validacao = validarItens(items)
     if (validacao.erro) return res.status(400).json({ error: validacao.erro })
 
+    const lembrete = validarHoraLembrete(req.body.reminder_hour, Number(send_time ?? 9))
+    if ('erro' in lembrete) return res.status(400).json({ error: lembrete.erro })
+
     const rType = recurrence_type || 'daily'
     const rDays = recurrence_days ? JSON.stringify(recurrence_days) : null
 
     const checklistId = uuidv4()
     await pool.query(
-      'INSERT INTO checklists (id, user_id, name, send_time, recurrence_type, recurrence_days, timezone) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [checklistId, req.userId!, name || 'Checklist Diário', send_time ?? 9, rType, rDays, timezone || 'America/Sao_Paulo'],
+      'INSERT INTO checklists (id, user_id, name, send_time, reminder_hour, recurrence_type, recurrence_days, timezone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [checklistId, req.userId!, name || 'Checklist Diário', send_time ?? 9, lembrete.hora, rType, rDays, timezone || 'America/Sao_Paulo'],
     )
 
     await pool.query(
@@ -198,7 +202,7 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!
     const [origemRows]: any = await conn.query(
-      `SELECT id, name, send_time, recurrence_type, recurrence_days, timezone
+      `SELECT id, name, send_time, reminder_hour, recurrence_type, recurrence_days, timezone
          FROM checklists WHERE id = ? AND user_id = ?`,
       [req.params.id, userId],
     )
@@ -232,12 +236,13 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
     await conn.beginTransaction()
     try {
       await conn.query(
-        'INSERT INTO checklists (id, user_id, name, send_time, recurrence_type, recurrence_days, timezone) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO checklists (id, user_id, name, send_time, reminder_hour, recurrence_type, recurrence_days, timezone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [
           novoId,
           userId,
           nome,
           origem.send_time,
+          origem.reminder_hour,
           origem.recurrence_type || 'daily',
           diasChecklist ? JSON.stringify(diasChecklist) : null,
           origem.timezone || 'America/Sao_Paulo',
@@ -270,7 +275,7 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
   try {
     const [ownership]: any = await pool.query(
-      'SELECT id FROM checklists WHERE id = ? AND user_id = ?',
+      'SELECT id, send_time, reminder_hour FROM checklists WHERE id = ? AND user_id = ?',
       [req.params.id, req.userId!],
     )
     if (!ownership.length) return res.status(404).json({ error: 'Checklist não encontrado.' })
@@ -284,8 +289,19 @@ router.put('/:id', async (req: Request, res: Response) => {
       itensValidados = validacao.itens
     }
 
+    // Mudar só a hora de envio também pode deixar o lembrete para trás.
+    const { reminder_hour } = req.body
+    if (reminder_hour !== undefined || send_time !== undefined) {
+      const lembrete = validarHoraLembrete(
+        reminder_hour === undefined ? ownership[0].reminder_hour : reminder_hour,
+        Number(send_time ?? ownership[0].send_time),
+      )
+      if ('erro' in lembrete) return res.status(400).json({ error: lembrete.erro })
+    }
+
     const updates: string[] = []
     const values: any[] = []
+    if (reminder_hour !== undefined) { updates.push('reminder_hour = ?'); values.push(reminder_hour === '' ? null : reminder_hour) }
     if (name !== undefined) { updates.push('name = ?'); values.push(name) }
     if (send_time !== undefined) { updates.push('send_time = ?'); values.push(send_time) }
     if (timezone !== undefined) { updates.push('timezone = ?'); values.push(timezone) }

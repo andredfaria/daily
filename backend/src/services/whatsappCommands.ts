@@ -1,6 +1,7 @@
 import { generatePhoneVariant } from './waha'
 import type { VariacaoPeriodo } from './benchmarkMath'
 import { formatDateSaoPaulo } from './assetMath'
+import type { VariacaoDaConta } from './variacaoContaMath'
 import type { BlocoFimDeSemana, SituacaoDoLimite } from './orcamentoGastos'
 import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
 
@@ -326,6 +327,12 @@ export function textoUsoPaguei(): string {
 
 export function textoContaPaga(nome: string, valor: number, vencimento: string): string {
   return `✅ ${nome} paga (${formatBRL(valor)}, venc. ${ddmm(vencimento)}).`
+}
+
+/** "📈 38% acima da média dos últimos 6 pagamentos (R$ 208,00)". */
+export function linhaVariacao(v: VariacaoDaConta): string {
+  const lado = v.pct > 0 ? 'acima' : 'abaixo'
+  return `${v.pct > 0 ? '📈' : '📉'} ${Math.abs(v.pct)}% ${lado} da média dos últimos ${v.pagamentos} pagamentos (${formatBRL(v.media)})`
 }
 
 /** Variável sem valor não é marcada; o exemplo usa a estimativa do mês. */

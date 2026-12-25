@@ -9,6 +9,7 @@ import { formatDateSaoPaulo } from './assetMath'
 import { variacaoPeriodo, SnapshotDoDia } from './benchmarkMath'
 import { ErroPagamento, OcorrenciaPaga, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
 import { desfazerUltimaAcao, guardarUltimaAcao } from './desfazer'
+import { variacaoDaConta } from './variacaoConta'
 import { SituacaoDoLimite, blocoFimDeSemanaAtual, situacaoDoLimite, ultimoDiaDoMes } from './orcamentoGastos'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
 import {
@@ -25,6 +26,7 @@ import {
   idCurtoDaMensagem,
   idDaMensagem,
   lerListaJson,
+  linhaVariacao,
   parseComando,
   parseGasto,
   parsePaguei,
@@ -481,7 +483,8 @@ async function pagarOcorrencia(
       },
     })
     console.log(`[comandos] conta marcada como paga por mensagem para ${userId}`)
-    return textoContaPaga(conta.nome, paga.amount, paga.due_date)
+    const variacao = conta.variavel ? await variacaoDaConta(ocorrencia.id) : null
+    return textoContaPaga(conta.nome, paga.amount, paga.due_date) + (variacao ? `\n${linhaVariacao(variacao)}` : '')
   } catch (err) {
     // Entre a busca e a gravação a ocorrência pode ter sumido (conta editada)
     // ou outra ocorrência do mesmo mês foi paga (app em paralelo).

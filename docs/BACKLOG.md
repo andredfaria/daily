@@ -20,8 +20,8 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 | 2 | "Quanto ainda posso gastar" no `/gasto` e em `/resumo` ✅ | P | WhatsApp, Gastos | Alto | |
 | 3 | Reagir ao lembrete com 👍 para marcar como paga ✅ | P | WhatsApp, Contas | Alto | |
 | 4 | `/nota`: diário rápido | P | WhatsApp, Rotina | Médio | |
-| 5 | Lembrete noturno do que falta no checklist | P | Checklists | Alto | |
-| 6 | Aviso de conta variável fora do normal | P | Contas | Médio | |
+| 5 | Lembrete noturno do que falta no checklist ✅ | P | Checklists | Alto | |
+| 6 | Aviso de conta variável fora do normal ✅ | P | Contas | Médio | |
 | 7 | Instalar o app no celular (PWA) | P | Plataforma | Médio | |
 | 8 | Vencimentos na agenda do celular (link ICS) | P | Contas | Médio | |
 | 9 | `/lembrar`: lembretes livres | M | WhatsApp, Rotina | Alto | |
@@ -89,14 +89,14 @@ O lembrete chega, você paga e reage à mensagem. Sem digitar nada.
 - **Pronto quando:** a nota fica salva com data e hora; `/notas` devolve as últimas 5; o app tem uma linha do tempo com busca, edição e exclusão.
 - **Técnico:** tabela `notes`. O texto não pode ir para `activity_log`, pela regra que já vale para os comandos.
 
-### 5. Lembrete noturno do que falta no checklist
+### 5. Lembrete noturno do que falta no checklist ✅
 
 Às 21h, uma única mensagem: "Faltam 2 de 5: Ler e Água".
 
 - **Pronto quando:** é opcional por checklist, com hora escolhida; não envia se tudo foi marcado nem se não houve envio no dia; no máximo uma vez por dia.
 - **Técnico:** coluna de hora em `checklists`, tick horário atual e trava em `message_claims`. Usar `poll_items` para saber o que foi pedido no dia.
 
-### 6. Aviso de conta variável fora do normal
+### 6. Aviso de conta variável fora do normal ✅
 
 "Luz veio R$ 287,00, 38% acima da média dos últimos 6 meses."
 

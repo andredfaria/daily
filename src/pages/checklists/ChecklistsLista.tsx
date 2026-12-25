@@ -45,6 +45,7 @@ const ChecklistsLista: React.FC = () => {
   const [formName, setFormName] = useState('')
   const [formItems, setFormItems] = useState<FormItem[]>([itemVazio(), itemVazio()])
   const [formSendTime, setFormSendTime] = useState(9)
+  const [formReminderHour, setFormReminderHour] = useState<number | null>(null)
   const [formTimezone] = useState('America/Sao_Paulo')
   const [formRecurrenceType, setFormRecurrenceType] = useState<ChecklistRecurrenceType>('daily')
   const [formRecurrenceDays, setFormRecurrenceDays] = useState<number[]>([])
@@ -101,6 +102,7 @@ const ChecklistsLista: React.FC = () => {
       recurrence_days: i.recurrence_days ?? [],
     })))
     setFormSendTime(c.send_time)
+    setFormReminderHour(c.reminder_hour ?? null)
     setFormRecurrenceType(c.recurrence_type ?? 'daily')
     setFormRecurrenceDays(c.recurrence_days ?? [])
     setShowForm(true)
@@ -111,6 +113,7 @@ const ChecklistsLista: React.FC = () => {
     setFormName('')
     setFormItems([itemVazio(), itemVazio()])
     setFormSendTime(9)
+    setFormReminderHour(null)
     setFormRecurrenceType('daily')
     setFormRecurrenceDays([])
     setShowForm(true)
@@ -185,6 +188,7 @@ const ChecklistsLista: React.FC = () => {
       const payload = {
         name: formName || 'Checklist Diário',
         send_time: formSendTime,
+        reminder_hour: formReminderHour,
         timezone: formTimezone,
         recurrence_type: formRecurrenceType,
         recurrence_days: formRecurrenceType === 'custom' ? formRecurrenceDays : undefined,
@@ -562,9 +566,32 @@ const ChecklistsLista: React.FC = () => {
           <Select
             id="checklist-horario"
             value={String(formSendTime)}
-            onChange={(v) => setFormSendTime(Number(v))}
+            onChange={(v) => {
+              setFormSendTime(Number(v))
+              // Lembrete antes do envio nunca sairia.
+              if (formReminderHour !== null && formReminderHour <= Number(v)) setFormReminderHour(null)
+            }}
             options={Array.from({ length: 24 }).map((_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00`, icon: 'schedule' }))}
           />
+        </div>
+
+        <div className="mb-4">
+          <label htmlFor="checklist-lembrete" className="label mb-1">Lembrar do que falta</label>
+          <Select
+            id="checklist-lembrete"
+            value={formReminderHour === null ? '' : String(formReminderHour)}
+            onChange={(v) => setFormReminderHour(v === '' ? null : Number(v))}
+            options={[
+              { value: '', label: 'Não lembrar', icon: 'notifications_off' },
+              ...Array.from({ length: 23 - formSendTime }).map((_, i) => {
+                const h = formSendTime + 1 + i
+                return { value: String(h), label: `${String(h).padStart(2, '0')}:00`, icon: 'notifications_active' }
+              }),
+            ]}
+          />
+          <p className="mt-1 text-[11px] text-on-surface-variant">
+            Uma mensagem no WhatsApp com as metas ainda não marcadas. Se tudo já estiver feito, nada é enviado.
+          </p>
         </div>
 
         {/* Recurrence — vira o padrão das metas que herdam */}

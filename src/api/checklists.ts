@@ -10,6 +10,7 @@ export interface ChecklistItemPayload {
 export interface CreateChecklistPayload {
   name?: string
   send_time?: number
+  reminder_hour?: number | null
   timezone?: string
   recurrence_type?: ChecklistRecurrenceType
   recurrence_days?: number[]
@@ -19,6 +20,7 @@ export interface CreateChecklistPayload {
 export interface UpdateChecklistPayload {
   name?: string
   send_time?: number
+  reminder_hour?: number | null
   timezone?: string
   recurrence_type?: ChecklistRecurrenceType
   recurrence_days?: number[] | null

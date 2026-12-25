@@ -147,6 +147,7 @@ const ComoUsar: React.FC = () => {
             <>Em <Link to="/checklists/lista" className="text-primary font-medium">Checklists</Link>, crie uma lista com os hábitos do dia, o horário de envio e os dias da semana.</>,
             <>No horário, chega uma enquete no WhatsApp. Marque o que já fez — dá para voltar e marcar mais ao longo do dia.</>,
             <>Prefere digitar? Use <Cmd>/marcar academia</Cmd>, e <Cmd>/hoje</Cmd> mostra o que falta.</>,
+            <>Em <strong className="text-on-surface">Lembrar do que falta</strong>, no formulário do checklist, escolha uma hora para receber uma mensagem com as metas ainda não marcadas.</>,
             <>Se o checklist ficar 3 dias seguidos sem nenhuma resposta, o envio dele é pausado. Retome pelo aviso na Home ou em Checklists (dá para já enviar a enquete do dia). Os lembretes de contas continuam normalmente.</>,
           ]}
         />

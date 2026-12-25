@@ -3,6 +3,7 @@ import axios from 'axios'
 import pool from '../db'
 import { validarValorReal } from '../services/billValidation'
 import { marcarPaga, desmarcarPaga, registrarPagamento, ErroPagamento } from '../services/billPayment'
+import { variacaoDaConta } from '../services/variacaoConta'
 
 const router = Router()
 
@@ -227,7 +228,9 @@ router.patch('/:id', async (req: Request, res: Response) => {
          FROM bill_occurrences WHERE id = ?`,
       [req.params.id]
     )
-    res.json(atualizada[0])
+    // Valor bem fora da média dos pagamentos anteriores: a tela avisa ao salvar.
+    const variacao = r.valor !== null ? await variacaoDaConta(req.params.id) : null
+    res.json({ ...atualizada[0], variacao })
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
