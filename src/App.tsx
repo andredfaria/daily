@@ -17,6 +17,7 @@ import Login from './pages/Login'
 import ChecklistsShell from './pages/checklists/ChecklistsShell'
 import ChecklistsLista from './pages/checklists/ChecklistsLista'
 import ChecklistsAnalise from './pages/checklists/ChecklistsAnalise'
+import Notas from './pages/checklists/Notas'
 import AtivosShell from './pages/ativos/AtivosShell'
 import AtivosCarteira from './pages/ativos/AtivosCarteira'
 import AtivosAnalise from './pages/ativos/AtivosAnalise'
@@ -80,6 +81,7 @@ const App: React.FC = () => {
                   <Route index element={<Navigate to="lista" replace />} />
                   <Route path="lista" element={<ChecklistsLista />} />
                   <Route path="analise" element={<ChecklistsAnalise />} />
+                  <Route path="notas" element={<Notas />} />
                 </Route>
                 <Route path="/admin" element={<AdminShell />}>
                   <Route index element={<Navigate to="geral" replace />} />

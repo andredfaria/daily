@@ -12,6 +12,7 @@ import { COMANDOS_WHATSAPP } from '../utils/comandosWhatsapp'
 import { WhatsAppProfileCard, WhatsAppProfile } from '../components/whatsapp/WhatsAppProfileCard'
 import DispositivosCard from '../components/sessoes/DispositivosCard'
 import AtalhoIphoneCard from '../components/sessoes/AtalhoIphoneCard'
+import AgendaCard from '../components/sessoes/AgendaCard'
 import Select from '../components/ui/Select'
 
 const NOTIFICATION_HOURS = [7, 8, 9, 10, 12, 18]
@@ -432,7 +433,7 @@ const Configuracoes: React.FC = () => {
 
               <div className="pt-2 border-t border-outline-variant/30">
                 <p className="text-xs text-on-surface-variant mb-3">
-                  Você recebe um alerta no WhatsApp quando os gastos do mês passarem do limite. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
+                  Você recebe um alerta no WhatsApp quando os gastos do mês chegarem a 80% do limite e quando passarem dele. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
                 </p>
                 <NumberField
                   label="Limite mensal de gastos"
@@ -686,9 +687,12 @@ const Configuracoes: React.FC = () => {
         </div>
       </div>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Atalho e dispositivos">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Integrações e dispositivos">
         <AtalhoIphoneCard />
-        <DispositivosCard />
+        <div className="space-y-5">
+          <AgendaCard />
+          <DispositivosCard />
+        </div>
       </section>
 
       {/* Comandos por WhatsApp — lista em utils/comandosWhatsapp.ts */}

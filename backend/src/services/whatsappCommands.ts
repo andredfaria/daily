@@ -1,6 +1,8 @@
 import { generatePhoneVariant } from './waha'
 import type { VariacaoPeriodo } from './benchmarkMath'
 import { formatDateSaoPaulo } from './assetMath'
+import type { VariacaoDaConta } from './variacaoContaMath'
+import type { BlocoFimDeSemana, SituacaoDoLimite } from './orcamentoGastos'
 import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
 
 /**
@@ -9,9 +11,10 @@ import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategoria
  * whatsappCommandHandler.ts / summaryService.ts.
  */
 
-export type Comando = 'contas' | 'carteira' | 'hoje' | 'gasto' | 'marcar' | 'paguei' | 'ajuda' | 'desconhecido'
+export type Comando =
+  | 'contas' | 'carteira' | 'hoje' | 'gasto' | 'resumo' | 'marcar' | 'paguei' | 'nota' | 'notas' | 'desfazer' | 'ajuda' | 'desconhecido'
 
-const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'marcar', 'paguei', 'ajuda']
+const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'nota', 'notas', 'desfazer', 'ajuda']
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -98,12 +101,45 @@ export function textoUsoGasto(): string {
   )
 }
 
-export function textoGastoAnotado(g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string): string {
+/** "Gastos do mês: R$ 1.240,00 de R$ 2.000,00" e quanto resta; sem limite, só o total. */
+export function linhasDoMes(totalDoMes: number, situacao: SituacaoDoLimite | null): string {
+  if (!situacao) return `Gastos do mês: ${formatBRL(totalDoMes)}`
+  const { limite, restante, diasRestantes, porDia } = situacao
+  const linha = `Gastos do mês: ${formatBRL(totalDoMes)} de ${formatBRL(limite)}\n`
+  if (restante < 0) return linha + `⚠️ Passou ${formatBRL(-restante)} do limite`
+  if (restante === 0) return linha + '⚠️ O limite do mês acabou'
+  if (diasRestantes === 1) return linha + `Restam ${formatBRL(restante)} para hoje, último dia do mês`
+  return linha + `Restam ${formatBRL(restante)} (${formatBRL(porDia)} por dia até o fim do mês)`
+}
+
+export function textoGastoAnotado(
+  g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string, situacao: SituacaoDoLimite | null = null,
+): string {
   return (
     `💸 Anotado: *${g.descricao}* — ${formatBRL(g.valor)}\n` +
     `Categoria: ${nomeDaCategoria}\n\n` +
-    `Gastos do mês: ${formatBRL(totalDoMes)}`
+    linhasDoMes(totalDoMes, situacao)
   )
+}
+
+// --- /resumo ---
+
+export interface ResumoDosGastos {
+  hoje: number
+  mes: number
+  situacao: SituacaoDoLimite | null
+  fimDeSemana: BlocoFimDeSemana & { total: number; meta: number | null }
+}
+
+export function textoResumo(r: ResumoDosGastos): string {
+  const f = r.fimDeSemana
+  const periodo = f.inicio === f.fim ? ddmm(f.inicio) : `${ddmm(f.inicio)} a ${ddmm(f.fim)}`
+  let semana = `${f.emAndamento ? 'Fim de semana' : 'Último fim de semana'} (${periodo}): ${formatBRL(f.total)}`
+  if (f.meta !== null) {
+    semana += ` de ${formatBRL(f.meta)}`
+    if (f.total > f.meta) semana += ' ⚠️'
+  }
+  return `💰 *Resumo dos gastos*\n\nHoje: ${formatBRL(r.hoje)}\n${semana}\n\n${linhasDoMes(r.mes, r.situacao)}`
 }
 
 // --- /marcar ---
@@ -249,6 +285,27 @@ export type ContaAchada<T extends ContaParaPagar = ContaParaPagar> =
   | { tipo: 'varios'; opcoes: T[] }
   | { tipo: 'nenhum' }
 
+/**
+ * Reação que vale como "paguei": 👍 (em qualquer tom de pele) ou ✅. Texto
+ * vazio é reação retirada, e retirar não desmarca — para isso há o /desfazer.
+ */
+export function reacaoDePagamento(emoji: unknown): boolean {
+  if (typeof emoji !== 'string') return false
+  const base = emoji.replace(/[\u{1F3FB}-\u{1F3FF}\u{FE0F}]/gu, '')
+  return base === '👍' || base === '✅'
+}
+
+/**
+ * Parte final do id de uma mensagem ("true_5511...@c.us_3EB0AB" → "3EB0AB"). O
+ * miolo muda entre telefone e LID; o final é o mesmo no envio e na reação.
+ */
+export function idCurtoDaMensagem(id: unknown): string | null {
+  if (typeof id !== 'string') return null
+  const curto = id.split('_').pop() ?? ''
+  // Vai para um LIKE: só entra o que não tem curinga.
+  return /^[A-Za-z0-9.-]{8,}$/.test(curto) ? curto : null
+}
+
 /** Escolhe a conta entre as ativas com a mesma regra do /marcar. */
 export function acharConta<T extends ContaParaPagar>(contas: T[], termo: string): ContaAchada<T> {
   const candidatos = casarPorNome(contas, (c) => c.nome, termo)
@@ -270,6 +327,12 @@ export function textoUsoPaguei(): string {
 
 export function textoContaPaga(nome: string, valor: number, vencimento: string): string {
   return `✅ ${nome} paga (${formatBRL(valor)}, venc. ${ddmm(vencimento)}).`
+}
+
+/** "📈 38% acima da média dos últimos 6 pagamentos (R$ 208,00)". */
+export function linhaVariacao(v: VariacaoDaConta): string {
+  const lado = v.pct > 0 ? 'acima' : 'abaixo'
+  return `${v.pct > 0 ? '📈' : '📉'} ${Math.abs(v.pct)}% ${lado} da média dos últimos ${v.pagamentos} pagamentos (${formatBRL(v.media)})`
 }
 
 /** Variável sem valor não é marcada; o exemplo usa a estimativa do mês. */
@@ -389,7 +452,11 @@ export function textoAjuda(desconhecido = false): string {
     '/hoje — itens do checklist ainda não marcados\n' +
     '/marcar academia — marca um item do checklist de hoje\n' +
     '/gasto 45 mercado — anota um gasto do dia\n' +
+    '/resumo — gastos de hoje e do mês, e quanto ainda dá para gastar\n' +
     '/paguei luz 120 — marca uma conta como paga\n' +
+    '/nota consulta foi boa — guarda uma nota\n' +
+    '/notas — suas últimas notas\n' +
+    '/desfazer — desfaz o último registro feito por aqui\n' +
     '/ajuda — esta lista'
   )
 }

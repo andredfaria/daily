@@ -5,6 +5,7 @@ import { registrarAtividade, limparAtividadeAntiga } from './services/activityLo
 import { runDispatchForUser } from './dispatcher'
 import { materializeForUser, getTodaySaoPaulo } from './services/notificationMaterializer'
 import { sendPollsForHour } from './services/checklistDispatcher'
+import { enviarLembretesDeChecklist } from './services/checklistReminder'
 import { sendWeeklySummary, sendMonthlySummary } from './services/summaryService'
 import { checkBudgetAlert } from './services/budgetAlertService'
 import { checkAssetAlerts } from './services/assetAlertService'
@@ -159,6 +160,14 @@ async function runTick(hour: number): Promise<void> {
   } catch (err: any) {
     console.error('[scheduler] erro no tick de checklists:', err.message)
     void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'checklists', error: err.message })
+  }
+
+  // --- Lembrete do que falta no checklist ---
+  try {
+    await enviarLembretesDeChecklist(hour)
+  } catch (err: any) {
+    console.error('[scheduler] erro no lembrete de checklists:', err.message)
+    void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'lembrete_checklist', error: err.message })
   }
 
   // --- Resumo semanal (apenas às 8h BRT) ---

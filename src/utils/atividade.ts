@@ -38,6 +38,8 @@ const MSG_REFS: Record<string, string> = {
   alerta_ativo: 'Alerta de ativo',
   alerta_orcamento: 'Alerta de orçamento',
   resposta_comando: 'Resposta de comando',
+  resposta_notas: 'Resposta do /notas',
+  lembrete_checklist: 'Lembrete do checklist',
   otp: 'Código de acesso',
   apology: 'Pedido de desculpas',
   reenvio: 'Reenvio',

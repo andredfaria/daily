@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit'
 import pool from '../db'
 import { sendTextToChat } from '../services/waha'
 import { assinaturaValida } from '../services/webhookHmac'
-import { handleIncomingMessage } from '../services/whatsappCommandHandler'
+import { handleIncomingMessage, handleReaction } from '../services/whatsappCommandHandler'
 import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
 
 const router = Router()
@@ -41,12 +41,12 @@ function verifyHmac(req: Request): boolean {
 
 // POST /api/webhooks/waha-poll
 // Recebe do WAHA os eventos poll.vote e poll.vote.failed (checklists) e message
-// (comandos por texto). O nome da rota ficou do tempo em que só havia enquete.
+// (comandos por texto) e message.reaction (👍 no lembrete de conta). O nome da rota ficou do tempo em que só havia enquete.
 router.post('/waha-poll', webhookLimiter, async (req: Request, res: Response) => {
   try {
     // Mensagem comum não vai para o log: todo texto que o número recebe passa
     // por aqui, e conversa de usuário não é coisa de log.
-    if (req.body?.event !== 'message') {
+    if (!String(req.body?.event ?? '').startsWith('message')) {
       console.log('[webhook] payload raw:', JSON.stringify(req.body))
     }
     // Se chave configurada: sempre verificar. Se prod sem chave: bloquear com 500.
@@ -74,6 +74,14 @@ router.post('/waha-poll', webhookLimiter, async (req: Request, res: Response) =>
       res.json({ ok: true })
       handleIncomingMessage(data).catch((err: any) =>
         console.error('[comandos] erro ao responder comando:', err.message),
+      )
+      return
+    }
+
+    if (event === 'message.reaction') {
+      res.json({ ok: true })
+      handleReaction(data).catch((err: any) =>
+        console.error('[comandos] erro ao tratar reação:', err.message),
       )
       return
     }

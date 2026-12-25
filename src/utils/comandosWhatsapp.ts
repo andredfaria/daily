@@ -35,13 +35,37 @@ export const COMANDOS_WHATSAPP: ComandoWhatsapp[] = [
     comando: '/gasto',
     descricao: 'Anota um gasto do dia (aparece em Gastos)',
     exemplo: '/gasto 45 mercado',
-    resposta: '💸 Anotado: mercado — R$ 45,00\nCategoria: Alimentação\n\nGastos do mês: R$ 312,40',
+    resposta: '💸 Anotado: mercado — R$ 45,00\nCategoria: Alimentação\n\nGastos do mês: R$ 1.240,00 de R$ 2.000,00\nRestam R$ 760,00 (R$ 63,33 por dia até o fim do mês)',
+  },
+  {
+    comando: '/resumo',
+    descricao: 'Gastos de hoje e do mês, e quanto ainda dá para gastar',
+    exemplo: '/resumo',
+    resposta: '💰 Resumo dos gastos\n\nHoje: R$ 45,00\nFim de semana (17/12 a 20/12): R$ 120,00 de R$ 300,00\n\nGastos do mês: R$ 1.240,00 de R$ 2.000,00\nRestam R$ 760,00 (R$ 63,33 por dia até o fim do mês)',
   },
   {
     comando: '/paguei',
     descricao: 'Marca uma conta do mês como paga (na variável, com o valor)',
     exemplo: '/paguei luz 187,40',
     resposta: '✅ Luz paga (R$ 187,40, venc. 10/10).',
+  },
+  {
+    comando: '/nota',
+    descricao: 'Guarda uma nota no diário (aparece em Checklists › Notas)',
+    exemplo: '/nota consulta foi boa, voltar em 6 meses',
+    resposta: '📓 Nota guardada. Mande /notas para ver as últimas.',
+  },
+  {
+    comando: '/notas',
+    descricao: 'Suas últimas 5 notas',
+    exemplo: '/notas',
+    resposta: '📓 Últimas notas\n\n24/12 18:40\nconsulta foi boa, voltar em 6 meses',
+  },
+  {
+    comando: '/desfazer',
+    descricao: 'Desfaz o último /gasto, /marcar, /paguei ou /nota (até 24 horas)',
+    exemplo: '/desfazer',
+    resposta: '↩️ Apaguei: mercado — R$ 45,00',
   },
   {
     comando: '/carteira',

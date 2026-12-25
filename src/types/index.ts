@@ -54,6 +54,13 @@ export interface OcorrenciaAtual {
   paid_source: 'app' | 'whatsapp' | null
 }
 
+/** Valor real bem fora da média dos últimos pagamentos da conta variável. */
+export interface VariacaoDaConta {
+  pct: number
+  media: number
+  pagamentos: number
+}
+
 export interface BillOccurrence {
   id: string
   bill_id: string
@@ -149,6 +156,8 @@ export interface Checklist {
   user_id: string
   name: string
   send_time: number
+  /** Hora do lembrete do que falta marcar; null = desligado. */
+  reminder_hour: number | null
   recurrence_type: ChecklistRecurrenceType
   recurrence_days: number[] | null
   timezone: string
