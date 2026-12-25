@@ -11,6 +11,11 @@ export type ClaimKind =
   | 'expense_budget_alert'
   // Aviso único, por mês, de que os gastos passaram de 80% do limite.
   | 'expense_budget_warning'
+  // Limite por categoria: um aviso em 80% e um ao estourar, por categoria e mês.
+  | 'category_budget_warning'
+  | 'category_budget_alert'
+  // Lembrete livre (/lembrar): um por lembrete e horário previsto.
+  | 'reminder'
   | 'asset_alert'
   | 'checklist_poll'
   | 'checklist_inactivity'

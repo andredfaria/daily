@@ -36,6 +36,9 @@ const CONDICAO_VAZIO = `
   AND NOT EXISTS (SELECT 1 FROM expense_goals g WHERE g.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM expense_categories k WHERE k.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM category_budgets cb WHERE cb.user_id = u.id)
   AND u.created_at < NOW() - INTERVAL 7 DAY
   AND COALESCE(${ULTIMO_ACESSO}, u.created_at) < NOW() - INTERVAL 7 DAY`
 

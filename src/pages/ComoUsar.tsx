@@ -169,7 +169,7 @@ const ComoUsar: React.FC = () => {
       <section id="resumos" className="section-card scroll-mt-20">
         <Titulo secao={secao('resumos')} />
         <ul className="space-y-2 text-sm text-on-surface-variant leading-relaxed">
-          <li><strong className="text-on-surface">Semanal:</strong> às 8h do dia escolhido, com as contas da semana, a variação da carteira e como foram os checklists.</li>
+          <li><strong className="text-on-surface">Semanal:</strong> às 8h do dia escolhido, com as contas da semana, a variação da carteira, como foram os checklists e suas medidas.</li>
           <li><strong className="text-on-surface">Mensal:</strong> no dia 1º às 8h, o fechamento do mês anterior: contas, gastos e orçamento.</li>
         </ul>
         <p className="text-xs text-on-surface-variant/80 mt-3">
@@ -185,6 +185,10 @@ const ComoUsar: React.FC = () => {
         </Duvida>
         <Duvida pergunta="Dá para ver os vencimentos na agenda do celular?">
           <p>Sim. Em <Link to="/configuracoes" className="text-primary font-medium">Configurações</Link>, gere o link em “Vencimentos na agenda” e assine no Calendário do iPhone ou no Google Agenda.</p>
+        </Duvida>
+        <Duvida pergunta="Como escrever a data no /lembrar?">
+          <p>Antes ou depois do que lembrar: <Cmd>amanhã 15h</Cmd>, <Cmd>sexta</Cmd>, <Cmd>10/01 às 8h30</Cmd>, <Cmd>em 30 min</Cmd>. Para repetir: <Cmd>todo dia 8h</Cmd>, <Cmd>toda quarta 19h</Cmd>, <Cmd>todo dia 10</Cmd>, <Cmd>todo dia útil 9h</Cmd>.</p>
+          <p>Sem hora, o aviso sai às 9h. A resposta sempre repete a data entendida; se não for a certa, mande <Cmd>/desfazer</Cmd>.</p>
         </Duvida>
         <Duvida pergunta="Mandei um comando e não veio resposta">
           <p>Confira se a mensagem começa com <Cmd>/</Cmd>, se saiu do número cadastrado na sua conta e se não foi num grupo.</p>

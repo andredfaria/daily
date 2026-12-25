@@ -22,6 +22,8 @@ import expenseGoalsRouter from './routes/expenseGoals'
 import { atalhoRouter, atalhoTokensRouter } from './routes/atalho'
 import { agendaRouter, agendaConfigRouter } from './routes/agenda'
 import notesRouter from './routes/notes'
+import remindersRouter from './routes/reminders'
+import metricsRouter from './routes/metrics'
 import { activityErrorsMiddleware } from './middleware/activityErrors'
 import { authMiddleware } from './middleware/auth'
 import { adminMiddleware } from './middleware/admin'
@@ -98,6 +100,8 @@ app.use('/api/atalho', atalhoRouter)
 app.use('/api/agenda', agendaRouter)
 app.use(authMiddleware)
 app.use('/api/notes', notesRouter)
+app.use('/api/reminders', remindersRouter)
+app.use('/api/metrics', metricsRouter)
 app.use('/api/bills', billsRouter)
 app.use('/api/checklists', checklistsRouter)
 app.use('/api/occurrences', occurrencesRouter)

@@ -910,6 +910,80 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
     },
   },
+  {
+    // Lembretes livres (/lembrar). next_at é o instante; day e time_of_day são de São Paulo.
+    name: '042_reminders',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS reminders (
+  id          CHAR(36)     NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)     NOT NULL,
+  text        VARCHAR(300) NOT NULL,
+  recurrence  ENUM('once','daily','weekdays','weekly','monthly') NOT NULL DEFAULT 'once',
+  day         TINYINT UNSIGNED DEFAULT NULL,
+  time_of_day CHAR(5)      NOT NULL,
+  next_at     DATETIME     NOT NULL,
+  status      ENUM('active','sent','failed','canceled') NOT NULL DEFAULT 'active',
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)  DEFAULT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_reminders_due (status, next_at),
+  UNIQUE KEY uk_reminders_message (user_id, message_ref),
+  CONSTRAINT fk_reminders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Medidas (/registrar): água, peso, sono e as criadas pelo usuário.
+    name: '043_metrics',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS metrics (
+  id         CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id    CHAR(36)      NOT NULL,
+  name       VARCHAR(40)   NOT NULL,
+  unit       VARCHAR(15)   NOT NULL DEFAULT '',
+  mode       ENUM('sum','last') NOT NULL,
+  goal       DECIMAL(12,2) DEFAULT NULL,
+  created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_metrics_name (user_id, name),
+  CONSTRAINT fk_metrics_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS metric_entries (
+  id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+  metric_id   CHAR(36)      NOT NULL,
+  user_id     CHAR(36)      NOT NULL,
+  value       DECIMAL(12,2) NOT NULL,
+  entry_date  DATE          NOT NULL,
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)   DEFAULT NULL,
+  created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_metric_entries_dia (user_id, entry_date),
+  KEY idx_metric_entries_metric (metric_id, entry_date),
+  UNIQUE KEY uk_metric_entries_message (user_id, message_ref),
+  CONSTRAINT fk_metric_entries_metric FOREIGN KEY (metric_id) REFERENCES metrics(id) ON DELETE CASCADE,
+  CONSTRAINT fk_metric_entries_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Limite mensal por categoria de gasto (mesma chave de expenses.category).
+    name: '044_category_budgets',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS category_budgets (
+  user_id       CHAR(36)      NOT NULL,
+  category      VARCHAR(36)   NOT NULL,
+  monthly_limit DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (user_id, category),
+  CONSTRAINT fk_category_budgets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

@@ -93,7 +93,7 @@ router.post('/categories', async (req: Request, res: Response) => {
   }
 })
 
-// PATCH /api/expenses/categories/:key — { name?, icon?, hidden? }. Na padrão, grava o ajuste.
+// PATCH /api/expenses/categories/:key — { name?, icon?, hidden?, limit? }; limit null tira o limite. Na padrão, grava o ajuste.
 router.patch('/categories/:key', async (req: Request, res: Response) => {
   try {
     const key = req.params.key
@@ -118,6 +118,20 @@ router.patch('/categories/:key', async (req: Request, res: Response) => {
         return res.status(400).json({ error: `"${atual.nome}" recebe os gastos sem categoria e não pode ser ocultada` })
       }
       oculta = !!req.body.hidden
+    }
+    const limite = req.body.limit
+    if (limite !== undefined && limite !== null
+      && (typeof limite !== 'number' || !Number.isFinite(limite) || limite < 0.01 || limite > 99_999_999.99)) {
+      return res.status(400).json({ error: 'Limite inválido' })
+    }
+    if (limite === null) {
+      await pool.query('DELETE FROM category_budgets WHERE user_id = ? AND category = ?', [req.userId, key])
+    } else if (limite !== undefined) {
+      await pool.query(
+        `INSERT INTO category_budgets (user_id, category, monthly_limit) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE monthly_limit = VALUES(monthly_limit)`,
+        [req.userId, key, limite],
+      )
     }
 
     if (atual.padrao) {
@@ -152,6 +166,7 @@ router.delete('/categories/:key', async (req: Request, res: Response) => {
       await conn.rollback()
       return res.status(404).json({ error: 'Categoria não encontrada' })
     }
+    await conn.query('DELETE FROM category_budgets WHERE user_id = ? AND category = ?', [req.userId, key])
     const [movidos]: any = await conn.query(
       'UPDATE expenses SET category = ? WHERE user_id = ? AND category = ?',
       [CATEGORIA_RESERVA, req.userId, key],

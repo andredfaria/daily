@@ -50,6 +50,24 @@ export const COMANDOS_WHATSAPP: ComandoWhatsapp[] = [
     resposta: '✅ Luz paga (R$ 187,40, venc. 10/10).',
   },
   {
+    comando: '/lembrar',
+    descricao: 'Avisa você na hora marcada, uma vez ou repetindo',
+    exemplo: '/lembrar amanhã 15h dentista',
+    resposta: '⏰ Vou lembrar você: dentista\n📅 amanhã, 26/12 às 15:00\n\nErrou? Mande /desfazer.',
+  },
+  {
+    comando: '/lembretes',
+    descricao: 'Seus lembretes; para cancelar, /cancelar e o número',
+    exemplo: '/lembretes',
+    resposta: '⏰ Seus lembretes\n\n1. dentista — amanhã, 26/12 às 15:00\n2. trocar o filtro — todo dia 10 às 09:00\n\nPara cancelar, mande o número ou o nome: /cancelar 1',
+  },
+  {
+    comando: '/registrar',
+    descricao: 'Anota uma medida: água, peso, sono e as que você criar',
+    exemplo: '/registrar água 500',
+    resposta: '📏 Água: 1.500 de 2.000 ml hoje',
+  },
+  {
     comando: '/nota',
     descricao: 'Guarda uma nota no diário (aparece em Checklists › Notas)',
     exemplo: '/nota consulta foi boa, voltar em 6 meses',
@@ -63,7 +81,7 @@ export const COMANDOS_WHATSAPP: ComandoWhatsapp[] = [
   },
   {
     comando: '/desfazer',
-    descricao: 'Desfaz o último /gasto, /marcar, /paguei ou /nota (até 24 horas)',
+    descricao: 'Desfaz o último registro feito pelo WhatsApp (até 24 horas)',
     exemplo: '/desfazer',
     resposta: '↩️ Apaguei: mercado — R$ 45,00',
   },

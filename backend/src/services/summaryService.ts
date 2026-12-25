@@ -6,6 +6,8 @@ import { claimMessage, releaseMessageClaimIfUndelivered, claimKeyDia, claimKeyMe
 import { formatDateSaoPaulo } from './assetMath'
 import { variacaoPeriodo } from './benchmarkMath'
 import { contasDaSemana } from './whatsappCommandHandler'
+import { blocoMedidasSemana } from './medidas'
+import { carregarMedidas, seriesDasMedidas } from './medidaStore'
 import { carregarCategorias } from './expenseCategoryStore'
 import { nomeCategoria } from './expenseCategories'
 import { blocoCarteiraSemana, blocoChecklistsSemana, blocoGastosSemana, linhasContas, somarDias } from './whatsappCommands'
@@ -50,6 +52,7 @@ export async function sendWeeklySummary(userId: string): Promise<void> {
   const blocos = [
     await blocoCarteira(userId, hoje),
     await blocoChecklists(userId, hoje),
+    await blocoMedidas(userId, hoje),
     await blocoGastos(userId, hoje),
   ].filter(Boolean)
   if (blocos.length) msg += `\n${blocos.join('\n\n')}`
@@ -128,6 +131,12 @@ async function blocoChecklists(userId: string, hoje: string): Promise<string | n
     // uma meta de seg/qua/sex apareceria como não marcada no fim de semana.
     itens: r.poll_items == null ? (itensPorChecklist.get(r.checklist_id) ?? []) : lerOpcoes(r.poll_items),
   })))
+}
+
+async function blocoMedidas(userId: string, hoje: string): Promise<string | null> {
+  const medidas = await carregarMedidas(userId)
+  const series = await seriesDasMedidas(userId, medidas, somarDias(hoje, -7), somarDias(hoje, -1))
+  return blocoMedidasSemana(medidas.map((medida) => ({ medida, serie: series.get(medida.id) ?? [] })))
 }
 
 async function blocoGastos(userId: string, hoje: string): Promise<string | null> {

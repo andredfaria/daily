@@ -46,7 +46,7 @@ export function mascararDadosPagamento(texto: string): string {
 }
 
 /** Resposta feita de texto escrito pelo usuário: o log guarda só que ela saiu. */
-const TIPOS_PRIVADOS = new Set(['resposta_notas'])
+const TIPOS_PRIVADOS = new Set(['resposta_notas', 'resposta_lembrete', 'lembrete_livre', 'resposta_medida'])
 const TIPOS_COM_PAGAMENTO = new Set(['lembrete_conta', 'reenvio'])
 
 // Não importa ./waha (waha importa este módulo): detecta pelo name.
