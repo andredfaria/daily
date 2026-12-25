@@ -849,6 +849,23 @@ CREATE TABLE IF NOT EXISTS atalho_tokens (
       }
     },
   },
+  {
+    // Último registro feito pelo WhatsApp, para o /desfazer. Uma linha por usuário.
+    name: '038_whatsapp_last_actions',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS whatsapp_last_actions (
+  user_id    CHAR(36)    NOT NULL,
+  kind       VARCHAR(20) NOT NULL,
+  ref_id     CHAR(36)    NOT NULL,
+  meta       JSON        DEFAULT NULL,
+  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  undone_at  DATETIME    DEFAULT NULL,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_last_action_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

@@ -392,7 +392,7 @@ export async function fetchWhatsAppProfile(phone: string): Promise<WhatsAppProfi
   return { pushName: contato.pushName, savedName: contato.savedName, profilePicUrl, numberExists }
 }
 
-export const WEBHOOK_EVENTS = ['poll.vote', 'poll.vote.failed', 'message']
+export const WEBHOOK_EVENTS = ['poll.vote', 'poll.vote.failed', 'message', 'message.reaction']
 
 export async function getWahaWebhookStatus(backendPublicUrl: string): Promise<{
   registered: boolean

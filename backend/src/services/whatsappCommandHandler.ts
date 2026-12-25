@@ -7,7 +7,9 @@ import { carregarCategorias } from './expenseCategoryStore'
 import { nomeCategoria } from './expenseCategories'
 import { formatDateSaoPaulo } from './assetMath'
 import { variacaoPeriodo, SnapshotDoDia } from './benchmarkMath'
-import { ErroPagamento, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
+import { ErroPagamento, OcorrenciaPaga, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
+import { desfazerUltimaAcao, guardarUltimaAcao } from './desfazer'
+import { SituacaoDoLimite, blocoFimDeSemanaAtual, situacaoDoLimite, ultimoDiaDoMes } from './orcamentoGastos'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
 import {
   Comando,
@@ -20,11 +22,13 @@ import {
   argumentosDoComando,
   candidatosDoRemetente,
   ehGrupo,
+  idCurtoDaMensagem,
   idDaMensagem,
   lerListaJson,
   parseComando,
   parseGasto,
   parsePaguei,
+  reacaoDePagamento,
   somarDias,
   textoAjuda,
   textoCarteira,
@@ -41,6 +45,7 @@ import {
   textoItemNaoEncontrado,
   textoJaMarcado,
   textoMarcado,
+  textoResumo,
   textoUsoGasto,
   textoUsoMarcar,
   textoUsoPaguei,
@@ -74,6 +79,62 @@ export async function handleIncomingMessage(data: any): Promise<void> {
     return
   }
 
+  // Só o nome do comando vai para o log: os argumentos são texto do usuário.
+  await responderUmaVez(userId, chatId, mensagemId, nomeDoComando(textoRecebido), (refKey) =>
+    montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey))
+}
+
+/**
+ * Reação do usuário a uma mensagem do bot. Só interessa 👍/✅ num lembrete de
+ * conta: marca aquele vencimento como pago. Qualquer outra é ignorada em
+ * silêncio, como a mensagem comum.
+ */
+export async function handleReaction(data: any): Promise<void> {
+  if (data?.fromMe || ehGrupo(data) || !reacaoDePagamento(data?.reaction?.text)) return
+
+  const idLembrete = idCurtoDaMensagem(data.reaction.messageId)
+  const eventoId = idDaMensagem(data)
+  const chatId = typeof data.from === 'string' ? data.from : null
+  if (!idLembrete || !eventoId || !chatId) return
+
+  const userId = await acharUsuario(data)
+  if (!userId) return
+
+  const [rows]: any = await pool.query(
+    `SELECT b.id AS bill_id, b.name, b.is_fixed, o.id, o.amount, o.amount_is_actual, o.paid_at,
+            DATE_FORMAT(o.due_date, '%Y-%m-%d') AS due_date
+       FROM notifications n
+       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
+       JOIN bills b ON b.id = o.bill_id
+      WHERE b.user_id = ? AND n.waha_message_id LIKE ?
+      LIMIT 1`,
+    [userId, `%${idLembrete}`],
+  )
+  if (!rows.length) return
+  const r = rows[0]
+  const conta: ContaParaPagar = { billId: r.bill_id, nome: r.name, variavel: !r.is_fixed }
+  const ocorrencia = {
+    id: r.id,
+    amount: Number(r.amount),
+    amount_is_actual: Number(r.amount_is_actual) ? 1 : 0,
+    paid_at: r.paid_at instanceof Date ? r.paid_at.toISOString() : (r.paid_at ?? null),
+  }
+
+  await responderUmaVez(userId, chatId, eventoId, 'reacao', async () => {
+    if (ocorrencia.paid_at) return textoContaJaPaga(conta.nome, ocorrencia.paid_at)
+    // Reagir não diz quanto veio: sem o valor real do mês, pede pelo /paguei.
+    if (conta.variavel && !ocorrencia.amount_is_actual) {
+      return textoVariavelSemValor(conta.nome, conta.nome, ocorrencia.amount)
+    }
+    return pagarOcorrencia(userId, conta, ocorrencia)
+  })
+}
+
+/** Trava, monta a resposta, registra e envia: o mesmo caminho do comando e da reação. */
+async function responderUmaVez(
+  userId: string, chatId: string, mensagemId: string, nomeLog: string | null,
+  montar: (refKey: string) => Promise<string>,
+): Promise<void> {
   // Id da mensagem pode passar dos 60 caracteres de ref_key; o hash cabe e
   // continua único por mensagem. A trava vem antes da resposta porque /gasto,
   // /marcar e /paguei gravam: reentrega do webhook não pode anotar o gasto duas vezes.
@@ -83,12 +144,9 @@ export async function handleIncomingMessage(data: any): Promise<void> {
     return
   }
 
-  // Só o nome do comando vai para o log: os argumentos são texto do usuário.
-  const nomeLog = nomeDoComando(textoRecebido)
-
   let texto: string
   try {
-    texto = await montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey)
+    texto = await montar(refKey)
   } catch (err) {
     void registrarAtividade(eventoDeComando(userId, nomeLog, { erro: err }))
     // Nada foi gravado nem enviado: a reentrega pode tentar de novo.
@@ -104,7 +162,7 @@ export async function handleIncomingMessage(data: any): Promise<void> {
     await releaseMessageClaimIfUndelivered(userId, 'command_reply', refKey, err)
     throw err
   }
-  console.log(`[comandos] /${comando} respondido para ${userId}`)
+  console.log(`[comandos] ${nomeLog} respondido para ${userId}`)
 }
 
 async function buscarUsuario(candidatos: string[]): Promise<string | null> {
@@ -143,10 +201,14 @@ async function montarResposta(comando: Comando, userId: string, args: string, re
       return textoHoje(await pollsDeHoje(userId, hoje))
     case 'gasto':
       return anotarGasto(userId, args, hoje, refKey)
+    case 'resumo':
+      return resumoDosGastos(userId, hoje)
     case 'marcar':
       return marcarItem(userId, args, hoje)
     case 'paguei':
       return marcarContaPaga(userId, args)
+    case 'desfazer':
+      return desfazerUltimaAcao(userId)
     case 'ajuda':
       return textoAjuda()
     case 'desconhecido':
@@ -260,12 +322,51 @@ async function anotarGasto(userId: string, args: string, hoje: string, refKey: s
      ON DUPLICATE KEY UPDATE id = id`,
     [userId, gasto.valor, gasto.descricao, gasto.categoria, hoje, refKey],
   )
+  const [[{ id }]]: any = await pool.query(
+    'SELECT id FROM expenses WHERE user_id = ? AND message_ref = ?', [userId, refKey],
+  )
+  await guardarUltimaAcao(userId, { tipo: 'gasto', refId: id })
+
+  const { total, situacao } = await gastosDoMes(userId, hoje)
+  console.log(`[comandos] gasto de ${gasto.valor} anotado para ${userId}`)
+  return textoGastoAnotado(gasto, total, nomeCategoria(gasto.categoria, categorias), situacao)
+}
+
+async function somaDosGastos(userId: string, de: string, ate: string): Promise<number> {
   const [[{ total }]]: any = await pool.query(
     'SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE user_id = ? AND spent_on BETWEEN ? AND ?',
-    [userId, `${hoje.slice(0, 7)}-01`, hoje],
+    [userId, de, ate],
   )
-  console.log(`[comandos] gasto de ${gasto.valor} anotado para ${userId}`)
-  return textoGastoAnotado(gasto, Number(total) || 0, nomeCategoria(gasto.categoria, categorias))
+  return Number(total) || 0
+}
+
+/** Mês inteiro, como na página de Gastos: gasto com data futura já consome o limite. */
+export async function gastosDoMes(
+  userId: string, hoje: string,
+): Promise<{ total: number; situacao: SituacaoDoLimite | null }> {
+  const total = await somaDosGastos(userId, `${hoje.slice(0, 7)}-01`, ultimoDiaDoMes(hoje))
+  const [[u]]: any = await pool.query('SELECT monthly_expense_budget_limit AS limite FROM users WHERE id = ?', [userId])
+  // Limite zerado é o mesmo que não ter limite.
+  const limite = Number(u?.limite) || 0
+  return { total, situacao: limite > 0 ? situacaoDoLimite(total, limite, hoje) : null }
+}
+
+async function resumoDosGastos(userId: string, hoje: string): Promise<string> {
+  const [[u]]: any = await pool.query(
+    'SELECT weekend_expense_goal, weekend_goal_start_dow, weekend_goal_end_dow FROM users WHERE id = ?', [userId],
+  )
+  const bloco = blocoFimDeSemanaAtual(hoje, Number(u.weekend_goal_start_dow), Number(u.weekend_goal_end_dow))
+  const { total, situacao } = await gastosDoMes(userId, hoje)
+  return textoResumo({
+    hoje: await somaDosGastos(userId, hoje, hoje),
+    mes: total,
+    situacao,
+    fimDeSemana: {
+      ...bloco,
+      total: await somaDosGastos(userId, bloco.inicio, bloco.fim),
+      meta: u.weekend_expense_goal == null ? null : Number(u.weekend_expense_goal),
+    },
+  })
 }
 
 async function marcarItem(userId: string, args: string, hoje: string): Promise<string> {
@@ -324,6 +425,7 @@ async function marcarItem(userId: string, args: string, hoje: string): Promise<s
       achado.pollId,
     ],
   )
+  await guardarUltimaAcao(userId, { tipo: 'marcar', refId: achado.pollId, meta: { item: achado.item } })
   console.log(`[comandos] item marcado por mensagem para ${userId}`)
   return textoMarcado(achado.item, achado.nome, marcados.length, total)
 }
@@ -352,10 +454,32 @@ async function marcarContaPaga(userId: string, args: string): Promise<string> {
     return textoVariavelSemValor(conta.nome, pedido.termo, ocorrencia.amount)
   }
 
+  return pagarOcorrencia(userId, conta, ocorrencia, conta.variavel ? pedido.valor : undefined)
+}
+
+/** Marca o vencimento, guarda para o /desfazer e devolve a resposta. */
+async function pagarOcorrencia(
+  userId: string, conta: ContaParaPagar,
+  ocorrencia: Pick<OcorrenciaPaga, 'id' | 'amount' | 'amount_is_actual'>, valor?: number | null,
+): Promise<string> {
+  const [[antes]]: any = await pool.query('SELECT is_active FROM bills WHERE id = ?', [conta.billId])
+  const ativaAntes = !!Number(antes?.is_active)
+
   // A trava command_reply já foi tomada antes daqui: se a gravação falhar, o
   // erro sobe e handleIncomingMessage a libera para a reentrega tentar de novo.
   try {
-    const paga = await marcarPaga(ocorrencia.id, 'whatsapp', conta.variavel ? pedido.valor : undefined)
+    const paga = await marcarPaga(ocorrencia.id, 'whatsapp', valor)
+    const [[{ is_active }]]: any = await pool.query('SELECT is_active FROM bills WHERE id = ?', [conta.billId])
+    await guardarUltimaAcao(userId, {
+      tipo: 'paguei',
+      refId: ocorrencia.id,
+      meta: {
+        valorAntes: ocorrencia.amount,
+        realAntes: ocorrencia.amount_is_actual,
+        valorPago: paga.amount,
+        encerrou: ativaAntes && !Number(is_active),
+      },
+    })
     console.log(`[comandos] conta marcada como paga por mensagem para ${userId}`)
     return textoContaPaga(conta.nome, paga.amount, paga.due_date)
   } catch (err) {

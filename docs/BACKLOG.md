@@ -12,11 +12,13 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 
 ## Visão geral
 
+✅ = implementada.
+
 | # | Feature | Tamanho | Área | Valor | Depende de |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `/desfazer` | P | WhatsApp | Alto | |
-| 2 | "Quanto ainda posso gastar" no `/gasto` e em `/resumo` | P | WhatsApp, Gastos | Alto | |
-| 3 | Reagir ao lembrete com 👍 para marcar como paga | P | WhatsApp, Contas | Alto | |
+| 1 | `/desfazer` ✅ | P | WhatsApp | Alto | |
+| 2 | "Quanto ainda posso gastar" no `/gasto` e em `/resumo` ✅ | P | WhatsApp, Gastos | Alto | |
+| 3 | Reagir ao lembrete com 👍 para marcar como paga ✅ | P | WhatsApp, Contas | Alto | |
 | 4 | `/nota`: diário rápido | P | WhatsApp, Rotina | Médio | |
 | 5 | Lembrete noturno do que falta no checklist | P | Checklists | Alto | |
 | 6 | Aviso de conta variável fora do normal | P | Contas | Médio | |
@@ -46,7 +48,7 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 
 ## Pequenas
 
-### 1. `/desfazer`
+### 1. `/desfazer` ✅
 
 Apaga o último registro feito pelo WhatsApp: gasto, item marcado ou conta paga.
 
@@ -58,9 +60,9 @@ Rotina: ↩️ Apaguei: mercado — R$ 450,00
 ```
 
 - **Pronto quando:** desfaz só o último comando que gravou, até 24 h depois, e a resposta diz o que foi desfeito. Repetir o comando não desfaz o anterior por engano.
-- **Técnico:** guardar a última ação de cada usuário (tipo e id). Conta paga usa o `desmarcarPaga` existente. O item sai de `command_marked`, mas continua marcado se também foi votado na enquete.
+- **Técnico:** guardar a última ação de cada usuário (tipo e id). Conta paga usa o `desmarcarPaga` existente. O item sai do checklist do dia mesmo que tenha sido votado depois na enquete; um novo voto volta a valer.
 
-### 2. "Quanto ainda posso gastar" no `/gasto` e em `/resumo`
+### 2. "Quanto ainda posso gastar" no `/gasto` e em `/resumo` ✅
 
 Hoje o alerta só chega depois que o limite estourou. A ideia é avisar antes.
 
@@ -73,7 +75,7 @@ Restam R$ 760,00, uns R$ 63 por dia
 - **Pronto quando:** a resposta do `/gasto` traz o restante e o valor por dia (só para quem tem limite); `/resumo` mostra gasto de hoje, do mês e do fim de semana; há um aviso único ao passar de 80%.
 - **Técnico:** usa `monthly_expense_budget_limit` e `weekend_expense_goal`. O aviso de 80% precisa de trava mensal em `message_claims`; a do alerta atual é diária.
 
-### 3. Reagir ao lembrete com 👍 para marcar como paga
+### 3. Reagir ao lembrete com 👍 para marcar como paga ✅
 
 O lembrete chega, você paga e reage à mensagem. Sem digitar nada.
 

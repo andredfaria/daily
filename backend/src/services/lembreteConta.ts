@@ -52,7 +52,7 @@ export function buildMessage(
       : `Valor: R$ ${formatAmount(amount)}\n`) +
     `Vencimento: *${relative} (${dueFmt})*` +
     paymentSection +
-    `\n\nJá pagou? Responda /paguei ${billName}`
+    `\n\nJá pagou? Reaja com 👍 ou responda /paguei ${billName}`
   )
 }
 

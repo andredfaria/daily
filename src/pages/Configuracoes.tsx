@@ -432,7 +432,7 @@ const Configuracoes: React.FC = () => {
 
               <div className="pt-2 border-t border-outline-variant/30">
                 <p className="text-xs text-on-surface-variant mb-3">
-                  Você recebe um alerta no WhatsApp quando os gastos do mês passarem do limite. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
+                  Você recebe um alerta no WhatsApp quando os gastos do mês chegarem a 80% do limite e quando passarem dele. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
                 </p>
                 <NumberField
                   label="Limite mensal de gastos"

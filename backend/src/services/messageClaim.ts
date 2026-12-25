@@ -9,6 +9,8 @@ export type ClaimKind =
   | 'monthly_summary'
   | 'budget_alert'
   | 'expense_budget_alert'
+  // Aviso único, por mês, de que os gastos passaram de 80% do limite.
+  | 'expense_budget_warning'
   | 'asset_alert'
   | 'checklist_poll'
   | 'checklist_inactivity'
