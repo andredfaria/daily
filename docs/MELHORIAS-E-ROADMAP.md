@@ -2,6 +2,8 @@
 
 Atualizado em 2026-10-04.
 
+O backlog detalhado de funcionalidades, com 20 itens por tamanho, está em [BACKLOG.md](BACKLOG.md).
+
 Esta revisão confere as propostas abaixo contra o código existente em 2026-10-04.
 Use **Feito** para entrega completa, **Parcial** quando falta parte do escopo, e
 **Pendente** quando não foi encontrado código correspondente. A etiqueta descreve
