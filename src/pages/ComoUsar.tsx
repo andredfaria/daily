@@ -180,6 +180,12 @@ const ComoUsar: React.FC = () => {
       {/* Dúvidas */}
       <section id="duvidas" className="section-card scroll-mt-20">
         <Titulo secao={secao('duvidas')} />
+        <Duvida pergunta="Dá para instalar o Rotina no celular?">
+          <p>Sim. No iPhone, abra pelo Safari, toque em Compartilhar e em <strong className="text-on-surface">Adicionar à Tela de Início</strong>. No Android, abra pelo Chrome e escolha <strong className="text-on-surface">Instalar app</strong> no menu.</p>
+        </Duvida>
+        <Duvida pergunta="Dá para ver os vencimentos na agenda do celular?">
+          <p>Sim. Em <Link to="/configuracoes" className="text-primary font-medium">Configurações</Link>, gere o link em “Vencimentos na agenda” e assine no Calendário do iPhone ou no Google Agenda.</p>
+        </Duvida>
         <Duvida pergunta="Mandei um comando e não veio resposta">
           <p>Confira se a mensagem começa com <Cmd>/</Cmd>, se saiu do número cadastrado na sua conta e se não foi num grupo.</p>
           <p>Se tudo estiver certo e mesmo assim não vier resposta, mande <Cmd>/ajuda</Cmd>: se nem ele responder, o WhatsApp do Rotina está fora do ar no momento.</p>

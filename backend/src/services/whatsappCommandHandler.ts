@@ -9,6 +9,7 @@ import { formatDateSaoPaulo } from './assetMath'
 import { variacaoPeriodo, SnapshotDoDia } from './benchmarkMath'
 import { ErroPagamento, OcorrenciaPaga, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
 import { desfazerUltimaAcao, guardarUltimaAcao } from './desfazer'
+import { textoNotas, textoUsoNota, validarNota } from './notas'
 import { variacaoDaConta } from './variacaoConta'
 import { SituacaoDoLimite, blocoFimDeSemanaAtual, situacaoDoLimite, ultimoDiaDoMes } from './orcamentoGastos'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
@@ -83,7 +84,7 @@ export async function handleIncomingMessage(data: any): Promise<void> {
 
   // Só o nome do comando vai para o log: os argumentos são texto do usuário.
   await responderUmaVez(userId, chatId, mensagemId, nomeDoComando(textoRecebido), (refKey) =>
-    montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey))
+    montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey), comando === 'notas' ? 'resposta_notas' : undefined)
 }
 
 /**
@@ -135,14 +136,14 @@ export async function handleReaction(data: any): Promise<void> {
 /** Trava, monta a resposta, registra e envia: o mesmo caminho do comando e da reação. */
 async function responderUmaVez(
   userId: string, chatId: string, mensagemId: string, nomeLog: string | null,
-  montar: (refKey: string) => Promise<string>,
+  montar: (refKey: string) => Promise<string>, tipo = 'resposta_comando',
 ): Promise<void> {
   // Id da mensagem pode passar dos 60 caracteres de ref_key; o hash cabe e
   // continua único por mensagem. A trava vem antes da resposta porque /gasto,
   // /marcar e /paguei gravam: reentrega do webhook não pode anotar o gasto duas vezes.
   const refKey = crypto.createHash('sha256').update(mensagemId).digest('hex').slice(0, 40)
   if (!await claimMessage(userId, 'command_reply', refKey)) {
-    void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'resposta_comando', error: 'trava já tomada' })
+    void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: tipo, error: 'trava já tomada' })
     return
   }
 
@@ -159,7 +160,7 @@ async function responderUmaVez(
   void registrarAtividade(eventoDeComando(userId, nomeLog))
 
   try {
-    await sendTextToChat(chatId, texto, { userId, tipo: 'resposta_comando' })
+    await sendTextToChat(chatId, texto, { userId, tipo })
   } catch (err) {
     await releaseMessageClaimIfUndelivered(userId, 'command_reply', refKey, err)
     throw err
@@ -209,6 +210,10 @@ async function montarResposta(comando: Comando, userId: string, args: string, re
       return marcarItem(userId, args, hoje)
     case 'paguei':
       return marcarContaPaga(userId, args)
+    case 'nota':
+      return guardarNota(userId, args, refKey)
+    case 'notas':
+      return ultimasNotas(userId)
     case 'desfazer':
       return desfazerUltimaAcao(userId)
     case 'ajuda':
@@ -351,6 +356,29 @@ export async function gastosDoMes(
   // Limite zerado é o mesmo que não ter limite.
   const limite = Number(u?.limite) || 0
   return { total, situacao: limite > 0 ? situacaoDoLimite(total, limite, hoje) : null }
+}
+
+async function guardarNota(userId: string, args: string, refKey: string): Promise<string> {
+  if (!args) return textoUsoNota()
+  const v = validarNota(args)
+  if ('erro' in v) return `${v.erro}.`
+  // message_ref: a reentrega do webhook não guarda a mesma nota duas vezes.
+  await pool.query(
+    `INSERT INTO notes (user_id, text, source, message_ref) VALUES (?, ?, 'whatsapp', ?)
+     ON DUPLICATE KEY UPDATE id = id`,
+    [userId, v.texto, refKey],
+  )
+  const [[{ id }]]: any = await pool.query('SELECT id FROM notes WHERE user_id = ? AND message_ref = ?', [userId, refKey])
+  await guardarUltimaAcao(userId, { tipo: 'nota', refId: id })
+  // Sem repetir o texto: a resposta vai para o log de atividade.
+  return '📓 Nota guardada. Mande /notas para ver as últimas.'
+}
+
+async function ultimasNotas(userId: string): Promise<string> {
+  const [rows]: any = await pool.query(
+    'SELECT text, created_at FROM notes WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 5', [userId],
+  )
+  return textoNotas(rows)
 }
 
 async function resumoDosGastos(userId: string, hoje: string): Promise<string> {

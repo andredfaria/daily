@@ -45,6 +45,8 @@ export function mascararDadosPagamento(texto: string): string {
     .replace(/^(Boleto:\r?\n).*$/gm, '$1******')
 }
 
+/** Resposta feita de texto escrito pelo usuário: o log guarda só que ela saiu. */
+const TIPOS_PRIVADOS = new Set(['resposta_notas'])
 const TIPOS_COM_PAGAMENTO = new Set(['lembrete_conta', 'reenvio'])
 
 // Não importa ./waha (waha importa este módulo): detecta pelo name.
@@ -91,6 +93,7 @@ export function eventoDeEnvio(
     ref: tipo,
     detail: tipo === 'otp'
       ? mascararOtp(texto)
+      : TIPOS_PRIVADOS.has(tipo) ? '(conteúdo não registrado)'
       : TIPOS_COM_PAGAMENTO.has(tipo) ? mascararDadosPagamento(texto) : texto,
   }
   if ('erro' in resultado) {

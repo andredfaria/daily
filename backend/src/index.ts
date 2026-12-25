@@ -20,6 +20,8 @@ import assetsRouter from './routes/assets'
 import expensesRouter from './routes/expenses'
 import expenseGoalsRouter from './routes/expenseGoals'
 import { atalhoRouter, atalhoTokensRouter } from './routes/atalho'
+import { agendaRouter, agendaConfigRouter } from './routes/agenda'
+import notesRouter from './routes/notes'
 import { activityErrorsMiddleware } from './middleware/activityErrors'
 import { authMiddleware } from './middleware/auth'
 import { adminMiddleware } from './middleware/admin'
@@ -72,7 +74,9 @@ app.use((_req, res, next) => {
 })
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
-  console.log(`[req] ${req.method} ${req.path}`)
+  // O token da agenda vai na URL; não pode ficar no log.
+  const caminho = req.path.startsWith('/api/agenda/') ? '/api/agenda/***' : req.path
+  console.log(`[req] ${req.method} ${caminho}`)
   next()
 })
 
@@ -90,7 +94,10 @@ app.use('/api/auth', authRouter)
 app.use('/api/webhooks', webhooksRouter)
 // Atalho do iPhone: autenticado pelo token próprio (rtn_...), não pela sessão.
 app.use('/api/atalho', atalhoRouter)
+// Agenda de vencimentos (ICS): o token vai na URL do arquivo.
+app.use('/api/agenda', agendaRouter)
 app.use(authMiddleware)
+app.use('/api/notes', notesRouter)
 app.use('/api/bills', billsRouter)
 app.use('/api/checklists', checklistsRouter)
 app.use('/api/occurrences', occurrencesRouter)
@@ -102,6 +109,7 @@ app.use('/api/assets', assetsRouter)
 app.use('/api/expenses', expensesRouter)
 app.use('/api/expense-goals', expenseGoalsRouter)
 app.use('/api/integracoes/atalho', atalhoTokensRouter)
+app.use('/api/integracoes/agenda', agendaConfigRouter)
 app.use('/api/admin', adminMiddleware, adminRouter)
 
 app.use((req: Request, res: Response) => {

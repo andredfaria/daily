@@ -50,8 +50,20 @@ export const COMANDOS_WHATSAPP: ComandoWhatsapp[] = [
     resposta: '✅ Luz paga (R$ 187,40, venc. 10/10).',
   },
   {
+    comando: '/nota',
+    descricao: 'Guarda uma nota no diário (aparece em Checklists › Notas)',
+    exemplo: '/nota consulta foi boa, voltar em 6 meses',
+    resposta: '📓 Nota guardada. Mande /notas para ver as últimas.',
+  },
+  {
+    comando: '/notas',
+    descricao: 'Suas últimas 5 notas',
+    exemplo: '/notas',
+    resposta: '📓 Últimas notas\n\n24/12 18:40\nconsulta foi boa, voltar em 6 meses',
+  },
+  {
     comando: '/desfazer',
-    descricao: 'Desfaz o último /gasto, /marcar ou /paguei (até 24 horas)',
+    descricao: 'Desfaz o último /gasto, /marcar, /paguei ou /nota (até 24 horas)',
     exemplo: '/desfazer',
     resposta: '↩️ Apaguei: mercado — R$ 45,00',
   },

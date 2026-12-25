@@ -873,6 +873,43 @@ CREATE TABLE IF NOT EXISTS whatsapp_last_actions (
       await addColumnIfNotExists('checklists', 'reminder_hour', 'TINYINT UNSIGNED NULL DEFAULT NULL', 'send_time')
     },
   },
+  {
+    // Diário rápido: /nota no WhatsApp e aba Notas.
+    name: '040_notes',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS notes (
+  id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)      NOT NULL,
+  text        VARCHAR(2000) NOT NULL,
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)   DEFAULT NULL,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notes_user_created (user_id, created_at),
+  UNIQUE KEY uk_notes_message (user_id, message_ref),
+  CONSTRAINT fk_notes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Link da agenda de vencimentos (ICS), um por usuário. Só o hash do token.
+    name: '041_calendar_feeds',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+  user_id      CHAR(36) NOT NULL,
+  token_hash   CHAR(64) NOT NULL,
+  show_amount  BOOLEAN  NOT NULL DEFAULT FALSE,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uk_calendar_feeds_hash (token_hash),
+  CONSTRAINT fk_calendar_feeds_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
 ]
 
 export async function runMigrations(): Promise<void> {

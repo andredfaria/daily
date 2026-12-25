@@ -9,7 +9,7 @@ import { formatBRL, lerListaJson } from './whatsappCommands'
  */
 
 export type AcaoDesfazivel =
-  | { tipo: 'gasto'; refId: string }
+  | { tipo: 'gasto' | 'nota'; refId: string }
   | { tipo: 'marcar'; refId: string; meta: { item: string } }
   | { tipo: 'paguei'; refId: string; meta: MetaPagamento }
 
@@ -33,7 +33,7 @@ export async function guardarUltimaAcao(userId: string, acao: AcaoDesfazivel): P
   )
 }
 
-const NADA = 'Não há nada para desfazer. O /desfazer vale para o último /gasto, /marcar ou /paguei, por até 24 horas.'
+const NADA = 'Não há nada para desfazer. O /desfazer vale para o último /gasto, /marcar, /paguei ou /nota, por até 24 horas.'
 const JA_DESFEITO = 'O último registro já foi desfeito. Para mudar algo mais antigo, use o app.'
 
 export async function desfazerUltimaAcao(userId: string): Promise<string> {
@@ -49,6 +49,7 @@ export async function desfazerUltimaAcao(userId: string): Promise<string> {
   const meta = typeof acao.meta === 'string' ? JSON.parse(acao.meta) : acao.meta
   let texto: string
   if (acao.kind === 'gasto') texto = await desfazerGasto(userId, acao.ref_id)
+  else if (acao.kind === 'nota') texto = await desfazerNota(userId, acao.ref_id)
   else if (acao.kind === 'marcar') texto = await desfazerMarcacao(userId, acao.ref_id, meta.item)
   else texto = await desfazerPagamento(userId, acao.ref_id, meta)
 
@@ -65,6 +66,11 @@ async function desfazerGasto(userId: string, id: string): Promise<string> {
   if (!rows.length) return 'Esse gasto já tinha sido apagado.'
   await pool.query('DELETE FROM expenses WHERE id = ? AND user_id = ?', [id, userId])
   return `↩️ Apaguei: *${rows[0].description}* — ${formatBRL(Number(rows[0].amount))}`
+}
+
+async function desfazerNota(userId: string, id: string): Promise<string> {
+  const [r]: any = await pool.query('DELETE FROM notes WHERE id = ? AND user_id = ?', [id, userId])
+  return r.affectedRows ? '↩️ Apaguei a última nota.' : 'Essa nota já tinha sido apagada.'
 }
 
 async function desfazerMarcacao(userId: string, pollId: string, item: string): Promise<string> {

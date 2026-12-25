@@ -19,11 +19,11 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 | 1 | `/desfazer` ✅ | P | WhatsApp | Alto | |
 | 2 | "Quanto ainda posso gastar" no `/gasto` e em `/resumo` ✅ | P | WhatsApp, Gastos | Alto | |
 | 3 | Reagir ao lembrete com 👍 para marcar como paga ✅ | P | WhatsApp, Contas | Alto | |
-| 4 | `/nota`: diário rápido | P | WhatsApp, Rotina | Médio | |
+| 4 | `/nota`: diário rápido ✅ | P | WhatsApp, Rotina | Médio | |
 | 5 | Lembrete noturno do que falta no checklist ✅ | P | Checklists | Alto | |
 | 6 | Aviso de conta variável fora do normal ✅ | P | Contas | Médio | |
-| 7 | Instalar o app no celular (PWA) | P | Plataforma | Médio | |
-| 8 | Vencimentos na agenda do celular (link ICS) | P | Contas | Médio | |
+| 7 | Instalar o app no celular (PWA) ✅ | P | Plataforma | Médio | |
+| 8 | Vencimentos na agenda do celular (link ICS) ✅ | P | Contas | Médio | |
 | 9 | `/lembrar`: lembretes livres | M | WhatsApp, Rotina | Alto | |
 | 10 | `/registrar`: água, peso, sono e o que mais quiser medir | M | WhatsApp, Rotina | Alto | |
 | 11 | Limite por categoria | M | Gastos | Alto | |
@@ -39,8 +39,8 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 
 ## Por onde começar
 
-1. **Tirar atrito do dia a dia:** 1, 2, 3 e 5. São pequenas e melhoram fluxos que já são usados.
-2. **O Rotina vira rotina de verdade:** 9, 10 e 4. Hoje só dá para guardar gasto, conta e item de checklist.
+1. ✅ **Tirar atrito do dia a dia:** as 8 pequenas, implementadas em 2026-12-25.
+2. **O Rotina vira rotina de verdade:** 9 e 10. Hoje dá para guardar gasto, conta, item de checklist e nota.
 3. **Visão completa do dinheiro:** 11, 12 e 14.
 4. **IA no WhatsApp:** 16, 17 e 18, nesta ordem. O `/desfazer` vem antes porque a IA vai errar, e corrigir precisa ser fácil.
 
@@ -82,7 +82,7 @@ O lembrete chega, você paga e reage à mensagem. Sem digitar nada.
 - **Pronto quando:** 👍 ou ✅ marca aquele vencimento e o bot confirma. Conta variável sem valor real recebe a pergunta do valor, como já faz o `/paguei`. Tirar a reação não desmarca; para isso existe o `/desfazer`.
 - **Técnico:** assinar `message.reaction` em `WEBHOOK_EVENTS`. O lembrete já grava `notifications.waha_message_id`. Comparar pelo id curto, como nas enquetes, porque o formato varia, e conferir se quem reagiu é o dono da conta.
 
-### 4. `/nota`: diário rápido
+### 4. `/nota`: diário rápido ✅
 
 `/nota consulta com o dentista foi boa, voltar em 6 meses`
 
@@ -103,14 +103,14 @@ O lembrete chega, você paga e reage à mensagem. Sem digitar nada.
 - **Pronto quando:** aparece ao informar o valor real no app ou pelo `/paguei`, só para conta variável com pelo menos 3 pagamentos e diferença acima de 20%.
 - **Técnico:** é o item F3 do `TODO.md`, que estava parado por falta do valor real. Ele já existe em `bill_payments` e em `amount_is_actual`.
 
-### 7. Instalar o app no celular (PWA)
+### 7. Instalar o app no celular (PWA) ✅
 
 Ícone na tela de início e abertura em tela cheia, sem barra do navegador.
 
 - **Pronto quando:** instala no Android e no iPhone. Sem internet, mostra uma tela avisando, em vez de erro.
 - **Técnico:** faltam manifest, ícones de 192 e 512 px e service worker. Não guardar respostas de `/api` em cache: são dados financeiros.
 
-### 8. Vencimentos na agenda do celular (link ICS)
+### 8. Vencimentos na agenda do celular (link ICS) ✅
 
 Um link para assinar no Google Agenda ou no Calendário do iPhone. As contas aparecem no dia do vencimento.
 

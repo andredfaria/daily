@@ -12,9 +12,9 @@ import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategoria
  */
 
 export type Comando =
-  | 'contas' | 'carteira' | 'hoje' | 'gasto' | 'resumo' | 'marcar' | 'paguei' | 'desfazer' | 'ajuda' | 'desconhecido'
+  | 'contas' | 'carteira' | 'hoje' | 'gasto' | 'resumo' | 'marcar' | 'paguei' | 'nota' | 'notas' | 'desfazer' | 'ajuda' | 'desconhecido'
 
-const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'desfazer', 'ajuda']
+const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'nota', 'notas', 'desfazer', 'ajuda']
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -454,7 +454,9 @@ export function textoAjuda(desconhecido = false): string {
     '/gasto 45 mercado — anota um gasto do dia\n' +
     '/resumo — gastos de hoje e do mês, e quanto ainda dá para gastar\n' +
     '/paguei luz 120 — marca uma conta como paga\n' +
-    '/desfazer — desfaz o último /gasto, /marcar ou /paguei\n' +
+    '/nota consulta foi boa — guarda uma nota\n' +
+    '/notas — suas últimas notas\n' +
+    '/desfazer — desfaz o último registro feito por aqui\n' +
     '/ajuda — esta lista'
   )
 }
