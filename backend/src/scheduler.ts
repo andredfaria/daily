@@ -8,6 +8,8 @@ import { sendPollsForHour } from './services/checklistDispatcher'
 import { enviarLembretesDeChecklist } from './services/checklistReminder'
 import { sendWeeklySummary, sendMonthlySummary } from './services/summaryService'
 import { checkBudgetAlert } from './services/budgetAlertService'
+import { avisarLimitesDeCategoria } from './services/limiteCategoriaAviso'
+import { enviarLembretes } from './services/lembreteStore'
 import { checkAssetAlerts } from './services/assetAlertService'
 import { syncUserAssets } from './services/assetQuoteSync'
 import { configureWahaWebhook } from './services/waha'
@@ -76,6 +78,12 @@ async function executarTick(origem: 'cron' | 'boot'): Promise<void> {
 export async function initScheduler(): Promise<void> {
   cron.schedule('0 * * * *', () => executarTick('cron'), { timezone: 'America/Sao_Paulo' })
   console.log('[scheduler] cron horário registrado (timezone America/Sao_Paulo)')
+
+  // Lembretes livres têm hora com minuto ("15h30"), então têm tick próprio. Não
+  // usa scheduler_ticks: cada envio tem trava, e o que atrasou sai no próximo.
+  cron.schedule('* * * * *', () => {
+    enviarLembretes().catch((err: any) => console.error('[scheduler] erro no tick de lembretes:', err.message))
+  }, { timezone: 'America/Sao_Paulo' })
 
   // Deploy ou queda no minuto 0 perdia o tick da hora inteira. Só a hora
   // corrente é recuperada: as funções do tick consultam "agora", não uma data
@@ -224,6 +232,26 @@ async function runTick(hour: number): Promise<void> {
     } catch (e: any) {
       console.error('[scheduler] budget tick erro:', e.message)
       void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'orcamento', error: e.message })
+    }
+  }
+
+  // --- Limite por categoria (executa às 9h) ---
+  if (hour === 9) {
+    try {
+      const [comLimite]: any = await pool.query(
+        `SELECT u.id, u.whatsapp_number FROM users u
+          WHERE u.is_active = 1 AND u.whatsapp_alerts_enabled = 1 AND u.whatsapp_number IS NOT NULL
+            AND EXISTS (SELECT 1 FROM category_budgets b WHERE b.user_id = u.id)`
+      )
+      for (const u of comLimite) {
+        try { await avisarLimitesDeCategoria(u.id, u.whatsapp_number) } catch (e: any) {
+          console.error('[scheduler] limite de categoria erro:', e.message)
+          void registrarAtividade({ userId: u.id, kind: 'erro_tick', status: 'falha', ref: 'limite_categoria', error: e.message })
+        }
+      }
+    } catch (e: any) {
+      console.error('[scheduler] limite de categoria tick erro:', e.message)
+      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'limite_categoria', error: e.message })
     }
   }
 

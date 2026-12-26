@@ -8,6 +8,8 @@ const ChecklistsShell: React.FC = () => (
       tabs={[
         { to: 'lista', label: 'Checklists', icon: 'checklist' },
         { to: 'analise', label: 'Análise', icon: 'monitoring' },
+        { to: 'lembretes', label: 'Lembretes', icon: 'alarm' },
+        { to: 'medidas', label: 'Medidas', icon: 'straighten' },
         { to: 'notas', label: 'Notas', icon: 'edit_note' },
       ]}
     />

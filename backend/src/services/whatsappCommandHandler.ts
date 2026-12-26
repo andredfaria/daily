@@ -10,6 +10,14 @@ import { variacaoPeriodo, SnapshotDoDia } from './benchmarkMath'
 import { ErroPagamento, OcorrenciaPaga, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
 import { desfazerUltimaAcao, guardarUltimaAcao } from './desfazer'
 import { textoNotas, textoUsoNota, validarNota } from './notas'
+import { agoraSaoPaulo, lerLembrete, textoErroLembrete, textoLembreteCriado, textoLembretes } from './lembretes'
+import { MAX_LEMBRETES, cancelarLembrete, criarLembrete, listarLembretes } from './lembreteStore'
+import { linhaDaCategoria } from './limiteCategoria'
+import { usoDasCategorias } from './limiteCategoriaAviso'
+import {
+  MAX_MEDIDAS, acharMedida, lerRegistro, linhaMedida, medidaPronta, textoMedidaAmbigua, textoMedidaNaoEncontrada, textoMedidas, textoRegistrado,
+} from './medidas'
+import { carregarMedidas, criarMedida, seriesDasMedidas } from './medidaStore'
 import { variacaoDaConta } from './variacaoConta'
 import { SituacaoDoLimite, blocoFimDeSemanaAtual, situacaoDoLimite, ultimoDiaDoMes } from './orcamentoGastos'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
@@ -22,6 +30,7 @@ import {
   PollParaMarcar,
   acharItem,
   argumentosDoComando,
+  casarPorNome,
   candidatosDoRemetente,
   ehGrupo,
   idCurtoDaMensagem,
@@ -84,7 +93,16 @@ export async function handleIncomingMessage(data: any): Promise<void> {
 
   // Só o nome do comando vai para o log: os argumentos são texto do usuário.
   await responderUmaVez(userId, chatId, mensagemId, nomeDoComando(textoRecebido), (refKey) =>
-    montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey), comando === 'notas' ? 'resposta_notas' : undefined)
+    montarResposta(comando, userId, argumentosDoComando(textoRecebido), refKey), TIPO_PRIVADO[comando])
+}
+
+/** Respostas que trazem texto pessoal ou dado de saúde: o log guarda só que saíram. */
+const TIPO_PRIVADO: Partial<Record<Comando, string>> = {
+  notas: 'resposta_notas',
+  lembrar: 'resposta_lembrete',
+  lembretes: 'resposta_lembrete',
+  cancelar: 'resposta_lembrete',
+  registrar: 'resposta_medida',
 }
 
 /**
@@ -214,6 +232,14 @@ async function montarResposta(comando: Comando, userId: string, args: string, re
       return guardarNota(userId, args, refKey)
     case 'notas':
       return ultimasNotas(userId)
+    case 'lembrar':
+      return criarLembretePorMensagem(userId, args, refKey)
+    case 'lembretes':
+      return textoLembretes(await listarLembretes(userId), hoje)
+    case 'cancelar':
+      return cancelarPorMensagem(userId, args, hoje)
+    case 'registrar':
+      return registrarMedida(userId, args, hoje, refKey)
     case 'desfazer':
       return desfazerUltimaAcao(userId)
     case 'ajuda':
@@ -336,7 +362,8 @@ async function anotarGasto(userId: string, args: string, hoje: string, refKey: s
 
   const { total, situacao } = await gastosDoMes(userId, hoje)
   console.log(`[comandos] gasto de ${gasto.valor} anotado para ${userId}`)
-  return textoGastoAnotado(gasto, total, nomeCategoria(gasto.categoria, categorias), situacao)
+  const [uso] = await usoDasCategorias(userId, hoje, gasto.categoria)
+  return textoGastoAnotado(gasto, total, nomeCategoria(gasto.categoria, categorias), situacao, uso ? linhaDaCategoria(uso) : null)
 }
 
 async function somaDosGastos(userId: string, de: string, ate: string): Promise<number> {
@@ -379,6 +406,59 @@ async function ultimasNotas(userId: string): Promise<string> {
     'SELECT text, created_at FROM notes WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 5', [userId],
   )
   return textoNotas(rows)
+}
+
+async function criarLembretePorMensagem(userId: string, args: string, refKey: string): Promise<string> {
+  const agora = agoraSaoPaulo()
+  const lido = lerLembrete(args, agora)
+  if ('erro' in lido) return textoErroLembrete(lido.erro)
+  const id = await criarLembrete(userId, lido.lembrete, refKey)
+  if (!id) return `Você já tem ${MAX_LEMBRETES} lembretes. Cancele algum com /cancelar antes de criar outro.`
+  await guardarUltimaAcao(userId, { tipo: 'lembrar', refId: id })
+  return textoLembreteCriado(lido.lembrete, agora.data)
+}
+
+/** Por número da lista ou por nome. */
+async function cancelarPorMensagem(userId: string, args: string, hoje: string): Promise<string> {
+  const lista = await listarLembretes(userId)
+  if (!args || lista.length === 0) return textoLembretes(lista, hoje)
+  const porNumero = /^\d{1,3}$/.test(args) ? lista[Number(args) - 1] : undefined
+  const achados = porNumero ? [porNumero] : casarPorNome(lista, (l) => l.texto, args)
+  if (achados.length === 0) return `Não achei esse lembrete.\n\n${textoLembretes(lista, hoje)}`
+  if (achados.length > 1) return `Achei mais de um. Mande o número dele.\n\n${textoLembretes(lista, hoje)}`
+  await cancelarLembrete(userId, achados[0].id)
+  await guardarUltimaAcao(userId, { tipo: 'cancelar', refId: achados[0].id })
+  return `🗑️ Cancelei: *${achados[0].texto}*\n\nErrou? Mande /desfazer.`
+}
+
+async function registrarMedida(userId: string, args: string, hoje: string, refKey: string): Promise<string> {
+  const medidas = await carregarMedidas(userId)
+  const desde = somarDias(hoje, -89)
+  const lido = lerRegistro(args, medidas)
+  if (!lido) {
+    const series = await seriesDasMedidas(userId, medidas, desde, hoje)
+    return textoMedidas(medidas.map((m) => linhaMedida(m, series.get(m.id) ?? [], hoje)))
+  }
+
+  const achadas = acharMedida(medidas, lido.termo)
+  if (achadas.length > 1) return textoMedidaAmbigua(lido.termo, achadas)
+  let medida = achadas[0]
+  const pronta = medida ? null : medidaPronta(lido.termo)
+  if (!medida) {
+    if (!pronta || medidas.length >= MAX_MEDIDAS) return textoMedidaNaoEncontrada(lido.termo, medidas)
+    medida = await criarMedida(userId, { ...pronta, meta: null })
+  }
+
+  // message_ref: a reentrega do webhook não soma o mesmo copo duas vezes.
+  await pool.query(
+    `INSERT INTO metric_entries (metric_id, user_id, value, entry_date, source, message_ref) VALUES (?, ?, ?, ?, 'whatsapp', ?)
+     ON DUPLICATE KEY UPDATE id = id`,
+    [medida.id, userId, lido.valor, hoje, refKey],
+  )
+  const [[{ id }]]: any = await pool.query('SELECT id FROM metric_entries WHERE user_id = ? AND message_ref = ?', [userId, refKey])
+  await guardarUltimaAcao(userId, { tipo: 'medida', refId: id })
+  const series = await seriesDasMedidas(userId, [medida], desde, hoje)
+  return textoRegistrado(medida, series.get(medida.id) ?? [], hoje, !!pronta)
 }
 
 async function resumoDosGastos(userId: string, hoje: string): Promise<string> {

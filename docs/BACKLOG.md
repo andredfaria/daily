@@ -24,9 +24,9 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 | 6 | Aviso de conta variável fora do normal ✅ | P | Contas | Médio | |
 | 7 | Instalar o app no celular (PWA) ✅ | P | Plataforma | Médio | |
 | 8 | Vencimentos na agenda do celular (link ICS) ✅ | P | Contas | Médio | |
-| 9 | `/lembrar`: lembretes livres | M | WhatsApp, Rotina | Alto | |
-| 10 | `/registrar`: água, peso, sono e o que mais quiser medir | M | WhatsApp, Rotina | Alto | |
-| 11 | Limite por categoria | M | Gastos | Alto | |
+| 9 | `/lembrar`: lembretes livres ✅ | M | WhatsApp, Rotina | Alto | |
+| 10 | `/registrar`: água, peso, sono e o que mais quiser medir ✅ | M | WhatsApp, Rotina | Alto | |
+| 11 | Limite por categoria ✅ | M | Gastos | Alto | |
 | 12 | Receitas e saldo do mês | M | Finanças | Alto | |
 | 13 | Lista de compras | M | WhatsApp, Gastos | Médio | |
 | 14 | Metas de economia | M | Finanças | Médio | 12 (opcional) |
@@ -40,8 +40,8 @@ Cada item foi conferido contra o código, para não repetir o que já existe. As
 ## Por onde começar
 
 1. ✅ **Tirar atrito do dia a dia:** as 8 pequenas, implementadas em 2026-12-25.
-2. **O Rotina vira rotina de verdade:** 9 e 10. Hoje dá para guardar gasto, conta, item de checklist e nota.
-3. **Visão completa do dinheiro:** 11, 12 e 14.
+2. ✅ **O Rotina vira rotina de verdade:** 9 e 10, implementadas em 2026-12-25.
+3. **Visão completa do dinheiro:** 12 e 14 (a 11 já foi).
 4. **IA no WhatsApp:** 16, 17 e 18, nesta ordem. O `/desfazer` vem antes porque a IA vai errar, e corrigir precisa ser fácil.
 
 ---
@@ -98,7 +98,7 @@ O lembrete chega, você paga e reage à mensagem. Sem digitar nada.
 
 ### 6. Aviso de conta variável fora do normal ✅
 
-"Luz veio R$ 287,00, 38% acima da média dos últimos 6 meses."
+"Luz veio R$ 287,00, 38% acima da média dos últimos 6 pagamentos."
 
 - **Pronto quando:** aparece ao informar o valor real no app ou pelo `/paguei`, só para conta variável com pelo menos 3 pagamentos e diferença acima de 20%.
 - **Técnico:** é o item F3 do `TODO.md`, que estava parado por falta do valor real. Ele já existe em `bill_payments` e em `amount_is_actual`.
@@ -121,7 +121,7 @@ Um link para assinar no Google Agenda ou no Calendário do iPhone. As contas apa
 
 ## Médias
 
-### 9. `/lembrar`: lembretes livres
+### 9. `/lembrar`: lembretes livres ✅
 
 ```
 /lembrar amanhã 15h dentista
@@ -132,7 +132,7 @@ Um link para assinar no Google Agenda ou no Calendário do iPhone. As contas apa
 - **Pronto quando:** entende hoje, amanhã, dia da semana, data e hora; a confirmação repete a data entendida; `/lembretes` lista; dá para cancelar pelo WhatsApp e pelo app.
 - **Técnico:** tabela `reminders` e leitura de data por regras, sem IA. O agendador roda de hora em hora, então "15h30" exige um tick de minuto só para lembretes. Precisa definir o que fazer com lembrete vencido enquanto o servidor estava fora: sugestão, enviar com aviso de atraso.
 
-### 10. `/registrar`: água, peso, sono e o que mais quiser medir
+### 10. `/registrar`: água, peso, sono e o que mais quiser medir ✅
 
 O checklist responde "fiz ou não fiz". Aqui entra o **quanto**.
 
@@ -145,7 +145,7 @@ Rotina: 💧 Água: 1.500 de 2.000 ml hoje
 - **Pronto quando:** você cria as próprias medidas, com unidade e meta opcional; cada uma soma no dia (água) ou guarda a última leitura (peso, sono); o app mostra o gráfico; o resumo semanal ganha um bloco.
 - **Técnico:** tabelas `metrics` e `metric_entries`. Reaproveita `parseValor` e a busca por nome do `/marcar`. Uma segunda fase pode marcar o item do checklist quando a meta for batida.
 
-### 11. Limite por categoria
+### 11. Limite por categoria ✅
 
 "Alimentação: R$ 640 de R$ 800 (80%)."
 

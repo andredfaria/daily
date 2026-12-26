@@ -6,7 +6,7 @@ const VISIVEIS = 5
 
 interface Props {
   resumo: ResumoCategorias
-  info: (key: string) => { nome: string; icone: string }
+  info: (key: string) => { nome: string; icone: string; limite?: number | null }
   cor: (key: string) => string
   /** "setembro" — nome do mês da comparação. */
   mesAnterior: string
@@ -86,7 +86,8 @@ const PorCategoriaGastos: React.FC<Props> = ({
 
       <ul className="space-y-1" role="group" aria-label="Filtrar por categoria">
         {mostradas.map((c) => {
-          const { nome, icone } = info(c.key)
+          const { nome, icone, limite } = info(c.key)
+          const estourou = !!limite && c.total > limite
           const ativo = filtro === c.key
           const apagado = filtro !== null && !ativo
           return (
@@ -112,12 +113,23 @@ const PorCategoriaGastos: React.FC<Props> = ({
                   <span className="mt-1 block h-1.5 rounded-full bg-surface-container overflow-hidden">
                     <span
                       className="block h-full rounded-full"
-                      style={{ width: `${maior > 0 ? (c.total / maior) * 100 : 0}%`, backgroundColor: cor(c.key) }}
+                      // Com limite a barra é o quanto dele foi usado; sem, compara com a maior categoria.
+                      style={{
+                        width: `${limite ? Math.min((c.total / limite) * 100, 100) : maior > 0 ? (c.total / maior) * 100 : 0}%`,
+                        backgroundColor: estourou ? '#ffb4ab' : cor(c.key),
+                      }}
                     />
                   </span>
+                  {limite ? (
+                    <span className={`mt-1 block text-[11px] tabular-nums ${estourou ? 'text-error font-semibold' : 'text-on-surface-variant'}`}>
+                      {estourou
+                        ? `Passou ${formatBRL(c.total - limite)} do limite de ${formatBRL(limite)}`
+                        : `${Math.round((c.total / limite) * 100)}% do limite de ${formatBRL(limite)}`}
+                    </span>
+                  ) : null}
                   <span className="mt-1 flex items-center justify-between gap-3 text-[11px] text-on-surface-variant">
                     <span className="tabular-nums">
-                      {c.percentual.toLocaleString('pt-BR')}% · {c.quantidade === 1 ? '1 gasto' : `${c.quantidade} gastos`}
+                      {c.percentual.toLocaleString('pt-BR')}% do mês · {c.quantidade === 1 ? '1 gasto' : `${c.quantidade} gastos`}
                     </span>
                     {comparar && <Variacao variacao={c.variacao} anterior={c.anterior} />}
                   </span>

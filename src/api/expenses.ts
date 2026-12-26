@@ -48,7 +48,7 @@ export const expensesApi = {
     return res.data
   },
 
-  atualizarCategoria: async (key: string, data: { name?: string; icon?: string; hidden?: boolean }): Promise<CategoriaGasto[]> => {
+  atualizarCategoria: async (key: string, data: { name?: string; icon?: string; hidden?: boolean; limit?: number | null }): Promise<CategoriaGasto[]> => {
     const res = await client.patch<CategoriaGasto[]>(`/expenses/categories/${encodeURIComponent(key)}`, data)
     return res.data
   },

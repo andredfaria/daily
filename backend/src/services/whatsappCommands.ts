@@ -12,9 +12,10 @@ import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategoria
  */
 
 export type Comando =
-  | 'contas' | 'carteira' | 'hoje' | 'gasto' | 'resumo' | 'marcar' | 'paguei' | 'nota' | 'notas' | 'desfazer' | 'ajuda' | 'desconhecido'
+  | 'contas' | 'carteira' | 'hoje' | 'gasto' | 'resumo' | 'marcar' | 'paguei' | 'nota' | 'notas'
+  | 'lembrar' | 'lembretes' | 'cancelar' | 'registrar' | 'desfazer' | 'ajuda' | 'desconhecido'
 
-const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'nota', 'notas', 'desfazer', 'ajuda']
+const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'nota', 'notas', 'lembrar', 'lembretes', 'cancelar', 'registrar', 'desfazer', 'ajuda']
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -114,11 +115,14 @@ export function linhasDoMes(totalDoMes: number, situacao: SituacaoDoLimite | nul
 
 export function textoGastoAnotado(
   g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string, situacao: SituacaoDoLimite | null = null,
+  /** Uso do limite da categoria, já em texto; null quando ela não tem limite. */
+  linhaCategoria: string | null = null,
 ): string {
   return (
     `💸 Anotado: *${g.descricao}* — ${formatBRL(g.valor)}\n` +
     `Categoria: ${nomeDaCategoria}\n\n` +
-    linhasDoMes(totalDoMes, situacao)
+    linhasDoMes(totalDoMes, situacao) +
+    (linhaCategoria ? `\n${linhaCategoria}` : '')
   )
 }
 
@@ -156,7 +160,7 @@ export type ItemAchado =
   | { tipo: 'varios'; opcoes: Array<{ nome: string; item: string }> }
   | { tipo: 'nenhum' }
 
-const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim()
+export const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim()
 
 /**
  * Casamento por nome do /marcar e do /paguei, sem ligar para acento e
@@ -164,7 +168,7 @@ const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s
  * "Ler 10 páginas". Devolve todos os empatados — quem chama decide; com mais
  * de um, a pessoa escolhe em vez de o bot acertar no chute.
  */
-function casarPorNome<T>(opcoes: T[], nomeDe: (o: T) => string, termo: string): T[] {
+export function casarPorNome<T>(opcoes: T[], nomeDe: (o: T) => string, termo: string): T[] {
   const alvo = normalizar(termo)
   if (!alvo) return []
   const todos = opcoes.map((o) => ({ o, chave: normalizar(nomeDe(o)) }))
@@ -454,6 +458,9 @@ export function textoAjuda(desconhecido = false): string {
     '/gasto 45 mercado — anota um gasto do dia\n' +
     '/resumo — gastos de hoje e do mês, e quanto ainda dá para gastar\n' +
     '/paguei luz 120 — marca uma conta como paga\n' +
+    '/lembrar amanhã 15h dentista — avisa você na hora marcada\n' +
+    '/lembretes — seus lembretes e como cancelar\n' +
+    '/registrar água 500 — anota uma medida (água, peso, sono...)\n' +
     '/nota consulta foi boa — guarda uma nota\n' +
     '/notas — suas últimas notas\n' +
     '/desfazer — desfaz o último registro feito por aqui\n' +
