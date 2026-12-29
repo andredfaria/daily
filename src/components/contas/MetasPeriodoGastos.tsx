@@ -149,14 +149,14 @@ const ItemMeta: React.FC<{ meta: MetaPeriodo; hoje: string; onEditar: () => void
           className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
           aria-label={`Editar meta ${meta.name}`}
         >
-          <span className="material-symbols-outlined text-base">edit</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
         </button>
         <button
           onClick={onApagar}
           className="w-11 h-11 shrink-0 -ml-2 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
           aria-label={`Excluir meta ${meta.name}`}
         >
-          <span className="material-symbols-outlined text-base">delete</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
         </button>
       </div>
       {s.estado !== 'futura' && (
@@ -205,7 +205,7 @@ const MetasPeriodoGastos: React.FC<Props> = ({ metas, hoje, onCriar, onAtualizar
         onClick={() => setForm('nova')}
         className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
       >
-        <span className="material-symbols-outlined text-base">event</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-base">event</span>
         Meta para um período (viagem, feriado…)
       </button>
     )
@@ -224,7 +224,7 @@ const MetasPeriodoGastos: React.FC<Props> = ({ metas, hoje, onCriar, onAtualizar
             className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
             aria-label="Nova meta por período"
           >
-            <span className="material-symbols-outlined text-base">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-base">add</span>
           </button>
         )}
       </div>
@@ -265,7 +265,7 @@ const MetasPeriodoGastos: React.FC<Props> = ({ metas, hoje, onCriar, onAtualizar
       {encerradas.length > ENCERRADAS_VISIVEIS && (
         <button
           onClick={() => setTodas((t) => !t)}
-          className="text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
+          className="min-h-[44px] text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
         >
           {todas ? 'Mostrar menos' : `Ver mais ${encerradas.length - ENCERRADAS_VISIVEIS} encerradas`}
         </button>

@@ -2,7 +2,54 @@
 
 > Consolida o que foi entregue a partir das specs/plans que existiam em
 > `docs/superpowers/` (agora removido, conteúdo consumido) e o que permanece pendente.
-> Última atualização: 2026-12-15.
+> Última atualização: 2026-12-28.
+
+## ✅ Concluído nesta rodada (2026-12-26)
+
+Backlog de `docs/MELHORIAS-E-ROADMAP.md`. Cada bloco tem a própria story em `docs/stories/2026-12-26-*.md`.
+
+### Fundação
+- [x] Reenvio de falhas certas, tick paralelo com teto, monitor da sessão do WhatsApp e alerta de cota das cotações.
+- [x] Erro interno fora da resposta, limite de requisições por usuário, Zod na entrada, log em JSON e Admin › Saúde.
+- [x] Testes de integração com MySQL e WAHA falso, e CI no GitHub Actions.
+
+### Controle do mês
+- [x] Limite por categoria com aviso em 80% e 100%, receitas e saldo do mês, metas de economia e assinaturas (Planejamento).
+- [x] F3 — aviso quando a conta foge da média dos últimos pagamentos.
+- [x] `/desfazer`, total da categoria no `/gasto` e Desfazer ao excluir gasto no app.
+- [x] Importação de extrato OFX/CSV com prévia, categoria sugerida, sem duplicar o que já foi anotado e desfazer do lote.
+
+### Rotina
+- [x] Lembretes livres por frase no WhatsApp ("me lembra de…", `/lembrar`, `/lembretes`) e no app.
+- [x] Diário com `/nota` e linha do tempo por dia.
+- [x] Horário próprio por meta do checklist (uma enquete por horário) e meta por semana.
+
+### Investimentos
+- [x] Compras e vendas por ativo, de onde saem a quantidade e o preço médio.
+- [x] Proventos e retorno total; renda fixa com valor de hoje, IR e IOF.
+- [x] Meta de alocação com sugestão para o próximo aporte.
+- [x] Relatório para o imposto de renda, na tela e em CSV.
+
+### Plataforma
+- [x] Sessão em cookie `HttpOnly`, no lugar do token no `localStorage`.
+- [x] App instalável (PWA) que abre sem rede.
+- [x] Backup completo em JSON e planilhas em CSV.
+- [x] Troca de número com código e boas-vindas novas em `/bem-vindo`.
+- [x] Exclusão da própria conta.
+- [x] Contas compartilhadas com casal ou família, com convite por link.
+
+### Assistente
+- [x] Mensagem sem barra e foto de cupom no WhatsApp, para quem ligar em Configurações. Precisa de `ANTHROPIC_API_KEY` no servidor.
+
+### Acessibilidade
+- [x] Todas as telas conferidas contra `design-system/rotina/MASTER.md`: títulos, foco, toque, contraste e ícones.
+- [x] `0` solto no card da conta inativa e nas formas de pagamento secundárias corrigido.
+- [x] Vencimento aparecia um dia antes na Home e nas Notificações com o servidor em UTC; corrigido na origem.
+- [x] Depois das 21h o servidor já estava no dia seguinte: conta semanal para amanhã pulava uma semana, e a análise trocava de mês no último dia. Tudo passa pelo dia de São Paulo.
+- [x] Prévia do lembrete igual à mensagem enviada, e antecedência de Configurações valendo para conta nova.
+- [x] Guia `/como-usar`, `FUNCIONALIDADES.md` e roadmap atualizados.
+
+---
 
 ## ✅ Concluído nesta rodada (2026-12-15)
 
@@ -87,13 +134,9 @@ Confirmado no histórico do git e no código atual:
 
 ## ⏳ Pendente / próximos passos
 
-- [ ] **F3 — Alerta de variação de valor.** Depende de capturar o **valor real por
-  ocorrência** (hoje toda ocorrência herda o valor fixo da conta). Épico separado, exige
-  modelagem de dados nova.
-- [ ] **S5 (reforço ideal) — JWT em `httpOnly` cookie.** Hoje o token de 30 dias fica em
-  `localStorage` (mitigado por CSP). Migrar para cookie `SameSite=Strict` reduz exposição a
-  XSS. Requer mudança no fluxo de auth (backend + `client.ts` + `AuthContext`).
-- [ ] **Suíte de testes.** O projeto ainda não tem testes automatizados (ver `CLAUDE.md`).
-  Cobrir ao menos `pixCrypto`, materializer/dispatcher e os endpoints de analytics.
-- [ ] **Onboarding — número alternativo.** Hoje o passo de WhatsApp assume o número do
-  login. Avaliar permitir trocar/confirmar outro número no fluxo.
+- [x] **S5 — sessão em cookie `HttpOnly`.** Feito em 2026-12-26: cookie `rotina_sessao`, com
+  cabeçalho `X-Rotina` nas escritas. O token saiu do `localStorage`.
+- [x] **Onboarding — número alternativo.** Feito em 2026-12-26: "Trocar" nas boas-vindas e em
+  Configurações, com código enviado ao número novo.
+- [ ] **Assistente com a API de verdade.** Os testes usam uma API falsa. Falta conferir com frases e
+  cupons reais (cada mensagem é paga).

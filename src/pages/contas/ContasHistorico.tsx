@@ -3,18 +3,17 @@ import { analyticsApi } from '../../api/analytics'
 import type { FechamentoContasResponse, MesHistoricoContas } from '../../types'
 import { StatCard } from '../../components/ui/StatCard'
 import { SkeletonStatCard } from '../../components/ui/Skeleton'
-import { categoryColor } from '../../utils/categoryColors'
 import { infoCategoria } from '../../utils/categoriasGasto'
 import { useCategorias } from '../../hooks/useCategorias'
 import { formatBRL, formatDate } from '../../utils/format'
 import { rotuloPaga } from '../../utils/pagamento'
-import { mesLocal, separarContasDoMes, somarMeses, type ContaDoMes } from '../../utils/historicoContas'
+import { mesLocal, somarMeses } from '../../utils/datas'
+import { separarContasDoMes, type ContaDoMes } from '../../utils/historicoContas'
+import SeletorMes, { nomeDoMes } from '../../components/ui/SeletorMes'
+import VariacaoSelo from '../../components/contas/VariacaoSelo'
 
 // Os vencimentos existem até 12 meses à frente; dá para olhar o que vem.
 const MESES_A_FRENTE = 11
-
-const nomeDoMes = (mes: string, pattern = "MMMM 'de' yyyy") =>
-  formatDate(`${mes}-01`, pattern).replace(/^./, (c) => c.toUpperCase())
 
 const LinhaConta: React.FC<{ conta: ContaDoMes }> = ({ conta }) => {
   const categorias = useCategorias()
@@ -26,11 +25,14 @@ const LinhaConta: React.FC<{ conta: ContaDoMes }> = ({ conta }) => {
       : `Vence ${formatDate(conta.due_date, 'dd/MM')}`
   return (
     <li className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center flex-shrink-0">
-        <span className="material-symbols-outlined text-lg" style={{ color: categoryColor(conta.category) }}>{info.icone}</span>
+      <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
+        <span aria-hidden="true" className="material-symbols-outlined text-lg">{info.icone}</span>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-on-surface truncate">{conta.bill_name}</p>
+        <p className="flex items-center gap-1.5 text-sm font-medium text-on-surface">
+          <span className="truncate">{conta.bill_name}</span>
+          {conta.variacao && <VariacaoSelo variacao={conta.variacao} />}
+        </p>
         <p className={`text-xs ${conta.situacao === 'atrasada' ? 'text-error' : 'text-on-surface-variant'}`}>
           {info.nome} · {detalhe}
         </p>
@@ -73,28 +75,13 @@ const ContasHistorico: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-center gap-1">
-        <button
-          onClick={() => setMes(somarMeses(mes, -1))}
-          className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant cursor-pointer"
-          aria-label="Mês anterior"
-        >
-          <span className="material-symbols-outlined">chevron_left</span>
-        </button>
-        <span className="text-sm font-semibold text-on-surface min-w-[160px] text-center">{nomeDoMes(mes)}</span>
-        <button
-          onClick={() => setMes(somarMeses(mes, 1))}
-          disabled={mes >= somarMeses(mesAtual, MESES_A_FRENTE)}
-          className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant disabled:opacity-30 cursor-pointer disabled:cursor-default"
-          aria-label="Próximo mês"
-        >
-          <span className="material-symbols-outlined">chevron_right</span>
-        </button>
+      <div className="flex justify-center">
+        <SeletorMes mes={mes} onChange={setMes} ate={somarMeses(mesAtual, MESES_A_FRENTE)} />
       </div>
 
       {erro ? (
         <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-error">error</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
           <p className="text-sm text-on-surface flex-1">Não foi possível carregar o mês.</p>
           <button onClick={() => carregarMes(mes)} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
         </div>

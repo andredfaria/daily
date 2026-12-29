@@ -1,4 +1,5 @@
 import type { AssetKind } from './assetMath'
+import { diaDaSemana, instanteSP, relogioSP, somarDias } from './datas'
 import {
   BrapiToken,
   fetchBrapiQuote,
@@ -41,6 +42,22 @@ export interface ResultadoCotacao {
 
 const CACHE_TTL_MS = 10 * 60 * 1000
 
+// A brapi gratuita dá 1.000 requisições por mês e só renova o dado a cada 30
+// min: perguntar antes disso gasta cota para receber o mesmo preço.
+const B3_TTL_MS = 30 * 60 * 1000
+const ABERTURA = '10:00'
+const FECHAMENTO = '19:00' // o after-market termina antes, e o dado chega com atraso
+
+/** Até quando vale a cotação da B3 buscada agora: 30 min no pregão; fora dele, até a próxima abertura. */
+export function validadeB3(agora: Date): number {
+  const { data, hora } = relogioSP(agora)
+  const temPregao = (d: string) => diaDaSemana(d) >= 1 && diaDaSemana(d) <= 5
+  if (temPregao(data) && hora >= ABERTURA && hora < FECHAMENTO) return agora.getTime() + B3_TTL_MS
+  let dia = hora < ABERTURA ? data : somarDias(data, 1)
+  while (!temPregao(dia)) dia = somarDias(dia, 1)
+  return instanteSP(dia, ABERTURA).getTime()
+}
+
 // Falha (rede, ticker sem cotação) também entra em cache, mas com TTL bem menor
 // que o de sucesso: sem BRAPI_TOKEN todo ticker fora dos 4 livres falha sempre,
 // e sem cache negativo cada GET /api/assets bateria de novo em todos eles (10s de
@@ -57,8 +74,12 @@ const cache = new Map<
   { quote: Quote | null; motivo?: MotivoIndisponivel; expiresAt: number }
 >()
 
+// Duas telas pedindo o mesmo ticker ao mesmo tempo dividem a mesma consulta.
+const emAndamento = new Map<string, Promise<ResultadoCotacao>>()
+
 export function clearQuoteCache(): void {
   cache.clear()
+  emAndamento.clear()
   // O molho dos tokens é o mesmo estado em memória — reset limpa os dois.
   limparMolhoDeTokens()
 }
@@ -148,15 +169,22 @@ async function obterCotacao(ticker: string, kind: AssetKind): Promise<ResultadoC
     return { quote: cached.quote, motivo: cached.motivo }
   }
 
-  // Falha nunca sobe: o tick do scheduler precisa continuar.
-  const resultado = kind === 'crypto' ? await buscarCripto(symbol) : await buscarNaBrapi(symbol)
+  const jaPedida = emAndamento.get(cacheKey)
+  if (jaPedida) return jaPedida
 
-  cache.set(cacheKey, {
-    quote: resultado.quote,
-    motivo: resultado.motivo,
-    expiresAt: Date.now() + (resultado.quote ? CACHE_TTL_MS : NEGATIVE_CACHE_TTL_MS),
-  })
-  return resultado
+  // Falha nunca sobe: o tick do scheduler precisa continuar.
+  const consulta = (kind === 'crypto' ? buscarCripto(symbol) : buscarNaBrapi(symbol)).then((resultado) => {
+    const agora = Date.now()
+    const validade = kind === 'crypto' ? agora + CACHE_TTL_MS : validadeB3(new Date(agora))
+    cache.set(cacheKey, {
+      quote: resultado.quote,
+      motivo: resultado.motivo,
+      expiresAt: resultado.quote ? validade : agora + NEGATIVE_CACHE_TTL_MS,
+    })
+    return resultado
+  }).finally(() => emAndamento.delete(cacheKey))
+  emAndamento.set(cacheKey, consulta)
+  return consulta
 }
 
 export async function fetchQuote(ticker: string, kind: AssetKind): Promise<Quote | null> {

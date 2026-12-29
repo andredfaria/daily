@@ -8,6 +8,8 @@ export interface CreateAssetPayload {
   avg_price?: number
   target_price?: number | null
   stop_price?: number | null
+  /** Desde quando a posição informada vale (AAAA-MM-DD); sem ela, hoje. */
+  since?: string
 }
 
 // Ticker e tipo entram aqui: o backend aceita renomear o ativo no lugar de
@@ -47,7 +49,8 @@ export const assetsApi = {
     return res.data
   },
 
-  delete: async (id: string): Promise<void> => {
-    await client.delete(`/assets/${id}`)
+  /** Vendas e proventos ficam no relatório de imposto, a menos de `apagarHistorico`. */
+  delete: async (id: string, apagarHistorico = false): Promise<void> => {
+    await client.delete(`/assets/${id}`, { params: apagarHistorico ? { historico: 'apagar' } : undefined })
   },
 }

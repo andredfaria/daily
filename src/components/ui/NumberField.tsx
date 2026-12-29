@@ -275,14 +275,14 @@ const NumberField: React.FC<NumberFieldProps> = ({
               temValor ? 'cursor-pointer opacity-100' : 'pointer-events-none opacity-0'
             }`}
           >
-            <span className="material-symbols-outlined text-lg">close</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
           </button>
         )}
       </div>
 
       {error ? (
         <p id={errorId} role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-          <span className="material-symbols-outlined text-base">error</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
           {error}
         </p>
       ) : (

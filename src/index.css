@@ -62,6 +62,13 @@
     padding: 0;
   }
 
+  /* Um contorno só para o teclado, da cor da marca: o do navegador muda de um
+     para outro e some em parte dos fundos escuros. */
+  :focus-visible {
+    outline: 2px solid #c0c1ff;
+    outline-offset: 2px;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -133,15 +140,15 @@
   }
 
   .btn-primary {
-    @apply flex items-center gap-2 px-4 py-2.5 bg-primary text-on-primary-fixed rounded-xl font-semibold text-sm transition-all duration-200 hover:brightness-110 active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 bg-primary text-on-primary-fixed rounded-xl font-semibold text-sm transition-all duration-200 hover:brightness-110 active:scale-95;
   }
 
   .btn-ghost {
-    @apply flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95;
   }
 
   .btn-danger {
-    @apply flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 bg-error-container text-on-error-container hover:brightness-110 active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 bg-error-container text-on-error-container hover:brightness-110 active:scale-95;
   }
 
   /* Base de todo campo do app (texto, número, data, select, textarea).
@@ -170,6 +177,18 @@
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+/* Quem pede menos movimento no sistema não vê entrada, brilho nem transição. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

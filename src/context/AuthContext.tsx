@@ -1,79 +1,77 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import client, { TOKEN_KEY } from '../api/client'
+import axios from 'axios'
+import client from '../api/client'
 import type { User } from '../types'
 
 interface AuthContextValue {
   user: User | null
-  token: string | null
   isLoading: boolean
   isAuthenticated: boolean
-  login: (token: string, user: User) => void
-  logout: () => void
+  /** O servidor não respondeu na abertura: não dá para saber se há sessão. */
+  semConexao: boolean
+  tentarDeNovo: () => void
+  login: (user: User) => void
+  /** Rejeita se o servidor não respondeu: sem ele o cookie não é apagado e a sessão continua. */
+  logout: () => Promise<void>
   refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/** Onde o token ficava antes do cookie; o app já se chamou BillSync. */
+const TOKENS_ANTIGOS = ['rotina_token', 'billsync_token']
+
+const statusDe = (err: unknown): number | undefined => (axios.isAxiosError(err) ? err.response?.status : undefined)
+
+/** Quem entrou antes do cookie não precisa pedir código de novo: o token vira cookie e sai do navegador. */
+async function trocarTokenAntigo(): Promise<void> {
+  const token = TOKENS_ANTIGOS.map((chave) => localStorage.getItem(chave)).find(Boolean)
+  if (!token) return
+  try {
+    await client.post('/auth/cookie', undefined, { headers: { Authorization: `Bearer ${token}` } })
+  } catch (err) {
+    // 401 é token vencido: nada a trocar. Sem rede, fica para a próxima abertura.
+    if (statusDe(err) !== 401) throw err
+  }
+  TOKENS_ANTIGOS.forEach((chave) => localStorage.removeItem(chave))
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
-  const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [semConexao, setSemConexao] = useState(false)
 
-  useEffect(() => {
-    const stored = localStorage.getItem(TOKEN_KEY)
-    if (!stored) {
+  const abrir = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      await trocarTokenAntigo()
+      const { data } = await client.get<User>('/auth/me')
+      setUser(data)
+      setSemConexao(false)
+    } catch (err) {
+      setUser(null)
+      setSemConexao(statusDe(err) !== 401)
+    } finally {
       setIsLoading(false)
-      return
     }
-    // Token de antes das sessões (JWT de 30 dias, três partes com ponto): troca
-    // por uma sessão de dispositivo antes de qualquer outra chamada, que já não
-    // aceita JWT.
-    const upgrade = stored.split('.').length === 3
-      ? client
-          .post<{ token: string }>('/auth/upgrade-session', null, { headers: { Authorization: `Bearer ${stored}` } })
-          .then((res) => {
-            localStorage.setItem(TOKEN_KEY, res.data.token)
-            return res.data.token
-          })
-      : Promise.resolve(stored)
-
-    upgrade
-      .then((sessionToken) => {
-        setToken(sessionToken)
-        return client.get('/auth/me', { headers: { Authorization: `Bearer ${sessionToken}` } })
-      })
-      .then((res) => {
-        setUser(res.data)
-      })
-      .catch(() => {
-        localStorage.removeItem(TOKEN_KEY)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
   }, [])
 
-  const login = useCallback((newToken: string, newUser: User) => {
-    localStorage.setItem(TOKEN_KEY, newToken)
-    setToken(newToken)
-    setUser(newUser)
-  }, [])
+  useEffect(() => { void abrir() }, [abrir])
 
-  const logout = useCallback(() => {
-    // Encerra no servidor também: apagar só do navegador deixava o token válido.
-    // Sem esperar a resposta — sair não pode travar por falha de rede.
-    // Header explícito: o interceptor roda depois do removeItem abaixo.
-    const current = localStorage.getItem(TOKEN_KEY)
-    if (current) {
-      client.post('/auth/logout', null, { headers: { Authorization: `Bearer ${current}` } }).catch(() => {})
+  const login = useCallback((novo: User) => setUser(novo), [])
+
+  const logout = useCallback(async () => {
+    try {
+      await client.post('/auth/logout')
+    } catch (err) {
+      if (statusDe(err) !== 401) throw err
     }
-    localStorage.removeItem(TOKEN_KEY)
-    setToken(null)
-    setUser(null)
+    // Recarrega a página: nada desta conta pode ficar na memória para quem entrar depois.
+    window.location.href = '/login'
   }, [])
 
   const refreshUser = useCallback(async () => {
-    const res = await client.get('/auth/me')
+    const res = await client.get<User>('/auth/me')
     setUser(res.data)
   }, [])
 
@@ -81,9 +79,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
-        token,
         isLoading,
         isAuthenticated: !!user,
+        semConexao,
+        tentarDeNovo: abrir,
         login,
         logout,
         refreshUser,

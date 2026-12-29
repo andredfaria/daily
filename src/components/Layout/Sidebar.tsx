@@ -1,18 +1,23 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useSair } from '../../hooks/useSair'
 
 // mobile: onde o item fica no celular. 'barra' = barra inferior (no máximo 4 itens,
-// rótulo inteiro); 'topo' = atalho de ícone no canto direito do cabeçalho.
+// rótulo inteiro); 'topo' = atalho de ícone no canto direito do cabeçalho;
+// 'mais' = lista que abre pelo ícone Mais do cabeçalho (MenuMais).
 // No desktop a Sidebar mostra todos, nessa ordem.
-export type NavItem = { path: string; label: string; icon: string; exact?: boolean; mobile: 'barra' | 'topo' }
+export type NavItem = { path: string; label: string; icon: string; exact?: boolean; mobile: 'barra' | 'topo' | 'mais' }
 
 const navItems: NavItem[] = [
   { path: '/', label: 'Home', icon: 'home', exact: true, mobile: 'barra' },
   { path: '/contas', label: 'Contas', icon: 'receipt_long', mobile: 'barra' },
   { path: '/gastos', label: 'Gastos', icon: 'payments', mobile: 'barra' },
+  { path: '/planejamento', label: 'Planejamento', icon: 'savings', mobile: 'mais' },
   { path: '/ativos', label: 'Ativos', icon: 'trending_up', mobile: 'topo' },
   { path: '/checklists', label: 'Checklists', icon: 'checklist', mobile: 'barra' },
+  { path: '/lembretes', label: 'Lembretes', icon: 'alarm', mobile: 'mais' },
+  { path: '/diario', label: 'Diário', icon: 'auto_stories', mobile: 'mais' },
   { path: '/notificacoes', label: 'Notificações', icon: 'notifications', mobile: 'topo' },
   { path: '/configuracoes', label: 'Configurações', icon: 'settings', mobile: 'topo' },
 ]
@@ -28,21 +33,21 @@ export const useNavItems = (): NavItem[] => {
 export { navItems }
 
 const Sidebar: React.FC = () => {
-  const { logout } = useAuth()
+  const { sair, saindo } = useSair()
   const items = useNavItems()
 
   return (
-    <aside className="hidden md:flex fixed left-0 top-0 h-screen w-[220px] bg-surface-container-lowest border-r border-outline-variant/50 flex-col z-40">
+    <aside className="hidden md:flex fixed left-[env(safe-area-inset-left)] top-0 h-dvh w-[220px] bg-surface-container-lowest border-r border-outline-variant/50 flex-col z-40">
       {/* Logo */}
       <div className="px-5 py-5 border-b border-outline-variant/30">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="material-symbols-outlined text-on-primary-fixed text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
+            <span aria-hidden="true" className="material-symbols-outlined text-on-primary-fixed text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
               event_repeat
             </span>
           </div>
           <div>
-            <h1 className="text-sm font-bold text-on-surface leading-none">Rotina</h1>
+            <p className="text-sm font-bold text-on-surface leading-none">Rotina</p>
             <p className="text-[10px] text-on-surface-variant mt-0.5">Gestão do Dia a Dia</p>
           </div>
         </div>
@@ -59,7 +64,7 @@ const Sidebar: React.FC = () => {
               `nav-link ${isActive ? 'active' : ''}`
             }
           >
-            <span className="material-symbols-outlined text-xl">{item.icon}</span>
+            <span className="material-symbols-outlined text-xl" aria-hidden="true">{item.icon}</span>
             {item.label}
           </NavLink>
         ))}
@@ -68,11 +73,12 @@ const Sidebar: React.FC = () => {
       {/* Logout */}
       <div className="px-3 py-4 border-t border-outline-variant/30">
         <button
-          onClick={logout}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
+          onClick={sair}
+          disabled={saindo}
+          className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
         >
-          <span className="material-symbols-outlined text-lg">logout</span>
-          Sair
+          <span className="material-symbols-outlined text-lg" aria-hidden="true">logout</span>
+          {saindo ? 'Saindo...' : 'Sair'}
         </button>
       </div>
     </aside>

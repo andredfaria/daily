@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { billsApi, type CreatePaymentMethodPayload } from '../api/bills'
-import type { PaymentMethod, PixKeyType, RecurrenceType } from '../types'
+import { grupoApi } from '../api/grupo'
+import type { Grupo, PaymentMethod, PixKeyType, RecurrenceType } from '../types'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import NumberField from '../components/ui/NumberField'
 import { formatNumericInput, parseNumericInput } from '../utils/numberInput'
-import { formatBRL, formatDate, getBillIcon } from '../utils/format'
+import { erroDaApi } from '../utils/erros'
+import { enumerar, formatBRL, formatDate, getBillIcon } from '../utils/format'
 import { useCategorias } from '../hooks/useCategorias'
 import { infoCategoria } from '../utils/categoriasGasto'
+import Interruptor from '../components/ui/Interruptor'
 import Select from '../components/ui/Select'
 
 // --- Types ---
@@ -168,38 +172,6 @@ const Opcao: React.FC<{ ativa: boolean; onClick: () => void; children: React.Rea
   </button>
 )
 
-interface InterruptorProps {
-  id: string
-  ligado: boolean
-  onChange: (v: boolean) => void
-  rotulo: string
-  descricao: string
-}
-
-const Interruptor: React.FC<InterruptorProps> = ({ id, ligado, onChange, rotulo, descricao }) => (
-  <div className="flex items-center justify-between gap-4">
-    <div>
-      <p id={id} className="text-sm font-medium text-on-surface">{rotulo}</p>
-      <p className="text-xs text-on-surface-variant">{descricao}</p>
-    </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ligado}
-      aria-labelledby={id}
-      onClick={() => onChange(!ligado)}
-      className="relative flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    >
-      <span className={`h-7 w-12 rounded-full transition-colors duration-200 ${ligado ? 'bg-tertiary' : 'bg-outline/40'}`} />
-      <span
-        className={`absolute left-1/2 top-1/2 -ml-2.5 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-transform duration-200 ${
-          ligado ? 'translate-x-[10px]' : '-translate-x-[10px]'
-        }`}
-      />
-    </button>
-  </div>
-)
-
 // --- Payment Method Card ---
 interface PaymentMethodCardProps {
   method: PaymentMethodDraft
@@ -242,7 +214,7 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
             aria-label={`Remover ${nomeCompleto}`}
             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-error/15 hover:text-error"
           >
-            <span className="material-symbols-outlined text-lg">delete</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">delete</span>
           </button>
         </div>
       </div>
@@ -326,6 +298,7 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
 const BillForm: React.FC = () => {
   const { id } = useParams<{ id?: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { success, error: showError } = useToast()
   const categorias = useCategorias()
   const isEdit = !!id
@@ -343,8 +316,11 @@ const BillForm: React.FC = () => {
   const [dueDate, setDueDate] = useState('')
   const [parcelado, setParcelado] = useState(false)
   const [parcelas, setParcelas] = useState('')
-  const [daysBeforeAlert, setDaysBeforeAlert] = useState(3)
+  const [daysBeforeAlert, setDaysBeforeAlert] = useState(user?.default_days_before_alert ?? 3)
   const [isActive, setIsActive] = useState(true)
+  // Só com quem a pessoa divide contas; sem grupo, a opção não aparece.
+  const [grupo, setGrupo] = useState<Grupo | null>(null)
+  const [compartilhada, setCompartilhada] = useState(false)
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodDraft[]>([])
   const [errors, setErrors] = useState<FormErrors>({})
   const [loading, setLoading] = useState(false)
@@ -372,6 +348,7 @@ const BillForm: React.FC = () => {
       setParcelas(bill.installments != null ? String(bill.installments) : '')
       setDaysBeforeAlert(bill.days_before_alert)
       setIsActive(bill.is_active)
+      setCompartilhada(bill.shared)
 
       if (bill.payment_methods && bill.payment_methods.length > 0) {
         setOriginalMethods(bill.payment_methods)
@@ -384,7 +361,7 @@ const BillForm: React.FC = () => {
             pix_key: m.pix_key ?? '',
             pix_beneficiary: m.pix_beneficiary ?? '',
             boleto_code: m.boleto_code ?? '',
-            is_primary: m.is_primary,
+            is_primary: !!m.is_primary,
           })),
         )
       }
@@ -399,6 +376,7 @@ const BillForm: React.FC = () => {
   useEffect(() => {
     if (isEdit) loadBill()
   }, [isEdit, loadBill])
+  useEffect(() => { grupoApi.ver().then(setGrupo).catch(() => {}) }, [])
 
   const limparErro = (campo: keyof FormErrors) =>
     setErrors((prev) => (prev[campo] ? { ...prev, [campo]: undefined } : prev))
@@ -491,6 +469,7 @@ const BillForm: React.FC = () => {
         installments: recurrenceType !== 'once' && parcelado ? parseNumericInput(parcelas) : null,
         days_before_alert: daysBeforeAlert,
         is_active: isActive,
+        ...(grupo && { shared: compartilhada }),
       }
 
       const salva = isEdit && id ? await billsApi.update(id, payload) : await billsApi.create(payload)
@@ -498,8 +477,8 @@ const BillForm: React.FC = () => {
 
       success(isEdit ? 'Conta atualizada.' : 'Conta criada.')
       navigate('/contas')
-    } catch {
-      showError('Erro ao salvar conta. Tente novamente.')
+    } catch (err) {
+      showError(erroDaApi(err, 'Erro ao salvar conta. Tente novamente.'))
     } finally {
       setLoading(false)
     }
@@ -526,6 +505,7 @@ const BillForm: React.FC = () => {
   const categoriaAtual = category ? infoCategoria(category, categorias) : null
   const valorNumero = parseNumericInput(amount)
   const metodosOk = paymentMethods.filter(preenchido)
+  const outros = enumerar(grupo?.pessoas.filter((p) => !p.eu).map((p) => p.nome) ?? [])
   const lembrete = !isActive
     ? 'Sem lembrete (conta pausada)'
     : daysBeforeAlert === 0
@@ -556,11 +536,11 @@ const BillForm: React.FC = () => {
           aria-label="Voltar para contas"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
         >
-          <span className="material-symbols-outlined">arrow_back</span>
+          <span aria-hidden="true" className="material-symbols-outlined">arrow_back</span>
         </Link>
         <div className="min-w-0">
           <p className="text-xs text-on-surface-variant">Contas</p>
-          <h1 className="truncate text-xl font-semibold text-on-surface">{isEdit ? 'Editar conta' : 'Nova conta'}</h1>
+          <h2 className="truncate text-xl font-semibold text-on-surface">{isEdit ? 'Editar conta' : 'Nova conta'}</h2>
         </div>
       </div>
 
@@ -587,16 +567,16 @@ const BillForm: React.FC = () => {
               />
               {errors.name && (
                 <p id="conta-nome-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span className="material-symbols-outlined text-base">error</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
                   {errors.name}
                 </p>
               )}
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
                 <p id="conta-categoria" className="label mb-0">Categoria</p>
-                <Link to="/gastos" className="text-xs font-medium text-primary hover:underline">
+                <Link to="/gastos" className="inline-flex items-center min-h-[44px] -my-3.5 text-xs font-medium text-primary hover:underline">
                   Gerenciar em Gastos
                 </Link>
               </div>
@@ -652,7 +632,7 @@ const BillForm: React.FC = () => {
               ].map((o) => (
                 <Opcao key={o.label} ativa={isFixed === o.fixa} onClick={() => setIsFixed(o.fixa)} className="flex-col !gap-0 py-2">
                   <span className="font-semibold">{o.label}</span>
-                  <span className="text-[11px] font-normal opacity-80">{o.dica}</span>
+                  <span className="text-[11px] font-normal">{o.dica}</span>
                 </Opcao>
               ))}
             </div>
@@ -710,7 +690,7 @@ const BillForm: React.FC = () => {
             {POR_DIA_DA_SEMANA.includes(recurrenceType) && (
               <div>
                 <p id="conta-dia-semana" className="label">Dia da semana</p>
-                <div role="radiogroup" aria-labelledby="conta-dia-semana" className="grid grid-cols-7 gap-1.5">
+                <div role="radiogroup" aria-labelledby="conta-dia-semana" className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
                   {WEEKDAYS.map((day, idx) => (
                     <Opcao key={day} ativa={dayOfWeek === idx} onClick={() => setDayOfWeek(idx)} className="px-0">
                       <span aria-hidden="true">{day}</span>
@@ -739,7 +719,7 @@ const BillForm: React.FC = () => {
                 />
                 {errors.due_date && (
                   <p id="conta-vencimento-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                    <span className="material-symbols-outlined text-base">error</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
                     {errors.due_date}
                   </p>
                 )}
@@ -796,7 +776,7 @@ const BillForm: React.FC = () => {
                     onClick={() => setDaysBeforeAlert((v) => Math.max(0, v - 1))}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-l-xl text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <span className="material-symbols-outlined text-lg">remove</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-lg">remove</span>
                   </button>
                   <span aria-live="polite" className="w-10 text-center text-base font-semibold tabular-nums text-on-surface">
                     {daysBeforeAlert}
@@ -808,7 +788,7 @@ const BillForm: React.FC = () => {
                     onClick={() => setDaysBeforeAlert((v) => Math.min(30, v + 1))}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-r-xl text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <span className="material-symbols-outlined text-lg">add</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
                   </button>
                 </div>
                 <span className="text-sm text-on-surface-variant">
@@ -910,13 +890,23 @@ const BillForm: React.FC = () => {
 
             <div className="border-t border-outline-variant/30 pt-4">
               <Interruptor
-                id="conta-ativa"
                 ligado={isActive}
                 onChange={setIsActive}
                 rotulo="Conta ativa"
                 descricao={isActive ? 'Gera vencimentos e lembretes' : 'Pausada: não gera lembretes'}
               />
             </div>
+
+            {grupo && (
+              <div className="border-t border-outline-variant/30 pt-4">
+                <Interruptor
+                  ligado={compartilhada}
+                  onChange={setCompartilhada}
+                  rotulo={outros ? `Compartilhar com ${outros}` : 'Compartilhar com quem aceitar o convite'}
+                  descricao={compartilhada ? 'Todos veem, recebem o lembrete e podem pagar' : 'Só você vê esta conta'}
+                />
+              </div>
+            )}
 
             <div className="hidden flex-col gap-2 lg:flex">
               {botaoSalvar('w-full')}

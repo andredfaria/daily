@@ -1,303 +1,163 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
 import client from '../api/client'
 import { wahaApi } from '../api/waha'
+import TrocarNumero from '../components/conta/TrocarNumero'
+import SeletorCategoria from '../components/contas/SeletorCategoria'
 import NumberField from '../components/ui/NumberField'
-import { parseNumericInput } from '../utils/numberInput'
+import { useAuth } from '../context/AuthContext'
 import { useCategorias } from '../hooks/useCategorias'
-import Select from '../components/ui/Select'
+import { erroDaApi } from '../utils/erros'
+import { parseNumericInput } from '../utils/numberInput'
+import { exibirTelefone } from '../utils/telefone'
 
-type Step = 0 | 1 | 2 | 3
+const PASSOS = ['seu WhatsApp', 'sua primeira conta'] as const
 
+/** Primeiro acesso: confirma o número que recebe os lembretes e cadastra a primeira conta. */
 const Onboarding: React.FC = () => {
   const navigate = useNavigate()
-  const { refreshUser } = useAuth()
+  const { user, refreshUser } = useAuth()
   const categorias = useCategorias()
 
-  const [step, setStep] = useState<Step>(0)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [passo, setPasso] = useState<0 | 1>(0)
+  const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
-  // Passo 1 — primeira conta
-  const [name, setName] = useState('')
-  const [amount, setAmount] = useState('')
-  const [dayOfMonth, setDayOfMonth] = useState('')
-  const [category, setCategory] = useState('casa')
-  const [billCreated, setBillCreated] = useState(false)
+  const [trocando, setTrocando] = useState(false)
+  const [conectado, setConectado] = useState<boolean | null>(null)
+  const [testando, setTestando] = useState(false)
+  const [teste, setTeste] = useState<{ ok: boolean; texto: string } | null>(null)
 
-  // Passo 2 — WhatsApp
-  const [waStatus, setWaStatus] = useState<'loading' | 'connected' | 'disconnected'>('loading')
-  const [testResult, setTestResult] = useState<string | null>(null)
-  const [testing, setTesting] = useState(false)
+  const [nome, setNome] = useState('')
+  const [valor, setValor] = useState('')
+  const [dia, setDia] = useState('')
+  const [categoria, setCategoria] = useState('casa')
 
   useEffect(() => {
-    if (step !== 2) return
-    setWaStatus('loading')
-    wahaApi
-      .getStatus()
-      .then((s) => setWaStatus(s.connected ? 'connected' : 'disconnected'))
-      .catch(() => setWaStatus('disconnected'))
-  }, [step])
+    wahaApi.getStatus().then((s) => setConectado(s.connected)).catch(() => setConectado(false))
+  }, [])
 
-  const finish = async () => {
-    setSaving(true)
-    setError('')
+  const concluir = async () => {
+    setSalvando(true)
+    setErro('')
     try {
       await client.patch('/users/me', { onboarding_completed: true })
       await refreshUser()
-      navigate('/')
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Erro ao concluir')
-      setSaving(false)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setErro(erroDaApi(err, 'Não foi possível concluir. Tente de novo.'))
+      setSalvando(false)
     }
   }
 
-  const handleCreateBill = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    const value = parseNumericInput(amount)
-    const day = parseNumericInput(dayOfMonth)
-    if (!name.trim()) return setError('Informe o nome da conta')
-    if (value === null || value <= 0) return setError('Informe um valor maior que zero')
-    if (day === null || day < 1 || day > 31) return setError('Dia de vencimento entre 1 e 31')
+  const testar = async () => {
+    setTestando(true)
+    setTeste(null)
+    try {
+      const r = await wahaApi.sendTest()
+      setTeste(r.ok
+        ? { ok: true, texto: 'Mensagem enviada. Confira seu WhatsApp.' }
+        : { ok: false, texto: r.error || 'A mensagem não saiu. Tente de novo.' })
+    } catch (err) {
+      setTeste({ ok: false, texto: erroDaApi(err, 'A mensagem não saiu. Tente de novo.') })
+    } finally {
+      setTestando(false)
+    }
+  }
 
-    setSaving(true)
+  const criarConta = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const quanto = parseNumericInput(valor)
+    const vence = parseNumericInput(dia)
+    if (!nome.trim()) return setErro('Informe o nome da conta.')
+    if (quanto === null || quanto <= 0) return setErro('Informe um valor maior que zero.')
+    if (vence === null || vence < 1 || vence > 31) return setErro('O dia do vencimento vai de 1 a 31.')
+
+    setErro('')
+    setSalvando(true)
     try {
       await client.post('/bills', {
-        name: name.trim(),
-        category,
-        amount: value,
+        name: nome.trim(),
+        category: categoria,
+        amount: quanto,
         recurrence_type: 'monthly',
-        recurrence_day_of_month: day,
+        recurrence_day_of_month: vence,
         is_active: true,
       })
-      setBillCreated(true)
-      setStep(2)
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Erro ao criar conta')
-    } finally {
-      setSaving(false)
+    } catch (err) {
+      setErro(erroDaApi(err, 'Não foi possível criar a conta.'))
+      setSalvando(false)
+      return
     }
-  }
-
-  const handleTest = async () => {
-    setTesting(true)
-    setTestResult(null)
-    try {
-      const res = await wahaApi.sendTest()
-      setTestResult(
-        res.ok
-          ? '✅ Mensagem de teste enviada! Confira seu WhatsApp.'
-          : res.error || 'Falha no envio',
-      )
-    } catch (err: any) {
-      setTestResult(err.response?.data?.error || 'Falha ao enviar teste')
-    } finally {
-      setTesting(false)
-    }
+    await concluir()
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-background px-4 py-8">
+    <main className="min-h-dvh flex items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-sm">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-surface-container-high mb-4">
-            <span className="material-symbols-outlined text-primary text-3xl">account_balance_wallet</span>
+        <header className="text-center mb-6">
+          <span className="material-symbols-outlined text-4xl text-primary" aria-hidden="true">event_repeat</span>
+          <h1 className="mt-2 text-2xl font-semibold text-on-surface">Bem-vindo ao Rotina</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">Passo {passo + 1} de {PASSOS.length}: {PASSOS[passo]}</p>
+          <div className="mt-4 flex justify-center gap-2" aria-hidden="true">
+            {PASSOS.map((p, i) => (
+              <span key={p} className={`h-1.5 w-8 rounded-full ${i <= passo ? 'bg-primary' : 'bg-outline-variant'}`} />
+            ))}
           </div>
-          <h1 className="text-2xl font-semibold text-on-surface">Bem-vindo ao Rotina</h1>
-        </div>
+        </header>
 
-        {/* Indicador de passos */}
-        <div className="flex items-center justify-center gap-2 mb-6">
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                step >= s ? 'bg-primary w-8' : 'bg-outline-variant w-4'
-              }`}
-            />
-          ))}
-        </div>
+        <section className="rounded-3xl bg-surface-container p-6" aria-label={PASSOS[passo]}>
+          {erro && <p role="alert" className="mb-4 rounded-xl bg-error/15 px-3 py-2.5 text-sm text-error">{erro}</p>}
 
-        <div className="bg-surface-container rounded-3xl p-6 shadow-xl">
-          {error && (
-            <div className="mb-4 p-3 rounded-xl bg-error/10 text-error text-sm">{error}</div>
-          )}
-
-          {/* Passo 0 — boas-vindas */}
-          {step === 0 && (
-            <div className="space-y-5 text-center">
-              <p className="text-on-surface-variant text-sm">
-                Vamos configurar sua conta em 3 passos rápidos: cadastrar sua primeira conta,
-                conferir o WhatsApp e testar um lembrete.
-              </p>
-              <button
-                onClick={() => setStep(1)}
-                className="w-full py-3 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary/90 transition-colors"
-              >
-                Começar
-              </button>
-              <button
-                onClick={finish}
-                disabled={saving}
-                className="w-full py-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
-              >
-                Pular configuração
-              </button>
-            </div>
-          )}
-
-          {/* Passo 1 — primeira conta */}
-          {step === 1 && (
-            <form onSubmit={handleCreateBill} className="space-y-4">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="material-symbols-outlined text-primary">receipt_long</span>
-                <h2 className="text-lg font-medium text-on-surface">Sua primeira conta</h2>
+          {passo === 0 ? (
+            <div className="space-y-4">
+              <p className="text-sm text-on-surface-variant">Os lembretes chegam neste número, o mesmo que você usa para entrar.</p>
+              <div className="rounded-xl bg-surface-container-high px-4 py-2 flex items-center justify-between gap-2">
+                <span className="text-base font-medium text-on-surface tabular-nums">{exibirTelefone(user?.whatsapp_number)}</span>
+                <button onClick={() => setTrocando(true)} className="btn-ghost min-h-[44px] -mr-2 text-primary">Trocar</button>
               </div>
+
+              <button
+                onClick={testar}
+                disabled={testando || conectado === false}
+                className="btn-ghost min-h-[44px] w-full justify-center border border-outline-variant/50 disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">send</span>
+                {testando ? 'Enviando...' : 'Mandar mensagem de teste'}
+              </button>
+              {conectado === false && (
+                <p className="text-sm text-warning">O WhatsApp do Rotina está fora do ar. Você pode seguir e testar depois, em Configurações.</p>
+              )}
+              {teste && <p role="status" className={`text-sm ${teste.ok ? 'text-tertiary' : 'text-error'}`}>{teste.texto}</p>}
+
+              <button onClick={() => { setErro(''); setPasso(1) }} className="btn-primary min-h-[48px] w-full justify-center">Continuar</button>
+            </div>
+          ) : (
+            <form onSubmit={criarConta} className="space-y-4" noValidate>
+              <p className="text-sm text-on-surface-variant">Cadastre uma conta que vence todo mês. O Rotina avisa antes do vencimento.</p>
               <div>
-                <label htmlFor="onb-nome" className="label">Nome <span className="text-error">*</span></label>
-                <input
-                  id="onb-nome"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex.: Aluguel, Netflix, Energia"
-                  className="input-field bg-surface-container-high"
-                  aria-required="true"
-                />
+                <label htmlFor="onb-nome" className="label">Nome</label>
+                <input id="onb-nome" type="text" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Aluguel" className="input-field" />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <NumberField
-                  label="Valor"
-                  required
-                  mode="currency"
-                  min={0}
-                  prefix="R$"
-                  placeholder="0,00"
-                  inputClassName="bg-surface-container-high"
-                  value={amount}
-                  onChange={setAmount}
-                />
-                <NumberField
-                  label="Vence dia"
-                  required
-                  mode="integer"
-                  min={1}
-                  max={31}
-                  placeholder="10"
-                  inputClassName="bg-surface-container-high"
-                  value={dayOfMonth}
-                  onChange={setDayOfMonth}
-                />
+                <NumberField label="Valor" mode="currency" min={0} prefix="R$" placeholder="0,00" value={valor} onChange={setValor} />
+                <NumberField label="Vence dia" mode="integer" min={1} max={31} placeholder="10" value={dia} onChange={setDia} />
               </div>
-              <div>
-                <label htmlFor="onb-categoria" className="label">Categoria</label>
-                <Select
-                  id="onb-categoria"
-                  value={category}
-                  onChange={setCategory}
-                  options={categorias.filter((c) => !c.oculta).map((c) => ({ value: c.key, label: c.nome, icon: c.icone }))}
-                />
-              </div>
-              <p className="text-xs text-on-surface-variant">Recorrência mensal. Você poderá ajustar depois.</p>
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full py-3 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {saving ? 'Salvando...' : 'Criar e continuar'}
+              <SeletorCategoria id="onb-categoria" categorias={categorias} valor={categoria} onChange={setCategoria} />
+              <button type="submit" disabled={salvando} className="btn-primary min-h-[48px] w-full justify-center disabled:opacity-50">
+                {salvando ? 'Salvando...' : 'Criar conta e começar'}
               </button>
             </form>
           )}
+        </section>
 
-          {/* Passo 2 — WhatsApp */}
-          {step === 2 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="material-symbols-outlined text-primary">chat</span>
-                <h2 className="text-lg font-medium text-on-surface">Seu WhatsApp</h2>
-              </div>
-              {billCreated && (
-                <div className="p-3 rounded-xl bg-tertiary/10 text-tertiary text-sm">
-                  ✅ Primeira conta cadastrada!
-                </div>
-              )}
-              <div className="flex items-center gap-2 text-sm">
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    waStatus === 'connected'
-                      ? 'bg-tertiary'
-                      : waStatus === 'disconnected'
-                      ? 'bg-error'
-                      : 'bg-warning animate-pulse'
-                  }`}
-                />
-                <span className="text-on-surface-variant">
-                  {waStatus === 'loading' && 'Verificando conexão...'}
-                  {waStatus === 'connected' && 'WhatsApp conectado'}
-                  {waStatus === 'disconnected' && 'WhatsApp desconectado'}
-                </span>
-              </div>
-              <p className="text-sm text-on-surface-variant">
-                Os lembretes chegam no número usado no login. Envie um teste para confirmar que
-                tudo está funcionando.
-              </p>
-              <button
-                onClick={handleTest}
-                disabled={testing || waStatus !== 'connected'}
-                className="w-full py-3 rounded-xl bg-surface-container-high border border-outline-variant text-on-surface font-semibold hover:bg-surface-container-highest transition-colors disabled:opacity-50"
-              >
-                {testing ? 'Enviando teste...' : 'Enviar mensagem de teste'}
-              </button>
-              {testResult && (
-                <div className="p-3 rounded-xl bg-surface-container-high text-sm text-on-surface-variant">
-                  {testResult}
-                </div>
-              )}
-              <button
-                onClick={() => setStep(3)}
-                className="w-full py-3 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary/90 transition-colors"
-              >
-                Continuar
-              </button>
-            </div>
-          )}
-
-          {/* Passo 3 — conclusão */}
-          {step === 3 && (
-            <div className="space-y-5 text-center">
-              <div className="w-16 h-16 mx-auto rounded-full bg-tertiary/15 flex items-center justify-center">
-                <span className="material-symbols-outlined text-tertiary text-3xl">check_circle</span>
-              </div>
-              <div>
-                <h2 className="text-lg font-medium text-on-surface mb-1">Tudo pronto!</h2>
-                <p className="text-on-surface-variant text-sm">
-                  Você já pode acompanhar suas contas e receber lembretes no WhatsApp.
-                </p>
-              </div>
-              <button
-                onClick={finish}
-                disabled={saving}
-                className="w-full py-3 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {saving ? 'Finalizando...' : 'Ir para o painel'}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {step > 0 && step < 3 && (
-          <button
-            onClick={finish}
-            disabled={saving}
-            className="w-full mt-4 py-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
-          >
-            Pular configuração
-          </button>
-        )}
+        <button onClick={concluir} disabled={salvando} className="btn-ghost min-h-[44px] w-full justify-center mt-3 disabled:opacity-50">
+          {passo === 0 ? 'Pular as boas-vindas' : 'Fazer isso depois'}
+        </button>
       </div>
-    </div>
+
+      {trocando && <TrocarNumero onFechar={() => setTrocando(false)} onTrocado={() => setTeste(null)} />}
+    </main>
   )
 }
 

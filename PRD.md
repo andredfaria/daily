@@ -93,7 +93,7 @@ Contas recorrentes (aluguel, energia, internet, academia) são esquecidas por fa
 
 | Módulo | Telas | Funcionalidade central |
 |---|---|---|
-| Autenticação | Login | OTP via WhatsApp + JWT 30 dias |
+| Autenticação | Login | OTP via WhatsApp + sessão de 90 dias |
 | Dashboard | Dashboard | Resumo financeiro do mês + próximos vencimentos |
 | Contas | Lista de contas, Formulário | CRUD de contas e métodos de pagamento |
 | Histórico | Histórico | Todas as ocorrências com filtros |
@@ -113,8 +113,8 @@ O usuário informa seu número de telefone. O sistema envia um código de 6 díg
 **RF-02 — Criação automática de conta**
 Se o número não existir no banco, um novo usuário é criado automaticamente no primeiro login válido. O nome é obtido do perfil WhatsApp via WAHA.
 
-**RF-03 — Sessão JWT**
-Após validação do OTP, o sistema emite um JWT com validade de 30 dias armazenado no `localStorage`. Todas as requisições autenticadas incluem o token no header `Authorization: Bearer`.
+**RF-03 — Sessão**
+Após validação do OTP, o sistema grava a sessão num cookie `HttpOnly`, que o navegador manda em cada requisição. Ela dura 90 dias sem uso e pode ser encerrada em Configurações › Dispositivos conectados.
 
 **RF-04 — Bypass para desenvolvimento**
 Com `DEV_OTP_BYPASS=true`, o código OTP é registrado no log do backend sem envio WhatsApp, permitindo testes sem WAHA ativo.
@@ -260,9 +260,9 @@ Botões para reiniciar ou parar a sessão WAHA diretamente da interface.
 ### 7.3 Segurança
 
 - Comparação de OTP usa `crypto.timingSafeEqual` para prevenir timing attacks.
-- JWT assina com `JWT_SECRET` via `jsonwebtoken`; tokens têm validade de 30 dias.
-- Todos os endpoints da API (exceto `/api/auth` e `/api/webhooks`) requerem JWT válido.
-- Webhook de polls verificado com HMAC-SHA256 via header `X-Webhook-Hmac` (quando `WHATSAPP_HOOK_HMAC_KEY` configurado).
+- A sessão é um token opaco em cookie `HttpOnly` e `SameSite=Strict`; o banco guarda só o hash.
+- Todos os endpoints da API (exceto `/api/auth`, `/api/webhooks` e `/api/atalho`) requerem sessão válida.
+- Webhook verificado com HMAC-SHA512 via header `X-Webhook-Hmac` (quando `WHATSAPP_HOOK_HMAC_KEY` configurado).
 - Queries usam parâmetros preparados (mysql2 pool) — sem interpolação de string.
 
 ### 7.4 Usabilidade
@@ -292,7 +292,7 @@ Botões para reiniciar ou parar a sessão WAHA diretamente da interface.
 | Banco de dados | MySQL 8.0.13+ (mysql2/promise connection pool) |
 | Scheduler | node-cron (job horário, timezone São Paulo) |
 | WhatsApp gateway | WAHA (self-hosted, chamado diretamente pelo backend) |
-| Autenticação | JWT + OTP via WhatsApp |
+| Autenticação | Sessão em cookie + OTP via WhatsApp |
 | Deploy | Docker Compose (nginx + Node.js em único container) |
 
 > **Nota:** O PRD v2 previa PostgreSQL/Supabase e n8n. A implementação real usa MySQL e chama o WAHA diretamente — o n8n não está integrado.
@@ -337,14 +337,14 @@ Internet → nginx :80
 |---|---|---|---|
 | `POST` | `/api/auth/request-otp` | Não | Solicita código OTP para o número informado |
 | `POST` | `/api/auth/verify-otp` | Não | Valida OTP, retorna `{ token, user }` |
-| `GET` | `/api/auth/me` | JWT | Retorna dados do usuário autenticado |
+| `GET` | `/api/auth/me` | Sessão | Retorna dados do usuário autenticado |
 
 ### 9.2 Usuários
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/users/me` | JWT | Retorna perfil completo do usuário |
-| `PATCH` | `/api/users/me` | JWT | Atualiza nome, WhatsApp, timezone, preferências de notificação |
+| `GET` | `/api/users/me` | Sessão | Retorna perfil completo do usuário |
+| `PATCH` | `/api/users/me` | Sessão | Atualiza nome, timezone, preferências de notificação |
 
 Campos editáveis em `PATCH /users/me`: `name`, `whatsapp_number`, `timezone`, `is_active`, `notification_time` (0–23), `whatsapp_alerts_enabled`, `weekly_summary_enabled`, `default_days_before_alert` (0–30).
 
@@ -352,64 +352,64 @@ Campos editáveis em `PATCH /users/me`: `name`, `whatsapp_number`, `timezone`, `
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/bills` | JWT | Lista todas as contas com métodos de pagamento |
-| `GET` | `/api/bills/:id` | JWT | Retorna conta com métodos de pagamento |
-| `POST` | `/api/bills` | JWT | Cria conta e gera ocorrências automaticamente |
-| `PATCH` | `/api/bills/:id` | JWT | Edita conta (regenera ocorrências se recorrência/valor mudar) |
-| `DELETE` | `/api/bills/:id` | JWT | Remove conta e todos os dados dependentes |
+| `GET` | `/api/bills` | Sessão | Lista todas as contas com métodos de pagamento |
+| `GET` | `/api/bills/:id` | Sessão | Retorna conta com métodos de pagamento |
+| `POST` | `/api/bills` | Sessão | Cria conta e gera ocorrências automaticamente |
+| `PATCH` | `/api/bills/:id` | Sessão | Edita conta (regenera ocorrências se recorrência/valor mudar) |
+| `DELETE` | `/api/bills/:id` | Sessão | Remove conta e todos os dados dependentes |
 
 ### 9.4 Métodos de Pagamento
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/bills/:billId/payment-methods` | JWT | Lista métodos de pagamento da conta |
-| `POST` | `/api/bills/:billId/payment-methods` | JWT | Adiciona método de pagamento |
-| `PATCH` | `/api/bills/:billId/payment-methods/:methodId` | JWT | Atualiza método de pagamento |
-| `DELETE` | `/api/bills/:billId/payment-methods/:methodId` | JWT | Remove método de pagamento |
+| `GET` | `/api/bills/:billId/payment-methods` | Sessão | Lista métodos de pagamento da conta |
+| `POST` | `/api/bills/:billId/payment-methods` | Sessão | Adiciona método de pagamento |
+| `PATCH` | `/api/bills/:billId/payment-methods/:methodId` | Sessão | Atualiza método de pagamento |
+| `DELETE` | `/api/bills/:billId/payment-methods/:methodId` | Sessão | Remove método de pagamento |
 
 ### 9.5 Ocorrências
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/occurrences` | JWT | Lista ocorrências (filtros: `status`, `bill_id`, `from`, `to`, `limit`, `offset`) |
-| `GET` | `/api/occurrences/upcoming` | JWT | Próximas ocorrências pendentes (padrão: 30 dias; query `?days=N`) |
-| `GET` | `/api/occurrences/stats` | JWT | Estatísticas do mês corrente para o dashboard |
-| `GET` | `/api/occurrences/:id` | JWT | Retorna ocorrência específica |
-| `PATCH` | `/api/occurrences/:id/pay` | JWT | Marca como paga (`paid_via`, `confirmation_source`) |
-| `PATCH` | `/api/occurrences/:id` | JWT | Atualiza campos: `status`, `paid_via`, `confirmation_source`, `amount` |
+| `GET` | `/api/occurrences` | Sessão | Lista ocorrências (filtros: `status`, `bill_id`, `from`, `to`, `limit`, `offset`) |
+| `GET` | `/api/occurrences/upcoming` | Sessão | Próximas ocorrências pendentes (padrão: 30 dias; query `?days=N`) |
+| `GET` | `/api/occurrences/stats` | Sessão | Estatísticas do mês corrente para o dashboard |
+| `GET` | `/api/occurrences/:id` | Sessão | Retorna ocorrência específica |
+| `PATCH` | `/api/occurrences/:id/pay` | Sessão | Marca como paga (`paid_via`, `confirmation_source`) |
+| `PATCH` | `/api/occurrences/:id` | Sessão | Atualiza campos: `status`, `paid_via`, `confirmation_source`, `amount` |
 
 ### 9.6 Notificações
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/notifications` | JWT | Lista notificações (filtros: `status`, `upcoming=true`, `history=true`, `limit`) |
-| `GET` | `/api/notifications/due-today` | JWT | Notificações agendadas para hoje |
-| `PATCH` | `/api/notifications/:id/sent` | JWT | Marca como enviada (`waha_message_id`) |
-| `PATCH` | `/api/notifications/:id/failed` | JWT | Registra falha (`error_detail`) |
-| `POST` | `/api/notifications/:id/resend` | JWT | Reenvia notificação individual (reseta `failed` → `scheduled` antes) |
-| `POST` | `/api/notifications/dispatch` | JWT | Dispara todas as notificações do dia (manual/debug) |
+| `GET` | `/api/notifications` | Sessão | Lista notificações (filtros: `status`, `upcoming=true`, `history=true`, `limit`) |
+| `GET` | `/api/notifications/due-today` | Sessão | Notificações agendadas para hoje |
+| `PATCH` | `/api/notifications/:id/sent` | Sessão | Marca como enviada (`waha_message_id`) |
+| `PATCH` | `/api/notifications/:id/failed` | Sessão | Registra falha (`error_detail`) |
+| `POST` | `/api/notifications/:id/resend` | Sessão | Reenvia notificação individual (reseta `failed` → `scheduled` antes) |
+| `POST` | `/api/notifications/dispatch` | Sessão | Dispara todas as notificações do dia (manual/debug) |
 
 ### 9.7 Checklists
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/checklists` | JWT | Retorna o checklist do usuário (ou `null`) |
-| `POST` | `/api/checklists` | JWT | Cria checklist (erro 409 se já existir) |
-| `PUT` | `/api/checklists/:id` | JWT | Atualiza checklist e itens |
-| `DELETE` | `/api/checklists/:id` | JWT | Remove checklist |
-| `GET` | `/api/checklists/dashboard` | JWT | Dashboard: checklist + poll de hoje + histórico 14 dias |
-| `POST` | `/api/checklists/send-now` | JWT | Envia checklist imediatamente (`{ force: true }` para reenviar o dia) |
+| `GET` | `/api/checklists` | Sessão | Retorna o checklist do usuário (ou `null`) |
+| `POST` | `/api/checklists` | Sessão | Cria checklist (erro 409 se já existir) |
+| `PUT` | `/api/checklists/:id` | Sessão | Atualiza checklist e itens |
+| `DELETE` | `/api/checklists/:id` | Sessão | Remove checklist |
+| `GET` | `/api/checklists/dashboard` | Sessão | Dashboard: checklist + poll de hoje + histórico 14 dias |
+| `POST` | `/api/checklists/send-now` | Sessão | Envia checklist imediatamente (`{ force: true }` para reenviar o dia) |
 
 ### 9.8 WAHA
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
-| `GET` | `/api/waha/status` | JWT | Status da sessão WhatsApp |
-| `POST` | `/api/waha/reconnect` | JWT | Reinicia a sessão WAHA |
-| `POST` | `/api/waha/disconnect` | JWT | Para a sessão WAHA |
-| `POST` | `/api/waha/test-message` | JWT | Envia mensagem de teste para o número do usuário |
+| `GET` | `/api/waha/status` | Sessão | Status da sessão WhatsApp |
+| `POST` | `/api/waha/reconnect` | Sessão | Reinicia a sessão WAHA |
+| `POST` | `/api/waha/disconnect` | Sessão | Para a sessão WAHA |
+| `POST` | `/api/waha/test-message` | Sessão | Envia mensagem de teste para o número do usuário |
 
-### 9.9 Webhooks (sem auth JWT)
+### 9.9 Webhooks (sem sessão)
 
 | Método | Endpoint | Auth | Descrição |
 |---|---|---|---|
@@ -664,7 +664,7 @@ A correlação é feita pelo `waha_poll_id` gravado na tabela `checklist_daily_p
 4. POST /api/auth/verify-otp → validação com timingSafeEqual
 5. Sistema verifica/cria usuário pelo número + variante (±9)
 6. Se nome nulo: busca nome do perfil via WAHA
-7. JWT 30 dias emitido → armazenado em localStorage
+7. Sessão criada → cookie HttpOnly de 90 dias
 8. Redirecionamento para Dashboard
 ```
 

@@ -12,9 +12,13 @@ import { LinhaItemHoje } from '../../components/checklist/LinhaItemHoje'
 import { RECURRENCE_LABELS, ITEM_RECURRENCE_LABELS, DAYS_LABELS } from '../../components/checklist/constants'
 import { separarItensColados } from '../../utils/checklistItem'
 import {
+  descreverEnvios,
   diasComEnvio,
   diasEfetivosDoItem,
+  enviosDoDia,
+  horaCurta,
   rotuloEfetivoDoItem,
+  rotuloHorarios,
   MINIMO_ITENS_ENQUETE,
 } from '../../utils/checklistDias'
 import Select from '../../components/ui/Select'
@@ -23,13 +27,19 @@ interface FormItem {
   text: string
   recurrence_type: ChecklistItemRecurrenceType
   recurrence_days: number[]
+  send_hour: number | null
+  weekly_goal: number | null
+  /** Só da tela: horário e meta semanal à mostra. */
+  aberto?: boolean
 }
 
-const itemVazio = (): FormItem => ({ text: '', recurrence_type: 'inherit', recurrence_days: [] })
+const itemVazio = (): FormItem => ({ text: '', recurrence_type: 'inherit', recurrence_days: [], send_hour: null, weekly_goal: null })
+
+const HORAS = Array.from({ length: 24 }, (_, h) => h)
 
 // -------- Checklist Page --------
 const ChecklistsLista: React.FC = () => {
-  const { success, error: showError } = useToast()
+  const { success, info: showInfo, error: showError } = useToast()
 
   const [checklists, setChecklists] = useState<Checklist[]>([])
   const [dashboard, setDashboard] = useState<ChecklistDashboardData | null>(null)
@@ -99,6 +109,8 @@ const ChecklistsLista: React.FC = () => {
       text: i.text,
       recurrence_type: i.recurrence_type ?? 'inherit',
       recurrence_days: i.recurrence_days ?? [],
+      send_hour: i.send_hour ?? null,
+      weekly_goal: i.weekly_goal ?? null,
     })))
     setFormSendTime(c.send_time)
     setFormRecurrenceType(c.recurrence_type ?? 'daily')
@@ -150,9 +162,13 @@ const ChecklistsLista: React.FC = () => {
     )
   }
 
-  const setItemModo = (index: number, tipo: ChecklistItemRecurrenceType) => {
-    setFormItems((prev) => prev.map((item, i) => (i === index ? { ...item, recurrence_type: tipo } : item)))
+  const mudarItem = (index: number, mudanca: Partial<FormItem>) => {
+    setFormItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...mudanca } : item)))
   }
+
+  // Meta semanal maior que os dias em que a meta vale não tem como ser batida.
+  const metaPossivel = (item: FormItem): number | null =>
+    item.weekly_goal && Math.min(item.weekly_goal, diasEfetivosDoItem(item, { recurrence_type: formRecurrenceType, recurrence_days: formRecurrenceDays }).length)
 
   const toggleItemDay = (index: number, day: number) => {
     setFormItems((prev) => prev.map((item, i) => {
@@ -192,6 +208,8 @@ const ChecklistsLista: React.FC = () => {
           text: item.text.trim(),
           recurrence_type: item.recurrence_type,
           recurrence_days: item.recurrence_type === 'custom' ? item.recurrence_days : null,
+          send_hour: item.send_hour,
+          weekly_goal: metaPossivel(item),
         })),
       }
 
@@ -247,8 +265,9 @@ const ChecklistsLista: React.FC = () => {
   const handleSendNow = async (c: Checklist, force = false) => {
     setSendingId(c.id)
     try {
-      await checklistsApi.sendNow(force, c.id)
-      success('Checklist enviado!')
+      const { sent, reason } = await checklistsApi.sendNow(force, c.id)
+      if (sent > 0) success(sent === 1 ? '1 meta enviada!' : `${sent} metas enviadas!`)
+      else showInfo(`${reason ?? 'Nada para enviar agora'}.`)
       await fetchData()
     } catch (err: any) {
       showError(err.response?.data?.error ?? 'Erro ao enviar checklist.')
@@ -299,13 +318,13 @@ const ChecklistsLista: React.FC = () => {
       if (info && info.count === 0) {
         return (
           <div className="glass-card rounded-2xl border border-warning/30 p-6 text-center">
-            <span className="material-symbols-outlined text-3xl text-warning mb-2 block">event_busy</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-3xl text-warning mb-2 block">event_busy</span>
             <p className="text-on-surface font-semibold mb-1">Hoje não haverá envio</p>
             <p className="text-sm text-on-surface-variant mb-4">
               Nenhuma meta está ativa hoje. Ajuste os dias das metas para receber o checklist.
             </p>
             <button onClick={() => openEdit(dashChecklist)} className="btn-ghost mx-auto text-sm">
-              <span className="material-symbols-outlined text-lg">edit_calendar</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">edit_calendar</span>
               Ajustar dias das metas
             </button>
           </div>
@@ -313,20 +332,20 @@ const ChecklistsLista: React.FC = () => {
       }
       return (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-6 text-center">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">today</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">today</span>
           <p className="text-on-surface font-semibold mb-1">Nenhum envio hoje</p>
           <p className="text-sm text-on-surface-variant mb-4">
-            {info?.reason === 'texto' ? (
+            {!info?.later.length ? (
+              'O horário de hoje já passou. Envie agora para responder ainda hoje.'
+            ) : info.reason === 'texto' ? (
               <>
                 Hoje há <strong>1 meta ativa</strong>. Ela é enviada por mensagem às{' '}
-                <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong>; marque pelo app ou responda{' '}
+                <strong>{horaCurta(info.later[0].hora)}</strong>; marque pelo app ou responda{' '}
                 <code className="text-on-surface">/marcar</code>.
               </>
             ) : (
               <>
-                O checklist <strong>{dashChecklist.name}</strong> será enviado às{' '}
-                <strong>{String(dashChecklist.send_time).padStart(2, '0')}h</strong> com{' '}
-                <strong>{info?.count ?? dashChecklist.items.length}</strong> metas.
+                O checklist <strong>{dashChecklist.name}</strong> será enviado {descreverEnvios(info.later)}.
               </>
             )}
           </p>
@@ -338,7 +357,7 @@ const ChecklistsLista: React.FC = () => {
             {sendingId ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span className="material-symbols-outlined text-lg">send</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">send</span>
             )}
             Enviar Agora
           </button>
@@ -352,13 +371,13 @@ const ChecklistsLista: React.FC = () => {
       <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-base font-semibold text-on-surface">Progresso de Hoje</h3>
+            <h2 className="text-base font-semibold text-on-surface">Progresso de Hoje</h2>
             <p className="text-xs text-on-surface-variant">
               {dashChecklist.name} · {today.completed_count} de {today.total_count} concluídos
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-2xl font-bold text-primary tabular-nums">{today.completion_pct}%</span>
+            <span className="text-2xl font-bold text-primary tabular-nums">{Math.round(today.completion_pct)}%</span>
             <button
               onClick={() => handleSendNow(dashChecklist, true)}
               disabled={!!sendingId}
@@ -369,7 +388,7 @@ const ChecklistsLista: React.FC = () => {
               {sendingId ? (
                 <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span className="material-symbols-outlined text-lg">refresh</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">refresh</span>
               )}
             </button>
           </div>
@@ -387,6 +406,15 @@ const ChecklistsLista: React.FC = () => {
             ))}
           </div>
         )}
+        {!!info?.later.length && (
+          <p className="mt-4 pt-3 border-t border-outline-variant/30 text-xs text-on-surface-variant">
+            {info.later.map((g) => (
+              <span key={g.hora} className="block">
+                <span className="text-on-surface tabular-nums">Às {horaCurta(g.hora)}</span> · {g.itens.join(', ')}
+              </span>
+            ))}
+          </p>
+        )}
       </div>
     )
   }
@@ -400,9 +428,8 @@ const ChecklistsLista: React.FC = () => {
     const configChecklist = { recurrence_type: formRecurrenceType, recurrence_days: formRecurrenceDays }
     const itensPreenchidos = formItems.filter((i) => i.text.trim())
     const diasComAlgumEnvio = diasComEnvio(itensPreenchidos, configChecklist)
-    const contagemPorDia = [0, 1, 2, 3, 4, 5, 6].map(
-      (dia) => itensPreenchidos.filter((i) => diasEfetivosDoItem(i, configChecklist).includes(dia)).length,
-    )
+    const enviosPorDia = [0, 1, 2, 3, 4, 5, 6].map((dia) => enviosDoDia(itensPreenchidos, configChecklist, formSendTime, dia))
+    const variosHorarios = new Set(itensPreenchidos.map((i) => i.send_hour ?? formSendTime)).size > 1
 
     return (
       <div
@@ -411,9 +438,9 @@ const ChecklistsLista: React.FC = () => {
         className="scroll-mt-20 md:scroll-mt-24 glass-card rounded-2xl border border-outline-variant/50 p-6 animate-fadeIn"
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold text-on-surface">
+          <h2 className="text-base font-semibold text-on-surface">
             {isEdit ? 'Editar Checklist' : 'Novo Checklist'}
-          </h3>
+          </h2>
           <span className={`text-xs font-medium ${validCount > 12 ? 'text-error' : 'text-on-surface-variant'}`}>
             {validCount}/12 itens
           </span>
@@ -457,7 +484,7 @@ const ChecklistsLista: React.FC = () => {
                   aria-label={`Remover item ${i + 1}`}
                   className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
                 >
-                  <span className="material-symbols-outlined text-lg">close</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
                 </button>
               </div>
 
@@ -467,9 +494,9 @@ const ChecklistsLista: React.FC = () => {
                     <button
                       key={tipo}
                       type="button"
-                      onClick={() => setItemModo(i, tipo)}
+                      onClick={() => mudarItem(i, { recurrence_type: tipo })}
                       aria-pressed={item.recurrence_type === tipo}
-                      className={`px-2 min-h-[36px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                      className={`px-2.5 min-h-[44px] rounded-lg text-[11px] font-semibold border transition-colors ${
                         item.recurrence_type === tipo
                           ? 'bg-primary text-on-primary border-primary'
                           : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
@@ -481,14 +508,14 @@ const ChecklistsLista: React.FC = () => {
                 </div>
 
                 {item.recurrence_type === 'custom' && (
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Dias da meta ${i + 1}`}>
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:max-w-sm" role="group" aria-label={`Dias da meta ${i + 1}`}>
                     {DAYS_LABELS.map((label, day) => (
                       <button
                         key={day}
                         type="button"
                         onClick={() => toggleItemDay(i, day)}
                         aria-pressed={item.recurrence_days.includes(day)}
-                        className={`px-2 min-h-[36px] min-w-[36px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                        className={`min-h-[44px] rounded-lg text-[11px] font-semibold border transition-colors ${
                           item.recurrence_days.includes(day)
                             ? 'bg-primary text-on-primary border-primary'
                             : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
@@ -498,6 +525,42 @@ const ChecklistsLista: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                )}
+
+                {!item.aberto && item.send_hour === null && item.weekly_goal === null ? (
+                  <button
+                    type="button"
+                    onClick={() => mudarItem(i, { aberto: true })}
+                    aria-label={`Horário próprio e meta semanal da meta ${i + 1}`}
+                    className="min-h-[44px] text-xs font-semibold text-primary hover:text-primary/80 cursor-pointer"
+                  >
+                    + Horário próprio e meta semanal
+                  </button>
+                ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Select
+                    variant="chip"
+                    aria-label={`Horário da meta ${i + 1}`}
+                    ativo={item.send_hour !== null}
+                    value={item.send_hour === null ? '' : String(item.send_hour)}
+                    onChange={(v) => mudarItem(i, { aberto: true, send_hour: v === '' ? null : Number(v) })}
+                    options={[
+                      { value: '', label: 'Horário padrão', icon: 'schedule' },
+                      ...HORAS.map((h) => ({ value: String(h), label: `Às ${horaCurta(h)}`, icon: 'schedule' })),
+                    ]}
+                  />
+                  <Select
+                    variant="chip"
+                    aria-label={`Meta semanal do item ${i + 1}`}
+                    ativo={item.weekly_goal !== null}
+                    value={String(metaPossivel(item) ?? '')}
+                    onChange={(v) => mudarItem(i, { aberto: true, weekly_goal: v === '' ? null : Number(v) })}
+                    options={[
+                      { value: '', label: 'Sem meta semanal', icon: 'flag' },
+                      ...diasEfetivosDoItem(item, configChecklist).map((_, n) => ({ value: String(n + 1), label: `${n + 1}x por semana`, icon: 'flag' })),
+                    ]}
+                  />
+                </div>
                 )}
 
                 <p className="text-[11px] text-on-surface-variant">
@@ -510,7 +573,7 @@ const ChecklistsLista: React.FC = () => {
 
         {formItems.length < 12 && (
           <button onClick={addItem} className="btn-ghost text-sm mb-4">
-            <span className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
             Adicionar Meta
           </button>
         )}
@@ -526,17 +589,17 @@ const ChecklistsLista: React.FC = () => {
             <span className="text-[11px] text-on-surface-variant">1 meta = mensagem · {MINIMO_ITENS_ENQUETE}+ = enquete</span>
           </div>
           <div className="grid grid-cols-7 gap-1">
-            {contagemPorDia.map((qtd, dia) => {
+            {enviosPorDia.map((envios, dia) => {
+              const qtd = envios.reduce((s, e) => s + e.qtd, 0)
+              const temMensagem = envios.some((e) => e.qtd < MINIMO_ITENS_ENQUETE)
               const classe = qtd === 0
-                ? 'bg-surface-container text-on-surface-variant/60 border-outline-variant/30'
-                : qtd < MINIMO_ITENS_ENQUETE
+                ? 'bg-surface-container text-on-surface-variant border-outline-variant/30'
+                : temMensagem
                   ? 'bg-warning/10 border-warning/30 text-warning'
                   : 'bg-tertiary/10 border-tertiary/30 text-tertiary'
               const titulo = qtd === 0
                 ? 'Sem meta ativa — não envia'
-                : qtd < MINIMO_ITENS_ENQUETE
-                  ? '1 meta ativa — envia por mensagem'
-                  : `${qtd} metas ativas — enquete`
+                : envios.map((e) => `${horaCurta(e.hora)}: ${e.qtd < MINIMO_ITENS_ENQUETE ? '1 meta, por mensagem' : `${e.qtd} metas, enquete`}`).join(' · ')
               return (
                 <div
                   key={dia}
@@ -549,7 +612,13 @@ const ChecklistsLista: React.FC = () => {
               )
             })}
           </div>
-          {itensPreenchidos.length > 0 && diasComAlgumEnvio.length < 7 && (
+          {variosHorarios && (
+            <p className="mt-2 text-[11px] text-on-surface-variant">
+              Uma enquete por horário: <strong className="text-on-surface tabular-nums">{rotuloHorarios(itensPreenchidos, formSendTime)}</strong>.
+              Em amarelo, algum horário tem 1 meta só e vai por mensagem.
+            </p>
+          )}
+          {!variosHorarios && itensPreenchidos.length > 0 && diasComAlgumEnvio.length < 7 && (
             <p className="mt-2 text-[11px] text-on-surface-variant">
               Dias em cinza não têm meta ativa. Dias em amarelo têm 1 meta e recebem mensagem em vez de enquete.
             </p>
@@ -565,6 +634,7 @@ const ChecklistsLista: React.FC = () => {
             onChange={(v) => setFormSendTime(Number(v))}
             options={Array.from({ length: 24 }).map((_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00`, icon: 'schedule' }))}
           />
+          <p className="mt-1 text-[11px] text-on-surface-variant">Vale para as metas em “Horário padrão”.</p>
         </div>
 
         {/* Recurrence — vira o padrão das metas que herdam */}
@@ -614,7 +684,7 @@ const ChecklistsLista: React.FC = () => {
             {saving ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span className="material-symbols-outlined text-lg">save</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">save</span>
             )}
             {isEdit ? 'Salvar Checklist' : 'Criar Checklist'}
           </button>
@@ -657,7 +727,7 @@ const ChecklistsLista: React.FC = () => {
           onClick={() => (showForm ? setShowForm(false) : openNew())}
           className="btn-primary justify-center w-full md:w-auto min-h-[44px]"
         >
-          <span className="material-symbols-outlined text-lg">{showForm ? 'close' : 'add'}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg">{showForm ? 'close' : 'add'}</span>
           {showForm ? 'Cancelar' : 'Novo Checklist'}
         </button>
       </div>
@@ -672,13 +742,13 @@ const ChecklistsLista: React.FC = () => {
       {/* Estado vazio */}
       {!showForm && checklists.length === 0 && (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-16 text-center">
-          <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">checklist</span>
-          <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum checklist criado</h3>
+          <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">checklist</span>
+          <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum checklist criado</h2>
           <p className="text-sm text-on-surface-variant mb-6">
             Crie um checklist para receber no WhatsApp e acompanhar seu progresso.
           </p>
           <button onClick={openNew} className="btn-primary mx-auto">
-            <span className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
             Criar Primeiro Checklist
           </button>
         </div>

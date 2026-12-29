@@ -5,7 +5,10 @@ import { materializeForUser } from './services/notificationMaterializer'
 import { registrarAtividade } from './services/activityLog'
 import { sendWhatsAppText, WhatsAppNumberNotFoundError } from './services/waha'
 import { decryptPix } from './services/pixCrypto'
-import { buildMessage, lembreteDevePular } from './services/lembreteConta'
+import { COM_DONO, contaVisivel, nomeDaConta } from './services/contaVisivel'
+import { lembreteDevePular, mensagemDoLembrete } from './services/lembreteConta'
+import { isDeliveryRuledOut } from './services/messageClaim'
+import { esperaDaTentativa } from './services/filaReenvio'
 
 function wahaClient() {
   return axios.create({
@@ -32,6 +35,18 @@ function getTodayStringBRT(): string {
 // por sendWhatsAppText, então o log de envio não o veria.
 function registrarFalhaLembrete(userId: string, tipo: string, motivo: string, meta: Record<string, unknown>): void {
   void registrarAtividade({ userId, kind: 'msg_enviada', status: 'falha', ref: tipo, error: motivo, meta })
+}
+
+// Marca a falha e, quando a não-entrega é certa, deixa a hora da próxima
+// tentativa (processarReenvioDeLembretes, no tick de minuto).
+async function marcarFalha(notifId: string, detail: string, jaTentadas: number, reenviavel: boolean): Promise<void> {
+  const espera = reenviavel ? esperaDaTentativa(jaTentadas) : null
+  await pool.query(
+    `UPDATE notifications
+        SET status = 'failed', error_detail = ?, next_attempt_at = IF(? IS NULL, NULL, NOW() + INTERVAL ? MINUTE)
+      WHERE id = ?`,
+    [detail, espera, espera ?? 0, notifId]
+  )
 }
 
 export async function sendSingleNotification(
@@ -61,15 +76,17 @@ export async function sendSingleNotification(
   }
 
   const [notifRows]: any = await pool.query(
-    `SELECT n.id, n.bill_occurrence_id, n.type,
+    `SELECT n.id, n.bill_occurrence_id, n.type, n.attempts,
             o.due_date, o.amount, o.amount_is_actual, o.paid_at,
-            b.name AS bill_name, b.is_active AS bill_is_active, b.is_fixed AS bill_is_fixed,
-            b.user_id, u.whatsapp_number, u.whatsapp_alerts_enabled,
+            ${nomeDaConta('n.user_id')} AS bill_name, b.is_active AS bill_is_active, b.is_fixed AS bill_is_fixed,
+            IFNULL(${contaVisivel('n.user_id')}, 0) AS visivel,
+            n.user_id, u.whatsapp_number, u.whatsapp_alerts_enabled,
             pm.type AS pm_type, pm.pix_key_type, pm.pix_key, pm.pix_beneficiary, pm.boleto_code
      FROM notifications n
      JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
      JOIN bills b ON b.id = o.bill_id
-     JOIN users u ON u.id = b.user_id
+     JOIN users u ON u.id = n.user_id
+     ${COM_DONO}
      LEFT JOIN payment_methods pm ON pm.bill_id = b.id AND pm.is_primary = 1
      WHERE n.id = ?`,
     [notifId]
@@ -78,8 +95,8 @@ export async function sendSingleNotification(
   if (!notifRows.length) throw new Error(`Notificação ${notifId} não encontrada`)
   const notif = notifRows[0]
 
-  // Conta desativada ou vencimento já pago (inclusive pago depois de o
-  // lembrete entrar na fila): não envia.
+  // Conta desativada, vencimento já pago ou conta que deixou de ser
+  // compartilhada, inclusive depois de o lembrete entrar na fila: não envia.
   if (lembreteDevePular(notif)) {
     void registrarAtividade({
       userId: notif.user_id,
@@ -87,7 +104,7 @@ export async function sendSingleNotification(
       status: 'ignorado',
       ref: tipo,
       detail: notif.bill_name,
-      error: notif.paid_at ? 'conta já paga' : 'conta desativada',
+      error: notif.paid_at ? 'conta já paga' : notif.bill_is_active ? 'conta deixou de ser compartilhada' : 'conta desativada',
       meta: { notification_id: notifId },
     })
     await pool.query(`UPDATE notifications SET status='skipped' WHERE id=?`, [notifId])
@@ -97,7 +114,7 @@ export async function sendSingleNotification(
   if (!notif.whatsapp_number) {
     const detail = 'Nenhum usuário com WhatsApp configurado'
     registrarFalhaLembrete(notif.user_id, tipo, detail, { notification_id: notifId })
-    await pool.query(`UPDATE notifications SET status='failed', error_detail=? WHERE id=?`, [detail, notifId])
+    await marcarFalha(notifId, detail, notif.attempts, false)
     return 'failed'
   }
   if (!notif.whatsapp_alerts_enabled) {
@@ -118,7 +135,7 @@ export async function sendSingleNotification(
   if (digits.length < 10) {
     const detail = `Número WhatsApp inválido: ${notif.whatsapp_number}`
     registrarFalhaLembrete(notif.user_id, tipo, detail, { notification_id: notifId })
-    await pool.query(`UPDATE notifications SET status='failed', error_detail=? WHERE id=?`, [detail, notifId])
+    await marcarFalha(notifId, detail, notif.attempts, false)
     return 'failed'
   }
 
@@ -128,28 +145,18 @@ export async function sendSingleNotification(
     if (sessionData.status !== 'WORKING') {
       const detail = `Sessão WAHA inativa: ${sessionData.status}`
       registrarFalhaLembrete(notif.user_id, tipo, detail, { notification_id: notifId })
-      await pool.query(`UPDATE notifications SET status='failed', error_detail=? WHERE id=?`, [detail, notifId])
+      await marcarFalha(notifId, detail, notif.attempts, true)
       return 'failed'
     }
   } catch (err: any) {
+    // Falhou na checagem, antes de pedir o envio: a mensagem com certeza não saiu.
     const detail = `Erro ao verificar sessão WAHA: ${err.message}`
     registrarFalhaLembrete(notif.user_id, tipo, detail, { notification_id: notifId })
-    await pool.query(`UPDATE notifications SET status='failed', error_detail=? WHERE id=?`, [detail, notifId])
+    await marcarFalha(notifId, detail, notif.attempts, true)
     return 'failed'
   }
 
-  const pm = notif.pm_type
-    ? { type: notif.pm_type, pix_key_type: notif.pix_key_type, pix_key: decryptPix(notif.pix_key),
-        pix_beneficiary: notif.pix_beneficiary, boleto_code: notif.boleto_code }
-    : null
-
-  // MySQL2 retorna DATE como objeto Date — converter para string YYYY-MM-DD
-  const dueDateStr = notif.due_date instanceof Date
-    ? notif.due_date.toISOString().slice(0, 10)
-    : String(notif.due_date).slice(0, 10)
-
-  const estimado = !notif.bill_is_fixed && !notif.amount_is_actual
-  const messageBody = buildMessage(notif.bill_name, Number(notif.amount), dueDateStr, pm, estimado, getTodayStringBRT())
+  const messageBody = mensagemDoLembrete({ ...notif, pix_key: decryptPix(notif.pix_key) }, getTodayStringBRT())
 
   try {
     const { id: wahaMessageId } = await sendWhatsAppText(notif.whatsapp_number, messageBody, {
@@ -157,7 +164,7 @@ export async function sendSingleNotification(
       tipo,
     })
     await pool.query(
-      `UPDATE notifications SET status='sent', sent_at=NOW(), waha_message_id=?, message_body=?, error_detail=NULL WHERE id=?`,
+      `UPDATE notifications SET status='sent', sent_at=NOW(), waha_message_id=?, message_body=?, error_detail=NULL, next_attempt_at=NULL WHERE id=?`,
       [wahaMessageId, messageBody, notifId]
     )
     console.log(`[dispatcher] ✓ enviado: ${notif.bill_name} (${notifId})`)
@@ -167,16 +174,16 @@ export async function sendSingleNotification(
       ? err.message
       : (err.response?.data?.exception?.message ?? err.response?.data?.message ?? err.response?.data?.error ?? err.message)
     console.error(`[dispatcher] ✗ falha: ${notif.bill_name} (${notifId}):`, detail)
-    await pool.query(
-      `UPDATE notifications SET status='failed', error_detail=? WHERE id=?`,
-      [detail, notifId]
-    )
+    // Timeout e 5xx podem ter entregado: só reenvia quando a não-entrega é certa.
+    const reenviavel = isDeliveryRuledOut(err) && !(err instanceof WhatsAppNumberNotFoundError)
+    await marcarFalha(notifId, detail, notif.attempts, reenviavel)
     return 'failed'
   }
 }
 
 export async function runDispatchForUser(userId: string): Promise<{ sent: number; failed: number; skipped: number }> {
   const stats = { sent: 0, failed: 0, skipped: 0 }
+  const hoje = getTodayStringBRT()
 
   const [userRows]: any = await pool.query(
     'SELECT whatsapp_number, whatsapp_alerts_enabled FROM users WHERE id = ?',
@@ -197,12 +204,11 @@ export async function runDispatchForUser(userId: string): Promise<{ sent: number
     if (sessionData.status !== 'WORKING') {
       console.warn('[dispatcher] sessão WAHA não está ativa:', sessionData.status)
       const [updateResult]: any = await pool.query(
-        `UPDATE notifications n
-         JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-         JOIN bills b ON b.id = o.bill_id
-         SET n.status='failed', n.error_detail='Sessão WAHA inativa'
-         WHERE b.user_id = ? AND n.status IN ('scheduled', 'processing') AND n.scheduled_for = CURDATE()`,
-        [userId]
+        `UPDATE notifications
+            SET status='failed', error_detail='Sessão WAHA inativa',
+                next_attempt_at = NOW() + INTERVAL ${esperaDaTentativa(0)} MINUTE
+          WHERE user_id = ? AND status IN ('scheduled', 'processing') AND scheduled_for = ?`,
+        [userId, hoje]
       )
       stats.failed = updateResult.affectedRows ?? 0
       if (stats.failed > 0) registrarFalhaLembrete(userId, 'lembrete_conta', 'Sessão WAHA inativa', { notificacoes: stats.failed })
@@ -211,12 +217,11 @@ export async function runDispatchForUser(userId: string): Promise<{ sent: number
   } catch (err: any) {
     console.error('[dispatcher] erro ao verificar sessão WAHA:', err.message)
     const [updateResult]: any = await pool.query(
-      `UPDATE notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       SET n.status='failed', n.error_detail=?
-       WHERE b.user_id = ? AND n.status IN ('scheduled', 'processing') AND n.scheduled_for = CURDATE()`,
-      [`Erro ao verificar sessão WAHA: ${err.message}`, userId]
+      `UPDATE notifications
+          SET status='failed', error_detail=?,
+              next_attempt_at = NOW() + INTERVAL ${esperaDaTentativa(0)} MINUTE
+        WHERE user_id = ? AND status IN ('scheduled', 'processing') AND scheduled_for = ?`,
+      [`Erro ao verificar sessão WAHA: ${err.message}`, userId, hoje]
     )
     stats.failed = updateResult.affectedRows ?? 0
     if (stats.failed > 0) registrarFalhaLembrete(userId, 'lembrete_conta', `Erro ao verificar sessão WAHA: ${err.message}`, { notificacoes: stats.failed })
@@ -224,11 +229,9 @@ export async function runDispatchForUser(userId: string): Promise<{ sent: number
   }
 
   const [notifications]: any = await pool.query(
-    `SELECT n.id FROM notifications n
-     JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-     JOIN bills b ON b.id = o.bill_id
-     WHERE b.user_id = ? AND n.status IN ('scheduled', 'processing') AND n.scheduled_for = CURDATE()`,
-    [userId]
+    `SELECT id FROM notifications
+      WHERE user_id = ? AND status IN ('scheduled', 'processing') AND scheduled_for = ?`,
+    [userId, hoje]
   )
 
   if (!notifications.length) {

@@ -7,7 +7,10 @@ const AtivosShell: React.FC = () => (
     <TabNav
       tabs={[
         { to: 'carteira', label: 'Carteira', icon: 'account_balance_wallet' },
+        { to: 'renda-fixa', label: 'Renda fixa', icon: 'account_balance' },
+        { to: 'proventos', label: 'Proventos', icon: 'payments' },
         { to: 'analise', label: 'Análise', icon: 'monitoring' },
+        { to: 'imposto', label: 'Imposto', icon: 'request_quote' },
       ]}
     />
     <Outlet />

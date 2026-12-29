@@ -9,6 +9,3 @@ export async function carregarCategorias(userId: string): Promise<CategoriaDoUsu
   )
   return montarCategorias(linhas)
 }
-
-export const chavesOcultas = (categorias: CategoriaDoUsuario[]): Set<string> =>
-  new Set(categorias.filter((c) => c.oculta).map((c) => c.key))

@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import TabNav from '../../components/ui/TabNav'
 import { expensesApi, type DadosGasto } from '../../api/expenses'
-import type { Expense } from '../../types'
+import { planejamentoApi } from '../../api/planejamento'
+import type { Expense, OrcamentoCategoria } from '../../types'
 import { formatBRL, formatDate } from '../../utils/format'
 import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
 import NumberField from '../../components/ui/NumberField'
-import Modal from '../../components/ui/Modal'
+import SeletorMes from '../../components/ui/SeletorMes'
 import { SkeletonCard } from '../../components/ui/Skeleton'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -28,25 +29,15 @@ import { resumoPeriodo, validarPeriodo, type Periodo } from '../../utils/periodo
 import FiltroPeriodoGastos, { duracaoPeriodo, rotuloPeriodo } from '../../components/contas/FiltroPeriodoGastos'
 import PeriodoGastos from '../../components/contas/PeriodoGastos'
 import MetasAgoraGastos from '../../components/contas/MetasAgoraGastos'
-
-const erroDaApi = (err: any, padrao: string): string => err?.response?.data?.error ?? padrao
-
-const hojeLocal = (): string => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-const somarMeses = (mes: string, n: number): string => {
-  const [a, m] = mes.split('-').map(Number)
-  const d = new Date(a, m - 1 + n, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
+import OrcamentoCategorias from '../../components/contas/OrcamentoCategorias'
+import { hojeLocal, somarMeses } from '../../utils/datas'
+import { erroDaApi } from '../../utils/erros'
 
 /** Total do mês contra o limite de gastos — separado do limite das contas. */
 const LimiteGastos: React.FC<{ total: number; limite: number | null }> = ({ total, limite }) => {
   if (limite === null) {
     return (
-      <Link to="/configuracoes" className="inline-block text-xs text-primary hover:text-primary/80 font-medium">
+      <Link to="/configuracoes" className="inline-flex items-center min-h-[44px] -my-3 text-xs text-primary hover:text-primary/80 font-medium">
         Definir limite mensal de gastos →
       </Link>
     )
@@ -192,6 +183,8 @@ const Gastos: React.FC = () => {
   const [seguintes, setSeguintes] = useState<Expense[]>([])
   // Metas por período não dependem do mês aberto; null enquanto não carregou (ou falhou).
   const [metas, setMetas] = useState<MetaPeriodo[] | null>(null)
+  // Limites por categoria com o gasto do mês aberto; null se não carregou.
+  const [orcamentos, setOrcamentos] = useState<OrcamentoCategoria[] | null>(null)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
 
@@ -206,9 +199,7 @@ const Gastos: React.FC = () => {
   const [salvando, setSalvando] = useState(false)
 
   const [editando, setEditando] = useState<string | null>(null)
-  const [apagar, setApagar] = useState<Expense | null>(null)
-  const [apagando, setApagando] = useState(false)
-  const { success, error: showError } = useToast()
+  const { success, warning, error: showError } = useToast()
   const { user, refreshUser } = useAuth()
   const limiteGastos = user?.monthly_expense_budget_limit != null ? Number(user.monthly_expense_budget_limit) : null
   const metaFimDeSemana = user?.weekend_expense_goal != null ? Number(user.weekend_expense_goal) : null
@@ -218,7 +209,8 @@ const Gastos: React.FC = () => {
   // Falha só esconde o card; o gasto somado vem do backend, então recarrega a cada mudança de gasto.
   const carregarMetas = useCallback(() => {
     expenseGoalsApi.list().then(setMetas, () => setMetas(null))
-  }, [])
+    planejamentoApi.orcamentos(mes).then(setOrcamentos, () => setOrcamentos(null))
+  }, [mes])
 
   const carregar = useCallback(async () => {
     setLoading(true)
@@ -249,6 +241,8 @@ const Gastos: React.FC = () => {
   }, [mes, mesAtual, de, ate, inicioFimDeSemana, showError, carregarMetas])
 
   useEffect(() => { carregar() }, [carregar])
+  const recarregar = useRef(carregar)
+  useEffect(() => { recarregar.current = carregar }, [carregar])
   // Dia escolhido no gráfico é do mês que estava aberto.
   useEffect(() => { setDiaFiltro(null) }, [mes, de, ate])
 
@@ -271,11 +265,13 @@ const Gastos: React.FC = () => {
 
     setSalvando(true)
     try {
-      await expensesApi.create({ amount, description: descricao.trim(), category: categoria || undefined, spent_on: dia })
+      const orcamento = await expensesApi.create({ amount, description: descricao.trim(), category: categoria || undefined, spent_on: dia })
       setValor('')
       setDescricao('')
       setCategoria('')
-      success('Gasto anotado!')
+      if (orcamento && orcamento.pct >= 80) {
+        warning(`Gasto anotado. ${infoCategoria(orcamento.category, categorias).nome}: ${orcamento.pct}% do limite do mês.`)
+      } else success('Gasto anotado!')
       // Gasto lançado em outro mês: leva até ele em vez de "sumir" da lista.
       if (dia.slice(0, 7) !== mes) setMes(dia.slice(0, 7))
       else carregar()
@@ -324,16 +320,37 @@ const Gastos: React.FC = () => {
     }
   }
 
-  const apagarCompra = async (id: string) => {
+  /** Apaga na hora, sem confirmação: o aviso traz o Desfazer por alguns segundos. */
+  const apagar = async (alvo: Expense) => {
     try {
-      await expensesApi.delete(id)
-      const alvo = gastos.find((g) => g.id === id)
-      if (alvo) tirarDasListas(alvo)
+      const apagado = await expensesApi.delete(alvo.id)
+      tirarDasListas(alvo)
       carregarMetas()
-      success('Compra excluída.')
-      return true
+      success(`"${alvo.description}" foi excluído.`, {
+        rotulo: 'Desfazer',
+        onClick: async () => {
+          try {
+            await expensesApi.restaurar(apagado)
+            // O mês aberto pode ter mudado desde o clique: recarrega o de agora.
+            recarregar.current()
+          } catch {
+            showError('Não foi possível desfazer a exclusão.')
+          }
+        },
+      })
     } catch {
-      showError('Erro ao excluir compra.')
+      showError('Erro ao excluir gasto.')
+    }
+  }
+
+  const definirOrcamento = async (chave: string, valorDoLimite: number | null) => {
+    try {
+      await planejamentoApi.definirOrcamento(chave, valorDoLimite)
+      success(valorDoLimite === null ? 'Limite removido.' : 'Limite salvo!')
+      carregarMetas()
+      return true
+    } catch (err) {
+      showError(erroDaApi(err, 'Erro ao salvar o limite.'))
       return false
     }
   }
@@ -386,22 +403,6 @@ const Gastos: React.FC = () => {
     }
   }
 
-  const confirmarApagar = async () => {
-    if (!apagar) return
-    setApagando(true)
-    try {
-      await expensesApi.delete(apagar.id)
-      tirarDasListas(apagar)
-      carregarMetas()
-      success('Gasto excluído.')
-      setApagar(null)
-    } catch {
-      showError('Erro ao excluir gasto.')
-    } finally {
-      setApagando(false)
-    }
-  }
-
   // Com período filtrado, lista e categorias vêm do período; gráfico e comparação são do mês.
   const base = periodo ? gastosPeriodo : gastos
   const totais = totaisPorCategoria(base, categorias)
@@ -438,8 +439,6 @@ const Gastos: React.FC = () => {
   const semanasRecentes = recentes
     ? blocosRecentes(recentes, hojeLocal(), metaFimDeSemana, inicioFimDeSemana, fimFimDeSemana)
     : null
-
-  const nomeMes = formatDate(`${mes}-01`, "MMMM 'de' yyyy").replace(/^./, (c) => c.toUpperCase())
 
   // Depois de todos os hooks: endereço de aba desconhecida volta para o dia a dia.
   if (!ABAS.includes(aba as (typeof ABAS)[number])) return <Navigate to="/gastos/dia-a-dia" replace />
@@ -498,9 +497,13 @@ const Gastos: React.FC = () => {
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-on-surface-variant">
               Também dá pelo WhatsApp: <code className="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono">/gasto 45 mercado</code>
+              <Link to="/gastos/importar" className="flex items-center gap-1 w-fit min-h-[44px] -mb-3 font-medium text-primary hover:text-primary/80">
+                <span className="material-symbols-outlined text-base" aria-hidden="true">upload_file</span>
+                Importar extrato do banco
+              </Link>
             </p>
             <button type="submit" disabled={salvando} className="btn-primary justify-center w-full sm:w-auto">
-              <span className="material-symbols-outlined text-lg">add</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
               {salvando ? 'Anotando…' : 'Anotar gasto'}
             </button>
           </div>
@@ -516,6 +519,8 @@ const Gastos: React.FC = () => {
           limite={limiteGastos !== null && mes === mesAtual ? { total, valor: limiteGastos } : null}
           metas={metas ?? []}
           hoje={hojeLocal()}
+          orcamentos={mes === mesAtual ? orcamentos ?? [] : []}
+          nomeCategoria={(key) => infoCategoria(key, categorias).nome}
         />
       )}
 
@@ -536,18 +541,18 @@ const Gastos: React.FC = () => {
             <button
               onClick={() => setEscolhendoPeriodo(true)}
               className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer min-w-0"
-              aria-label={`Período de ${rotuloPeriodo(periodo)}. Trocar período`}
             >
               <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
               <span className="truncate">{rotuloPeriodo(periodo)}</span>
-              <span className="text-xs font-normal opacity-80 whitespace-nowrap">· {duracaoPeriodo(periodo)}</span>
+              <span className="text-xs font-normal whitespace-nowrap">· {duracaoPeriodo(periodo)}</span>
+              <span className="sr-only">, trocar período</span>
             </button>
             <button
               onClick={() => aplicarPeriodo(null)}
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
               aria-label="Tirar filtro de período e voltar ao mês"
             >
-              <span className="material-symbols-outlined text-base">close</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">close</span>
             </button>
           </div>
           <span className="shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
@@ -557,38 +562,21 @@ const Gastos: React.FC = () => {
       )}
 
       {/* Mês (vale para as três abas: limite, compras e metas são do mês aberto) */}
-      {!(emDiaADia && periodo) && <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setMes(somarMeses(mes, -1))}
-            className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant cursor-pointer"
-            aria-label="Mês anterior"
-          >
-            <span className="material-symbols-outlined">chevron_left</span>
-          </button>
-          <span className="text-sm font-semibold text-on-surface min-w-[140px] text-center">{nomeMes}</span>
-          <button
-            onClick={() => setMes(somarMeses(mes, 1))}
-            disabled={mes >= mesAtual}
-            className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant disabled:opacity-30 cursor-pointer disabled:cursor-default"
-            aria-label="Próximo mês"
-          >
-            <span className="material-symbols-outlined">chevron_right</span>
-          </button>
-        </div>
-        <div className="flex items-center gap-1">
+      {!(emDiaADia && periodo) && <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <SeletorMes mes={mes} onChange={setMes} ate={mesAtual} curto />
+        <div className="flex items-center gap-1 ml-auto">
           {emDiaADia && !escolhendoPeriodo && (
             <button
               onClick={() => setEscolhendoPeriodo(true)}
-              className="flex items-center gap-1 min-h-[44px] px-2.5 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high cursor-pointer"
+              className="flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high cursor-pointer"
               aria-label="Filtrar por período (de um dia até outro)"
             >
               <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
               <span className="hidden sm:inline">Período</span>
             </button>
           )}
-          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
-            TOTAL {formatBRL(total)}
+          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums whitespace-nowrap">
+            <span className="max-sm:sr-only">TOTAL </span>{formatBRL(total)}
           </span>
         </div>
       </div>}
@@ -596,6 +584,10 @@ const Gastos: React.FC = () => {
         <>
           {loading && <SkeletonCard />}
           {!loading && <LimiteGastos total={total} limite={limiteGastos} />}
+
+          {!loading && orcamentos !== null && (
+            <OrcamentoCategorias orcamentos={orcamentos} categorias={categorias} onSalvar={definirOrcamento} />
+          )}
 
           {!loading && (
             <FinsDeSemanaGastos
@@ -631,7 +623,7 @@ const Gastos: React.FC = () => {
             categorias={categorias}
             hoje={hojeLocal()}
             onSalvar={(id, dados) => (id ? salvarEdicao(id, dados, 'Compra atualizada!') : anotarCompra(dados))}
-            onApagar={apagarCompra}
+            onApagar={apagar}
           />
         )
       )}
@@ -670,7 +662,7 @@ const Gastos: React.FC = () => {
               onClick={() => setGerenciando(true)}
               className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-base">tune</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">tune</span>
               Categorias
             </button>
           )}
@@ -704,16 +696,16 @@ const Gastos: React.FC = () => {
             </div>
           ) : periodo && gastosPeriodo.length === 0 ? (
             <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-              <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">date_range</span>
-              <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto de {rotuloPeriodo(periodo)}</h3>
-              <button onClick={() => aplicarPeriodo(null)} className="text-sm text-primary hover:text-primary/80 font-medium cursor-pointer">
+              <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">date_range</span>
+              <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto de {rotuloPeriodo(periodo)}</h2>
+              <button onClick={() => aplicarPeriodo(null)} className="min-h-[44px] px-3 text-sm text-primary hover:text-primary/80 font-medium cursor-pointer">
                 Voltar ao mês
               </button>
             </div>
           ) : !periodo && gastos.length === 0 ? (
             <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-              <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
-              <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h3>
+              <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
+              <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h2>
               <p className="text-sm text-on-surface-variant">
                 Anote acima ou mande <code className="font-mono text-primary">/gasto 45 mercado</code> no WhatsApp.
               </p>
@@ -722,10 +714,10 @@ const Gastos: React.FC = () => {
             <div className="space-y-5">
               {porDia(visiveis).map(({ dia: d, itens }) => (
                 <section key={d}>
-                  <h3 className="flex items-baseline justify-between gap-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-1.5">
+                  <h2 className="flex items-baseline justify-between gap-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-1.5">
                     <span>{formatDate(d, "EEEE, dd/MM")}</span>
                     <span className="normal-case tabular-nums">{formatBRL(itens.reduce((s, g) => s + g.amount, 0))}</span>
-                  </h3>
+                  </h2>
                   <ul className="glass-card rounded-2xl border border-outline-variant/50 divide-y divide-outline-variant/30">
                     {itens.map((g) => editando === g.id ? (
                       <EdicaoGasto
@@ -738,7 +730,7 @@ const Gastos: React.FC = () => {
                     ) : (
                       <li key={g.id} className="flex items-center gap-3 pl-3 pr-1.5 py-1.5">
                         <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                          <span className="material-symbols-outlined text-lg">{infoCategoria(g.category, categorias).icone}</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-lg">{infoCategoria(g.category, categorias).icone}</span>
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm text-on-surface truncate">{g.description}</span>
@@ -774,6 +766,16 @@ const Gastos: React.FC = () => {
                                 widgets
                               </span>
                             )}
+                            {g.source === 'importacao' && (
+                              <span
+                                className="material-symbols-outlined text-base"
+                                title="Importado do extrato"
+                                aria-label="importado do extrato"
+                                role="img"
+                              >
+                                account_balance
+                              </span>
+                            )}
                           </span>
                         </span>
                         <span className="text-sm font-semibold text-on-surface tabular-nums">{formatBRL(g.amount)}</span>
@@ -782,14 +784,14 @@ const Gastos: React.FC = () => {
                           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
                           aria-label={`Editar gasto ${g.description}`}
                         >
-                          <span className="material-symbols-outlined text-base">edit</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
                         </button>
                         <button
-                          onClick={() => setApagar(g)}
+                          onClick={() => apagar(g)}
                           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
                           aria-label={`Excluir gasto ${g.description}`}
                         >
-                          <span className="material-symbols-outlined text-base">delete</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
                         </button>
                       </li>
                     ))}
@@ -800,18 +802,6 @@ const Gastos: React.FC = () => {
           )}
         </>
       )}
-
-      <Modal
-        isOpen={!!apagar}
-        onClose={() => setApagar(null)}
-        onConfirm={confirmarApagar}
-        title="Excluir gasto"
-        description={`Excluir "${apagar?.description}" de ${apagar ? formatBRL(apagar.amount) : ''}?`}
-        confirmLabel="Excluir"
-        cancelLabel="Cancelar"
-        variant="danger"
-        loading={apagando}
-      />
     </div>
   )
 }

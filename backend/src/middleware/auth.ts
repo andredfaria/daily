@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express'
+import { apagarCookieSessao, COOKIE_SESSAO, gravarCookieSessao, lerCookie, pedidoDoApp } from '../services/cookieSessao'
 import { validarSessao } from '../services/sessions'
 import { registrarAtividade } from '../services/activityLog'
 
@@ -7,6 +8,8 @@ declare global {
     interface Request {
       userId?: string
       sessionId?: string
+      /** A sessão veio do cookie, e não do cabeçalho Authorization. */
+      sessaoPorCookie?: boolean
       /** Bytes exatos do corpo, guardados só em /api/webhooks para conferir o HMAC do WAHA. */
       rawBody?: Buffer
     }
@@ -18,6 +21,10 @@ const SERVICE_ALLOWED_PATHS = [
   '/api/webhooks',
 ]
 
+/**
+ * Sessão pelo cookie HttpOnly. O Bearer continua valendo para aba aberta antes
+ * da troca e para chamada de script; com os dois, o Bearer válido decide.
+ */
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   // Allow n8n service-to-service calls via API key — escopo restrito
   const apiKey = req.headers['x-api-key']
@@ -31,25 +38,36 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
 
   const header = req.headers.authorization
-  if (!header?.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Token não fornecido' })
+  const bearer = header?.startsWith('Bearer ') ? header.slice(7) : null
+  const cookie = lerCookie(req.headers.cookie, COOKIE_SESSAO)
+  if (!bearer && !cookie) {
+    return res.status(401).json({ error: 'Entre para continuar' })
   }
 
-  // JWT antigo não passa daqui: só é aceito em POST /api/auth/upgrade-session,
-  // que o troca por uma sessão.
+  const userAgent = req.headers['user-agent']
   let sessao: { sessionId: string; userId: string; renovada: boolean } | null
   try {
-    sessao = await validarSessao(header.slice(7), req.headers['user-agent'])
+    sessao = bearer ? await validarSessao(bearer, userAgent) : null
+    if (!sessao && cookie) {
+      if (!pedidoDoApp(req.method, req.headers)) {
+        return res.status(403).json({ error: 'Pedido recusado: não veio do app' })
+      }
+      sessao = await validarSessao(cookie, userAgent)
+      req.sessaoPorCookie = !!sessao
+    }
   } catch (err) {
     console.error('[auth] erro ao validar sessão:', err)
     return res.status(500).json({ error: 'Erro interno do servidor' })
   }
   if (!sessao) {
-    return res.status(401).json({ error: 'Token inválido ou expirado' })
+    if (cookie) apagarCookieSessao(req, res)
+    return res.status(401).json({ error: 'Sessão encerrada. Entre de novo.' })
   }
   if (sessao.renovada) {
-    // No máximo uma vez por hora por sessão: é o "acesso" do painel.
-    void registrarAtividade({ userId: sessao.userId, kind: 'acesso', meta: { user_agent: req.headers['user-agent'] ?? null } })
+    // O prazo no banco andou: o do cookie anda junto, no máximo uma vez por hora.
+    if (req.sessaoPorCookie) gravarCookieSessao(req, res, cookie!)
+    // É também o "acesso" do painel.
+    void registrarAtividade({ userId: sessao.userId, kind: 'acesso', meta: { user_agent: userAgent ?? null } })
   }
   req.userId = sessao.userId
   req.sessionId = sessao.sessionId

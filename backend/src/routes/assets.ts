@@ -3,13 +3,19 @@ import pool from '../db'
 import { fetchQuote, validateTicker, MotivoIndisponivel } from '../services/quotes'
 import {
   AssetKind,
+  formatDateSaoPaulo,
   investedValue,
   currentValue,
   profitLoss,
   profitLossPct,
 } from '../services/assetMath'
 import { buscarCdi, buscarIbov } from '../services/benchmarks'
+import { definirPosicao, removerAtivo, renomearNoHistorico, resumoDosAtivos } from '../services/operacoesStore'
+import { rendaFixaEm, seriesPara, titulosDoUsuario } from '../services/rendaFixaStore'
+import { centavos, somarDias } from '../services/datas'
+import { rota } from '../middleware/rota'
 import { montarComparativo } from '../services/benchmarkMath'
+import { corpoAtivo, validarCorpo } from '../services/validacao'
 
 const router = Router()
 
@@ -76,10 +82,10 @@ function numerarAtivo(a: any): any {
 // GET /api/assets — lista com cotação e resultado calculado
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const [rows]: any = await pool.query(
-      'SELECT * FROM assets WHERE user_id = ? ORDER BY ticker ASC',
-      [req.userId]
-    )
+    const [[rows], resumos]: any = await Promise.all([
+      pool.query('SELECT * FROM assets WHERE user_id = ? ORDER BY ticker ASC', [req.userId]),
+      resumoDosAtivos(req.userId!),
+    ])
 
     const comCotacao = await Promise.all(
       rows.map(async (a: any) => {
@@ -87,6 +93,12 @@ router.get('/', async (req: Request, res: Response) => {
         const quantity = Number(a.quantity)
         const avgPrice = Number(a.avg_price)
         const price = quote ? quote.price : (a.last_price === null ? null : Number(a.last_price))
+        const resumo = resumos.get(a.id) ?? { proventos: 0, realizado: 0, aplicado: 0 }
+        // Retorno total: a posição de hoje, o que já foi vendido e os proventos.
+        const semPreco = price === null && quantity > 0
+        const retorno = semPreco
+          ? null
+          : centavos((quantity > 0 ? profitLoss(quantity, avgPrice, price!) : 0) + resumo.realizado + resumo.proventos)
 
         return {
           ...a,
@@ -102,6 +114,11 @@ router.get('/', async (req: Request, res: Response) => {
           current_value: price === null ? null : currentValue(quantity, price),
           profit_loss: price === null ? null : profitLoss(quantity, avgPrice, price),
           profit_loss_pct: price === null ? null : profitLossPct(avgPrice, price),
+          dividends: resumo.proventos,
+          realized: resumo.realizado,
+          applied: resumo.aplicado,
+          total_return: retorno,
+          total_return_pct: retorno === null || resumo.aplicado <= 0 ? null : (retorno / resumo.aplicado) * 100,
         }
       })
     )
@@ -134,12 +151,29 @@ router.get('/history', async (req: Request, res: Response) => {
       [req.userId, desde]
     )
 
+    const variavel = new Map<string, any>(rows.map((r: any) => [r.date, r]))
+    const titulos = await titulosDoUsuario(req.userId!)
+    const series = await seriesPara(titulos)
+
+    // Só renda fixa: não há snapshot, mas a curva dá o valor de qualquer dia.
+    const datas = [...variavel.keys()]
+    if (datas.length === 0 && titulos.length > 0) {
+      const hoje = formatDateSaoPaulo(new Date())
+      const primeiro = titulos.reduce((menor, t) => (t.inicio < menor ? t.inicio : menor), hoje)
+      const inicio = somarDias(hoje, -days)
+      for (let d = primeiro > inicio ? primeiro : inicio; d <= hoje; d = somarDias(d, 1)) datas.push(d)
+    }
+
     res.json({
-      pontos: rows.map((r: any) => ({
-        date: r.date,
-        current_value: Number(r.current_value),
-        invested_value: Number(r.invested_value),
-      })),
+      pontos: datas.map((date) => {
+        const fixa = rendaFixaEm(titulos, series, date)
+        const r = variavel.get(date)
+        return {
+          date,
+          current_value: centavos(Number(r?.current_value ?? 0) + fixa.valor),
+          invested_value: centavos(Number(r?.invested_value ?? 0) + fixa.aplicado),
+        }
+      }),
     })
   } catch (err: any) {
     console.error('[assets] erro ao buscar histórico:', err.message)
@@ -192,7 +226,7 @@ router.get('/benchmark', async (req: Request, res: Response) => {
 })
 
 // POST /api/assets
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validarCorpo(corpoAtivo), async (req: Request, res: Response) => {
   // Declarado fora do try para ficar acessível no catch (ER_DUP_ENTRY da corrida
   // SELECT→INSERT precisa da mesma mensagem 409 do caminho já detectado acima).
   let symbol: string | undefined
@@ -239,6 +273,9 @@ router.post('/', async (req: Request, res: Response) => {
       'SELECT * FROM assets WHERE user_id = ? AND ticker = ?',
       [req.userId, symbol]
     )
+    if (Number(quantity) > 0) {
+      await definirPosicao(req.userId!, criado[0].id, Number(quantity), Number(avg_price), req.body.since)
+    }
     res.status(201).json(numerarAtivo(criado[0]))
   } catch (err: any) {
     // Duas requisições simultâneas do mesmo ticker passam pelo SELECT e uma bate
@@ -252,7 +289,7 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // PATCH /api/assets/:id
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', validarCorpo(corpoAtivo), async (req: Request, res: Response) => {
   let symbolFinal: string | undefined
   try {
     const erro = validarCampos(req.body)
@@ -293,7 +330,12 @@ router.patch('/:id', async (req: Request, res: Response) => {
     const campos: string[] = []
     const valores: any[] = []
 
-    for (const campo of ['quantity', 'avg_price', 'target_price', 'stop_price'] as const) {
+    // Quantidade e preço médio saem das operações: a mudança entra lá e volta para cá.
+    const novaQuantidade = req.body.quantity === undefined ? Number(atual.quantity) : Number(req.body.quantity)
+    const novoMedio = req.body.avg_price === undefined ? Number(atual.avg_price) : Number(req.body.avg_price)
+    const mudouPosicao = novaQuantidade !== Number(atual.quantity) || novoMedio !== Number(atual.avg_price)
+
+    for (const campo of ['target_price', 'stop_price'] as const) {
       if (req.body[campo] !== undefined) {
         campos.push(`${campo} = ?`)
         valores.push(req.body[campo] === null ? null : Number(req.body[campo]))
@@ -347,14 +389,19 @@ router.patch('/:id', async (req: Request, res: Response) => {
       )
     }
 
-    if (!campos.length) return res.status(400).json({ error: 'nenhum campo para atualizar' })
+    const enviouPosicao = req.body.quantity !== undefined || req.body.avg_price !== undefined
+    if (!campos.length && !enviouPosicao) return res.status(400).json({ error: 'nenhum campo para atualizar' })
 
-    valores.push(req.params.id, req.userId)
-    const [result]: any = await pool.query(
-      `UPDATE assets SET ${campos.join(', ')} WHERE id = ? AND user_id = ?`,
-      valores
-    )
-    if (!result.affectedRows) return res.status(404).json({ error: 'ativo não encontrado' })
+    if (campos.length) {
+      valores.push(req.params.id, req.userId)
+      const [result]: any = await pool.query(
+        `UPDATE assets SET ${campos.join(', ')} WHERE id = ? AND user_id = ?`,
+        valores
+      )
+      if (!result.affectedRows) return res.status(404).json({ error: 'ativo não encontrado' })
+      if (symbolFinal !== atual.ticker || kindFinal !== atual.kind) await renomearNoHistorico(req.params.id, symbolFinal!, kindFinal)
+    }
+    if (mudouPosicao) await definirPosicao(req.userId!, req.params.id, novaQuantidade, novoMedio)
 
     const [rows]: any = await pool.query(
       'SELECT * FROM assets WHERE id = ? AND user_id = ?',
@@ -394,18 +441,10 @@ router.post('/:id/rearm', async (req: Request, res: Response) => {
 })
 
 // DELETE /api/assets/:id
-router.delete('/:id', async (req: Request, res: Response) => {
-  try {
-    const [result]: any = await pool.query(
-      'DELETE FROM assets WHERE id = ? AND user_id = ?',
-      [req.params.id, req.userId]
-    )
-    if (!result.affectedRows) return res.status(404).json({ error: 'ativo não encontrado' })
-    res.status(204).send()
-  } catch (err: any) {
-    console.error('[assets] erro no DELETE /:id:', err.message)
-    res.status(500).json({ error: 'Erro interno do servidor' })
-  }
-})
+// Vendas e proventos continuam no relatório de IR, a menos de ?historico=apagar.
+router.delete('/:id', rota(async (req, res) => {
+  await removerAtivo(req.userId!, req.params.id, req.query.historico === 'apagar')
+  res.status(204).send()
+}))
 
 export default router

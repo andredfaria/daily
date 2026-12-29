@@ -6,7 +6,6 @@ import { comprasDoMes, resumoCompras } from '../../utils/compras'
 import type { Expense } from '../../types'
 import type { DadosGasto } from '../../api/expenses'
 import NumberField from '../ui/NumberField'
-import Modal from '../ui/Modal'
 import SeletorCategoria from './SeletorCategoria'
 
 interface Props {
@@ -16,7 +15,8 @@ interface Props {
   hoje: string
   /** id = null cria; com id edita (o PATCH é parcial, preserva o que não vem). */
   onSalvar: (id: string | null, dados: DadosGasto) => Promise<boolean>
-  onApagar: (id: string) => Promise<boolean>
+  /** Exclui na hora; quem chama oferece o Desfazer. */
+  onApagar: (compra: Expense) => void
 }
 
 const MAX_LINK = 500
@@ -169,19 +169,9 @@ const FormCompra: React.FC<FormProps> = ({ inicial, categorias, hoje, onSalvar, 
 /** Aba Compras: compras do mês (gastos com kind = 'purchase'), com link e observações. */
 const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, onApagar }) => {
   const [editando, setEditando] = useState<string | null>(null)
-  const [apagar, setApagar] = useState<Expense | null>(null)
-  const [apagando, setApagando] = useState(false)
 
   const compras = comprasDoMes(gastos)
   const { subtotal } = resumoCompras(compras)
-
-  const confirmarApagar = async () => {
-    if (!apagar) return
-    setApagando(true)
-    const ok = await onApagar(apagar.id)
-    if (ok) setApagar(null)
-    setApagando(false)
-  }
 
   if (compras.length === 0) {
     return (
@@ -227,7 +217,7 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
         ) : (
           <li key={c.id} className="flex items-start gap-3 py-3">
             <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center mt-0.5">
-              <span className="material-symbols-outlined text-lg">shopping_bag</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">shopping_bag</span>
             </span>
             <span className="flex-1 min-w-0 space-y-0.5">
               <span className="flex items-center gap-2">
@@ -260,30 +250,18 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
               aria-label={`Editar compra ${c.description}`}
             >
-              <span className="material-symbols-outlined text-base">edit</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
             </button>
             <button
-              onClick={() => setApagar(c)}
+              onClick={() => onApagar(c)}
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
               aria-label={`Excluir compra ${c.description}`}
             >
-              <span className="material-symbols-outlined text-base">delete</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
             </button>
           </li>
         ))}
       </ul>
-
-      <Modal
-        isOpen={!!apagar}
-        onClose={() => setApagar(null)}
-        onConfirm={confirmarApagar}
-        title="Excluir compra"
-        description={`Excluir "${apagar?.description}" de ${apagar ? formatBRL(apagar.amount) : ''}? O gasto sai do total do mês.`}
-        confirmLabel="Excluir"
-        cancelLabel="Cancelar"
-        variant="danger"
-        loading={apagando}
-      />
     </section>
   )
 }

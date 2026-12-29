@@ -3,6 +3,7 @@ import pool from '../db'
 import { formatDateSaoPaulo } from '../services/assetMath'
 import { carregarCategorias } from '../services/expenseCategoryStore'
 import { nomeCategoria } from '../services/expenseCategories'
+import { situacaoDaCategoria } from '../services/orcamentoCategoriaStore'
 import { hashTokenSessao } from '../services/sessionToken'
 import { registrarAtividade } from '../services/activityLog'
 import {
@@ -77,12 +78,13 @@ atalhoRouter.post('/gasto', async (req: Request, res: Response) => {
     )
     const total = await totalDoMes(userId, hoje)
     const categoria = nomeCategoria(g.categoria, categorias)
+    const { orcamento } = await situacaoDaCategoria(userId, g.categoria, hoje.slice(0, 7))
     void registrarAtividade({ userId, kind: 'comando', ref: 'atalho', detail: 'gasto' })
     console.log(`[atalho] gasto de ${g.valor} anotado para ${userId}`)
 
     res.status(201).json({
       ok: true,
-      mensagem: textoGastoLancado(g, total, categoria),
+      mensagem: textoGastoLancado(g, total, categoria, orcamento),
       gasto: { valor: g.valor, descricao: g.descricao, categoria, data: hoje },
       total_mes: total,
     })

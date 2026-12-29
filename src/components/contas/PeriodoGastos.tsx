@@ -48,7 +48,7 @@ const PeriodoGastos: React.FC<Props> = ({ resumo, categorias, filtro, onFiltrar 
                   onClick={() => onFiltrar(ativo ? null : c.key)}
                   aria-pressed={ativo}
                   className={`w-full text-left rounded-xl px-2 py-1.5 space-y-1 transition-colors cursor-pointer ${
-                    ativo ? 'bg-primary/15' : filtro ? 'opacity-50 hover:opacity-100' : 'hover:bg-surface-container-high'
+                    ativo ? 'bg-primary/15' : filtro ? 'opacity-75 hover:opacity-100' : 'hover:bg-surface-container-high'
                   }`}
                 >
                   <span className="flex items-center gap-2 text-sm">

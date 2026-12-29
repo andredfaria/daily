@@ -5,9 +5,14 @@ import { sendDailyPoll, getTodaySaoPaulo, retomarChecklist, EnqueteIndisponivelE
 import { pausadoPorInatividade } from '../services/checklistInactivity'
 import { computeItemStats, computeItemStreaks } from '../services/checklistStats'
 import { computeConsistency, constanciaZerada, PollResumo } from '../services/checklistConsistency'
+import { marcarNoDia } from '../services/checklistDia'
+import { progressoSemanal } from '../services/metaSemanal'
 import { nomeDaCopia } from '../services/checklistDuplicate'
-import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
+import { relogioSP, somarDias } from '../services/datas'
+import { mensagemErroWaha } from '../services/erroPublico'
+import { lerListaJson } from '../services/whatsappCommands'
 import {
+  aindaHoje,
   getDayOfWeekSaoPaulo,
   itensAtivosNoDia,
   contarDiasComEnvioNaJanela,
@@ -21,7 +26,8 @@ const router = Router()
 // -------- Helpers --------
 
 const CAMPOS_CHECKLIST = 'id, user_id, name, send_time, recurrence_type, recurrence_days, timezone, is_active, consecutive_misses, created_at, updated_at'
-const CAMPOS_ITEM = 'id, checklist_id, text, sort_order, recurrence_type, recurrence_days'
+const CAMPOS_ITEM = 'id, checklist_id, text, sort_order, recurrence_type, recurrence_days, send_hour, weekly_goal'
+const INSERIR_ITENS = 'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days, send_hour, weekly_goal) VALUES ?'
 
 // O contador interno não sai na API; sai só a conclusão "pausado por falta de
 // resposta", que a tela usa para explicar a pausa e oferecer "Retomar".
@@ -42,6 +48,10 @@ interface ItemPayload {
   text: string
   recurrence_type: 'inherit' | 'daily' | 'weekdays' | 'custom'
   recurrence_days: number[] | null
+  /** Horário próprio (0 a 23); null = o do checklist. */
+  send_hour: number | null
+  /** Vezes por semana que a pessoa quer cumprir; null = sem meta semanal. */
+  weekly_goal: number | null
 }
 
 type RecorrenciaNormalizada =
@@ -67,6 +77,13 @@ function normalizarRecorrenciaDoItem(raw: any): RecorrenciaNormalizada {
   return { erro: 'Recorrência de meta inválida.' }
 }
 
+/** Inteiro opcional dentro da faixa; undefined = valor inválido. */
+function inteiroOpcional(valor: unknown, min: number, max: number): number | null | undefined {
+  if (valor === undefined || valor === null || valor === '') return null
+  const n = Number(valor)
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined
+}
+
 function validarItens(items: any): { erro?: string; itens?: ItemPayload[] } {
   if (!Array.isArray(items) || items.length < 2 || items.length > 12) {
     return { erro: 'Checklist deve ter entre 2 e 12 itens.' }
@@ -77,7 +94,11 @@ function validarItens(items: any): { erro?: string; itens?: ItemPayload[] } {
     const text = typeof raw?.text === 'string' ? raw.text.trim() : ''
     const recorrencia = normalizarRecorrenciaDoItem(raw)
     if ('erro' in recorrencia) return { erro: recorrencia.erro }
-    if (text) normalizados.push({ text, ...recorrencia })
+    const send_hour = inteiroOpcional(raw?.send_hour, 0, 23)
+    const weekly_goal = inteiroOpcional(raw?.weekly_goal, 1, 7)
+    if (send_hour === undefined) return { erro: 'Horário da meta inválido: use de 0 a 23.' }
+    if (weekly_goal === undefined) return { erro: 'Meta por semana inválida: use de 1 a 7.' }
+    if (text) normalizados.push({ text, ...recorrencia, send_hour, weekly_goal })
   }
 
   if (normalizados.length < 2 || normalizados.length > 12) {
@@ -97,6 +118,8 @@ function valoresDosItens(itens: ItemPayload[], checklistId: string): any[][] {
     i,
     item.recurrence_type,
     item.recurrence_days ? JSON.stringify(item.recurrence_days) : null,
+    item.send_hour,
+    item.weekly_goal,
   ])
 }
 
@@ -177,7 +200,7 @@ router.post('/', async (req: Request, res: Response) => {
     )
 
     await pool.query(
-      'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+      INSERIR_ITENS,
       [valoresDosItens(validacao.itens!, checklistId)],
     )
 
@@ -206,7 +229,7 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
     const origem = origemRows[0]
 
     const [itensRows]: any = await conn.query(
-      `SELECT text, sort_order, recurrence_type, recurrence_days
+      `SELECT text, sort_order, recurrence_type, recurrence_days, send_hour, weekly_goal
          FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC`,
       [req.params.id],
     )
@@ -226,6 +249,8 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
         item.sort_order ?? i,
         item.recurrence_type || 'inherit',
         diasItem ? JSON.stringify(diasItem) : null,
+        item.send_hour,
+        item.weekly_goal,
       ]
     })
 
@@ -245,7 +270,7 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
       )
       if (valoresItens.length > 0) {
         await conn.query(
-          'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+          INSERIR_ITENS,
           [valoresItens],
         )
       }
@@ -309,7 +334,7 @@ router.put('/:id', async (req: Request, res: Response) => {
     if (itensValidados) {
       await pool.query('DELETE FROM checklist_items WHERE checklist_id = ?', [req.params.id])
       await pool.query(
-        'INSERT INTO checklist_items (id, checklist_id, text, sort_order, recurrence_type, recurrence_days) VALUES ?',
+        INSERIR_ITENS,
         [valoresDosItens(itensValidados, req.params.id)],
       )
     }
@@ -374,7 +399,7 @@ router.get('/polls', async (req: Request, res: Response) => {
 
     let condition: string
     if (upcoming === 'true') {
-      condition = "cdp.poll_date = CURDATE() AND cdp.status = 'pending'"
+      condition = "cdp.poll_date = ? AND cdp.status = 'pending'"
     } else if (history === 'true') {
       condition = "cdp.status IN ('sent','completed')"
     } else {
@@ -394,7 +419,7 @@ router.get('/polls', async (req: Request, res: Response) => {
        GROUP BY cdp.id
        ORDER BY cdp.poll_date DESC
        LIMIT 30`,
-      [req.userId]
+      upcoming === 'true' ? [req.userId, getTodaySaoPaulo()] : [req.userId]
     )
 
     const polls = rows.map((row: any) => {
@@ -433,15 +458,15 @@ router.get('/stats', async (req: Request, res: Response) => {
       `SELECT c.id AS checklist_id,
               c.recurrence_type, c.recurrence_days,
               DATE(c.created_at) AS created_date,
-              SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) THEN 1 ELSE 0 END) AS week_count,
-              SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= DATE_SUB(CURDATE(), INTERVAL 29 DAY) THEN 1 ELSE 0 END) AS month_count,
+              SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= ? THEN 1 ELSE 0 END) AS week_count,
+              SUM(CASE WHEN cdp.completion_pct = 100 AND cdp.poll_date >= ? THEN 1 ELSE 0 END) AS month_count,
               SUM(CASE WHEN cdp.completion_pct = 100 THEN 1 ELSE 0 END) AS total_count
        FROM checklists c
        LEFT JOIN checklist_daily_polls cdp
          ON cdp.checklist_id = c.id AND cdp.status IN ('sent', 'completed')
        WHERE c.user_id = ?
        GROUP BY c.id`,
-      [req.userId!],
+      [somarDias(hoje, -6), somarDias(hoje, -29), req.userId!],
     )
 
     // A recorrência de cada meta define quantos dias a janela realmente tinha.
@@ -564,6 +589,10 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       // 0 = nada hoje; 1 = mensagem de texto (enquete exige 2 opções); 2+ = enquete.
       reason: quantidadeHoje === 0 ? 'nenhum_item' : quantidadeHoje < MINIMO_ITENS_ENQUETE ? 'texto' : 'ok',
       items: todayPoll?.items ?? itensAtivosHoje.map((i: any) => i.text),
+      // O que ainda vai sair hoje, por horário (metas podem ter horário próprio).
+      later: checklist.is_active
+        ? aindaHoje(items, checklist, todayPoll?.items ?? [], getDayOfWeekSaoPaulo(), Number(relogioSP(new Date()).hora.slice(0, 2)))
+        : [],
     }
 
     const [historyRows]: any = await pool.query(
@@ -584,8 +613,8 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       `SELECT selected_options, poll_items
        FROM checklist_daily_polls
        WHERE checklist_id = ? AND status IN ('sent', 'completed')
-         AND poll_date >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)`,
-      [checklist.id],
+         AND poll_date >= ?`,
+      [checklist.id, somarDias(getTodaySaoPaulo(), -29)],
     )
     const pollsRecentes = itemPollRows.map((r: any) => {
       const raw = r.selected_options
@@ -623,10 +652,17 @@ router.get('/dashboard', async (req: Request, res: Response) => {
     }))
     const constancia = computeConsistency(pollsResumo, today)
     const streaksByText = new Map(itemStreaks.map((s) => [s.text, s]))
+    const metaPorTexto = new Map<string, number>(items.filter((i: any) => i.weekly_goal).map((i: any) => [i.text, i.weekly_goal]))
+    const marcasPorDia = streakPollRows.map((r: any) => ({ data: dataISO(r.poll_date)!, marcados: lerListaJson(r.selected_options) }))
     const itemStatsWithStreak = itemStats.map((stat) => {
       const streak = streaksByText.get(stat.text)
+      const meta = metaPorTexto.get(stat.text)
+      const semana = meta ? progressoSemanal(stat.text, meta, marcasPorDia, today) : null
       return {
         ...stat,
+        weekly_goal: meta ?? null,
+        week_done: semana?.feitos ?? 0,
+        weeks_streak: semana?.semanasSeguidas ?? 0,
         streak_current: streak?.current ?? 0,
         streak_best: streak?.best ?? 0,
       }
@@ -647,9 +683,9 @@ router.post('/:id/today/mark', async (req: Request, res: Response) => {
 
     const today = getTodaySaoPaulo()
     const [pollRows]: any = await pool.query(
-      `SELECT id, selected_options, command_marked, total_count, status, poll_items
-         FROM checklist_daily_polls
-        WHERE checklist_id = ? AND user_id = ? AND poll_date = ?`,
+      `SELECT p.id, p.status, p.poll_items, c.send_time, c.recurrence_type, c.recurrence_days
+         FROM checklist_daily_polls p JOIN checklists c ON c.id = p.checklist_id
+        WHERE p.checklist_id = ? AND p.user_id = ? AND p.poll_date = ?`,
       [req.params.id, req.userId, today],
     )
     if (!pollRows.length) return res.status(404).json({ error: 'Checklist de hoje ainda não foi enviado.' })
@@ -658,38 +694,16 @@ router.post('/:id/today/mark', async (req: Request, res: Response) => {
       return res.status(409).json({ error: 'Checklist ainda não está disponível para marcação.' })
     }
 
-    // Só as metas que foram enviadas hoje podem ser marcadas. NULL = enquete
-    // antiga, quando todas as metas do checklist entravam.
-    const itensDoPoll = poll.poll_items == null ? null : lerListaJson(poll.poll_items)
-    const itemTexts = itensDoPoll ?? (await getItems(req.params.id)).map((item: any) => item.text)
-    if (!itemTexts.includes(itemText)) return res.status(404).json({ error: 'Item não encontrado na enquete de hoje.' })
-
-    const selected = lerListaJson(poll.selected_options)
-    const commandMarked = lerListaJson(poll.command_marked)
-    if (!selected.includes(itemText)) {
-      const viaComando = [...new Set([...commandMarked, itemText])]
-      const marked = unirMarcados(selected, viaComando, itemTexts)
-      const total = Number(poll.total_count) || itemTexts.length || 1
-      const completionPct = Math.min(Math.round((marked.length / total) * 10000) / 100, 100)
-      const status = marked.length >= total ? 'completed' : 'sent'
-      await pool.query(
-        `UPDATE checklist_daily_polls
-            SET selected_options = ?, command_marked = ?, completed_count = ?, completion_pct = ?, status = ?
-          WHERE id = ? AND user_id = ?`,
-        [JSON.stringify(marked), JSON.stringify(viaComando), marked.length, completionPct, status, poll.id, req.userId],
-      )
-      return res.json({ selected_options: marked, completed_count: marked.length, total_count: total, completion_pct: completionPct, status })
+    // Valem as metas enviadas hoje e as que ainda vão sair (dá para adiantar).
+    // NULL = enquete antiga, quando todas as metas do checklist entravam.
+    const itens = await getItems(req.params.id)
+    const enviadas = poll.poll_items == null ? itens.map((i: any) => i.text) : lerListaJson(poll.poll_items)
+    const depois = aindaHoje(itens, poll, enviadas, getDayOfWeekSaoPaulo()).flatMap((g) => g.itens)
+    if (![...enviadas, ...depois].includes(itemText)) {
+      return res.status(404).json({ error: 'Esta meta não faz parte do checklist de hoje.' })
     }
 
-    const total = Number(poll.total_count) || itemTexts.length || 1
-    const marked = unirMarcados(selected, commandMarked, itemTexts)
-    return res.json({
-      selected_options: marked,
-      completed_count: marked.length,
-      total_count: total,
-      completion_pct: Math.min(Math.round((marked.length / total) * 10000) / 100, 100),
-      status: marked.length >= total ? 'completed' : 'sent',
-    })
+    return res.json(await marcarNoDia(poll.id, itemText))
   } catch (err: any) {
     console.error('[checklists] POST /:id/today/mark', err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -752,17 +766,18 @@ router.post('/send-now', async (req: Request, res: Response) => {
       if (!checklist) return res.status(404).json({ error: 'Nenhum checklist cadastrado.' })
     }
 
+    let resultado
     try {
-      await sendDailyPoll(checklist.id, req.userId!, { force })
+      resultado = await sendDailyPoll(checklist.id, req.userId!, { force: !!force })
     } catch (err: any) {
       if (err instanceof EnqueteIndisponivelError) {
         return res.status(409).json({ error: err.message })
       }
       console.error('[checklists] POST /send-now erro no dispatch:', err.message)
-      return res.status(502).json({ error: `Erro ao enviar pelo WAHA: ${err.message}` })
+      return res.status(502).json({ error: `Erro ao enviar pelo WhatsApp: ${mensagemErroWaha(err)}` })
     }
 
-    res.json({ ok: true })
+    res.json({ ok: true, sent: resultado.enviadas, reason: resultado.motivo })
   } catch (err: any) {
     console.error('[checklists] POST /send-now', err)
     res.status(500).json({ error: 'Erro interno do servidor' })

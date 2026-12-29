@@ -30,13 +30,28 @@ async function dropIndexIfExists(table: string, index: string): Promise<void> {
   await pool.query(`ALTER TABLE ${table} DROP INDEX ${index}`)
 }
 
-async function addIndexIfNotExists(table: string, index: string, columns: string): Promise<void> {
+async function addIndexIfNotExists(table: string, index: string, columns: string, unico = false): Promise<void> {
   const [rows]: any = await pool.query(
     `SELECT COUNT(*) AS cnt FROM information_schema.STATISTICS WHERE table_schema = ? AND table_name = ? AND index_name = ?`,
     [process.env.DB_NAME || 'daily', table, index]
   )
   if (rows[0].cnt > 0) return
-  await pool.query(`ALTER TABLE ${table} ADD INDEX ${index} (${columns})`)
+  await pool.query(`ALTER TABLE ${table} ADD ${unico ? 'UNIQUE ' : ''}INDEX ${index} (${columns})`)
+}
+
+/** A coluna precisa ter o mesmo tipo e collation da referenciada. O InnoDB cria o índice. */
+async function addForeignKeyIfNotExists(
+  table: string, name: string, column: string, references: string, onDelete: 'CASCADE' | 'SET NULL',
+): Promise<void> {
+  const [rows]: any = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM information_schema.TABLE_CONSTRAINTS
+      WHERE table_schema = ? AND table_name = ? AND constraint_name = ? AND constraint_type = 'FOREIGN KEY'`,
+    [process.env.DB_NAME || 'daily', table, name]
+  )
+  if (rows[0].cnt > 0) return
+  await pool.query(
+    `ALTER TABLE ${table} ADD CONSTRAINT ${name} FOREIGN KEY (${column}) REFERENCES ${references}(id) ON DELETE ${onDelete}`
+  )
 }
 
 function splitStatements(sql: string): string[] {
@@ -847,6 +862,355 @@ CREATE TABLE IF NOT EXISTS atalho_tokens (
       } finally {
         conn.release()
       }
+    },
+  },
+  {
+    // Fila de reenvio (só mensagem que com certeza não saiu), estado da sessão
+    // do WhatsApp, uso mensal das APIs de cotação e duração dos ticks.
+    name: '038_reenvio_e_monitor',
+    run: async () => {
+      await addColumnIfNotExists('notifications', 'attempts', 'TINYINT UNSIGNED NOT NULL DEFAULT 0', 'error_detail')
+      await addColumnIfNotExists('notifications', 'next_attempt_at', 'DATETIME NULL', 'attempts')
+      await addIndexIfNotExists('notifications', 'idx_notif_reenvio', 'status, next_attempt_at')
+      await addColumnIfNotExists('message_claims', 'undefined_at', 'DATETIME NULL')
+      await addColumnIfNotExists('message_claims', 'last_error', 'VARCHAR(255) NULL')
+      await addColumnIfNotExists('scheduler_ticks', 'duration_ms', 'INT UNSIGNED NULL')
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS message_retries (
+          id              BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
+          user_id         CHAR(36)         NOT NULL,
+          kind            VARCHAR(40)      NOT NULL,
+          ref_key         VARCHAR(60)      NOT NULL,
+          attempts        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+          requeued        BOOLEAN          NOT NULL DEFAULT TRUE,
+          next_attempt_at DATETIME         NOT NULL,
+          expires_on      DATE             NOT NULL,
+          last_error      VARCHAR(255)     NULL,
+          created_at      DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_message_retries (user_id, kind, ref_key),
+          KEY idx_message_retries_next (next_attempt_at),
+          CONSTRAINT fk_message_retries_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS system_state (
+          state_key      VARCHAR(40)  NOT NULL,
+          value          VARCHAR(40)  NOT NULL,
+          detail         VARCHAR(120) NULL,
+          notified_value VARCHAR(40)  NULL,
+          changed_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          checked_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (state_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS api_usage (
+          provider VARCHAR(40)  NOT NULL,
+          month    CHAR(7)      NOT NULL,
+          requests INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (provider, month)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Controle do mês: limite por categoria de gasto, receitas (para o saldo),
+    // metas de economia, assinaturas que o usuário mandou ignorar, limiar do
+    // aviso de variação de conta e o último comando do WhatsApp (/desfazer).
+    name: '039_controle_do_mes',
+    run: async () => {
+      await addColumnIfNotExists('users', 'bill_variation_alert_pct', 'TINYINT UNSIGNED NULL DEFAULT 20', 'monthly_expense_budget_limit')
+      for (const sql of splitStatements(`
+CREATE TABLE IF NOT EXISTS category_budgets (
+  user_id    CHAR(36)      NOT NULL,
+  category   VARCHAR(36)   NOT NULL,
+  amount     DECIMAL(10,2) NOT NULL,
+  updated_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, category),
+  CONSTRAINT fk_category_budget_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS incomes (
+  id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)      NOT NULL,
+  name        VARCHAR(120)  NOT NULL,
+  amount      DECIMAL(10,2) NOT NULL,
+  kind        ENUM('once','monthly') NOT NULL DEFAULT 'once',
+  received_on DATE          NOT NULL,
+  ended_on    DATE          NULL,
+  import_ref  VARCHAR(64)   NULL,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_income_import (user_id, import_ref),
+  KEY idx_income_user_date (user_id, received_on),
+  CONSTRAINT fk_income_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS savings_goals (
+  id            CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id       CHAR(36)      NOT NULL,
+  name          VARCHAR(60)   NOT NULL,
+  icon          VARCHAR(40)   NOT NULL DEFAULT 'savings',
+  target_amount DECIMAL(10,2) NOT NULL,
+  target_date   DATE          NULL,
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_savings_user (user_id),
+  CONSTRAINT fk_savings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS savings_deposits (
+  id           CHAR(36)      NOT NULL DEFAULT (UUID()),
+  goal_id      CHAR(36)      NOT NULL,
+  user_id      CHAR(36)      NOT NULL,
+  amount       DECIMAL(10,2) NOT NULL,
+  deposited_on DATE          NOT NULL,
+  note         VARCHAR(120)  NULL,
+  created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_deposit_goal (goal_id, deposited_on),
+  KEY idx_deposit_user_date (user_id, deposited_on),
+  CONSTRAINT fk_deposit_goal FOREIGN KEY (goal_id) REFERENCES savings_goals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_deposit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS subscription_ignores (
+  user_id    CHAR(36)     NOT NULL,
+  ref_key    VARCHAR(120) NOT NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, ref_key),
+  CONSTRAINT fk_sub_ignore_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS last_commands (
+  user_id    CHAR(36)    NOT NULL,
+  action     VARCHAR(20) NOT NULL,
+  ref        JSON        NOT NULL,
+  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_last_command_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)) await pool.query(sql)
+    },
+  },
+  {
+    // Importação de extrato: import_ref é a identidade do lançamento no banco
+    // (reimportar não duplica) e import_batch junta o que entrou de uma vez,
+    // para dar para desfazer a importação inteira.
+    name: '040_importacao_extrato',
+    run: async () => {
+      await pool.query(
+        `ALTER TABLE expenses MODIFY source ENUM('whatsapp','app','atalho','importacao') NOT NULL DEFAULT 'app'`,
+      )
+      await addColumnIfNotExists('expenses', 'import_ref', 'VARCHAR(64) NULL', 'message_ref')
+      await addColumnIfNotExists('expenses', 'import_batch', 'CHAR(36) NULL', 'import_ref')
+      await addColumnIfNotExists('incomes', 'import_batch', 'CHAR(36) NULL', 'import_ref')
+      await addIndexIfNotExists('expenses', 'uk_expense_import', 'user_id, import_ref', true)
+    },
+  },
+  {
+    // Rotina: lembretes livres, diário e checklist com horário e meta por item.
+    // checklist_daily_polls continua com uma linha por dia (é a base de toda
+    // estatística); checklist_poll_slots guarda cada enquete enviada no dia, com
+    // o voto dela, porque cada voto só traz a seleção daquela enquete.
+    name: '041_rotina',
+    run: async () => {
+      const statements = splitStatements(`
+CREATE TABLE IF NOT EXISTS reminders (
+  id           CHAR(36)     NOT NULL DEFAULT (UUID()),
+  user_id      CHAR(36)     NOT NULL,
+  text         VARCHAR(200) NOT NULL,
+  remind_at    DATETIME     NOT NULL,
+  recurrence   ENUM('once','weekly','monthly') NOT NULL DEFAULT 'once',
+  week_days    JSON         NULL,
+  month_day    TINYINT      NULL,
+  is_active    TINYINT(1)   NOT NULL DEFAULT 1,
+  last_sent_at DATETIME     NULL,
+  source       ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref  VARCHAR(40)  NULL,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_reminder_message (user_id, message_ref),
+  KEY idx_reminders_due (is_active, remind_at),
+  CONSTRAINT fk_reminders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+  id          CHAR(36)     NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)     NOT NULL,
+  entry_date  DATE         NOT NULL,
+  text        VARCHAR(2000) NOT NULL,
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)  NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_journal_message (user_id, message_ref),
+  KEY idx_journal_day (user_id, entry_date),
+  CONSTRAINT fk_journal_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS checklist_poll_slots (
+  id                  CHAR(36)     NOT NULL DEFAULT (UUID()),
+  poll_id             CHAR(36)     NOT NULL,
+  waha_poll_id        VARCHAR(255) NULL,
+  items               JSON         NOT NULL,
+  selected_options    JSON         NULL,
+  last_vote_timestamp BIGINT       NULL,
+  created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_slot_waha (waha_poll_id),
+  CONSTRAINT fk_slot_poll FOREIGN KEY (poll_id) REFERENCES checklist_daily_polls(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+`)
+      for (const stmt of statements) await pool.query(stmt)
+      await addColumnIfNotExists('checklist_items', 'send_hour', 'TINYINT NULL', 'recurrence_days')
+      await addColumnIfNotExists('checklist_items', 'weekly_goal', 'TINYINT NULL', 'send_hour')
+    },
+  },
+  {
+    name: '042_investimentos',
+    run: async () => {
+      const statements = splitStatements(`
+CREATE TABLE IF NOT EXISTS asset_operations (
+  id         CHAR(36)      NOT NULL DEFAULT (UUID()),
+  seq        BIGINT        NOT NULL AUTO_INCREMENT,
+  user_id    CHAR(36)      NOT NULL,
+  asset_id   CHAR(36)      NULL,
+  ticker     VARCHAR(20)   NOT NULL,
+  asset_kind ENUM('stock','fii','crypto') NOT NULL,
+  kind       ENUM('posicao','compra','venda') NOT NULL,
+  traded_on  DATE          NOT NULL,
+  quantity   DECIMAL(18,8) NOT NULL,
+  price      DECIMAL(18,8) NOT NULL,
+  costs      DECIMAL(18,2) NOT NULL DEFAULT 0,
+  created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_operation_seq (seq),
+  KEY idx_operation_user (user_id, traded_on),
+  KEY idx_operation_asset (asset_id, traded_on),
+  CONSTRAINT fk_operation_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_operation_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS asset_dividends (
+  id         CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id    CHAR(36)      NOT NULL,
+  asset_id   CHAR(36)      NULL,
+  ticker     VARCHAR(20)   NOT NULL,
+  asset_kind ENUM('stock','fii','crypto') NOT NULL,
+  kind       ENUM('dividendo','jcp','rendimento') NOT NULL,
+  paid_on    DATE          NOT NULL,
+  amount     DECIMAL(18,2) NOT NULL,
+  created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_dividend_user (user_id, paid_on),
+  KEY idx_dividend_asset (asset_id),
+  CONSTRAINT fk_dividend_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_dividend_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS fixed_incomes (
+  id            CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id       CHAR(36)      NOT NULL,
+  name          VARCHAR(80)   NOT NULL,
+  kind          VARCHAR(20)   NOT NULL,
+  indexer       ENUM('cdi','selic','ipca','pre') NOT NULL,
+  rate          DECIMAL(9,4)  NOT NULL,
+  principal     DECIMAL(18,2) NOT NULL,
+  started_on    DATE          NOT NULL,
+  matures_on    DATE          NULL,
+  tax_exempt    TINYINT(1)    NOT NULL DEFAULT 0,
+  closed_on     DATE          NULL,
+  closed_amount DECIMAL(18,2) NULL,
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_fixed_income_user (user_id, closed_on),
+  CONSTRAINT fk_fixed_income_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS allocation_targets (
+  user_id     CHAR(36)     NOT NULL,
+  asset_class VARCHAR(20)  NOT NULL,
+  target_pct  DECIMAL(5,2) NOT NULL,
+  PRIMARY KEY (user_id, asset_class),
+  CONSTRAINT fk_allocation_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS index_rates (
+  series   VARCHAR(10)   NOT NULL,
+  ref_date DATE          NOT NULL,
+  pct      DECIMAL(12,8) NOT NULL,
+  PRIMARY KEY (series, ref_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+`)
+      for (const stmt of statements) await pool.query(stmt)
+
+      // Quem já tinha ativos começa a razão pela posição de hoje, datada do cadastro.
+      await pool.query(`
+        INSERT INTO asset_operations (user_id, asset_id, ticker, asset_kind, kind, traded_on, quantity, price)
+        SELECT a.user_id, a.id, a.ticker, a.kind, 'posicao', DATE(CONVERT_TZ(a.created_at, '+00:00', '-03:00')), a.quantity, a.avg_price
+          FROM assets a
+         WHERE a.quantity > 0 AND NOT EXISTS (SELECT 1 FROM asset_operations o WHERE o.asset_id = a.id)`)
+    },
+  },
+  {
+    // Código de troca de número separado do de login. O primeiro acesso volta a
+    // passar pelas boas-vindas; quem já usa o app não pode cair nelas.
+    name: '043_plataforma',
+    run: async () => {
+      await addColumnIfNotExists('otp_codes', 'purpose', "VARCHAR(20) NOT NULL DEFAULT 'login'", 'code')
+      await pool.query(`
+        UPDATE users u SET onboarding_completed = TRUE
+         WHERE onboarding_completed = FALSE AND (
+               EXISTS (SELECT 1 FROM bills b WHERE b.user_id = u.id)
+            OR EXISTS (SELECT 1 FROM expenses e WHERE e.user_id = u.id)
+            OR EXISTS (SELECT 1 FROM checklists c WHERE c.user_id = u.id)
+            OR EXISTS (SELECT 1 FROM assets a WHERE a.user_id = u.id))`)
+    },
+  },
+  {
+    // Contas compartilhadas: bills.household_id abre a conta para o grupo, e
+    // cada lembrete passa a ter destinatário (antes era sempre quem cadastrou).
+    name: '044_contas_compartilhadas',
+    run: async () => {
+      for (const sql of splitStatements(`
+CREATE TABLE IF NOT EXISTS households (
+  id                CHAR(36) NOT NULL DEFAULT (UUID()),
+  invite_hash       CHAR(64) NULL,
+  invite_expires_at DATETIME NULL,
+  created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_household_invite (invite_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS household_members (
+  user_id      CHAR(36)     NOT NULL,
+  household_id CHAR(36)     NOT NULL,
+  seq          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  joined_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_household_member_seq (seq),
+  KEY idx_household_members (household_id),
+  CONSTRAINT fk_member_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_member_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`)) await pool.query(sql)
+      await addColumnIfNotExists('bills', 'household_id', 'CHAR(36) NULL', 'user_id')
+      await addForeignKeyIfNotExists('bills', 'fk_bills_household', 'household_id', 'households', 'SET NULL')
+
+      await addColumnIfNotExists('notifications', 'user_id', 'CHAR(36) NULL', 'id')
+      await pool.query(`
+        UPDATE notifications n
+          JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
+          JOIN bills b ON b.id = o.bill_id
+           SET n.user_id = b.user_id
+         WHERE n.user_id IS NULL`)
+      await addForeignKeyIfNotExists('notifications', 'fk_notif_user', 'user_id', 'users', 'CASCADE')
+      await addIndexIfNotExists('notifications', 'idx_notif_user_day', 'user_id, scheduled_for, status')
+    },
+  },
+  {
+    // Assistente no WhatsApp: cada pessoa liga o seu, e o dia com o contador
+    // seguram o limite de mensagens por dia (cada uma é uma chamada paga).
+    name: '045_assistente',
+    run: async () => {
+      await addColumnIfNotExists('users', 'assistant_enabled', 'BOOLEAN NOT NULL DEFAULT FALSE', 'bill_variation_alert_pct')
+      await addColumnIfNotExists('users', 'assistant_day', 'DATE NULL', 'assistant_enabled')
+      await addColumnIfNotExists('users', 'assistant_calls', 'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'assistant_day')
     },
   },
 ]

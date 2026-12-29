@@ -3,25 +3,29 @@ import pool from '../db'
 import { runDispatchForUser, sendSingleNotification } from '../dispatcher'
 import { materializeForUser, getTodaySaoPaulo } from '../services/notificationMaterializer'
 import { decryptPix } from '../services/pixCrypto'
+import { COM_DONO, nomeDaConta } from '../services/contaVisivel'
+import { somarDias } from '../services/datas'
+import { mensagemPublica } from '../services/erroPublico'
+import { mensagemDoLembrete } from '../services/lembreteConta'
 
 const router = Router()
+
+const NOTIFICACAO = `n.*, ${nomeDaConta('n.user_id')} AS bill_name, o.due_date, o.amount`
+const COM_CONTA = `JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
+       JOIN bills b ON b.id = o.bill_id
+       ${COM_DONO}`
 
 // GET /api/notifications/due-today
 router.get('/due-today', async (req: Request, res: Response) => {
   try {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const tomorrow = new Date(today)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-
+    const hoje = getTodaySaoPaulo()
     const [rows] = await pool.query(
-      `SELECT n.*, b.name AS bill_name, o.due_date, o.amount
+      `SELECT ${NOTIFICACAO}
        FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE o.due_date BETWEEN ? AND ? AND n.status = 'scheduled' AND b.user_id = ?
+       ${COM_CONTA}
+       WHERE o.due_date BETWEEN ? AND ? AND n.status = 'scheduled' AND n.user_id = ?
        ORDER BY n.scheduled_for ASC`,
-      [today, tomorrow, req.userId]
+      [hoje, somarDias(hoje, 1), req.userId]
     )
     res.json(rows)
   } catch (err: any) {
@@ -42,11 +46,12 @@ router.get('/', async (req: Request, res: Response) => {
     const conditions: string[] = []
     const values: any[] = []
 
-    conditions.push('b.user_id = ?')
+    conditions.push('n.user_id = ?')
     values.push(req.userId)
 
     if (upcoming === 'true') {
-      conditions.push("n.status = 'scheduled' AND n.scheduled_for >= CURDATE()")
+      conditions.push("n.status = 'scheduled' AND n.scheduled_for >= ?")
+      values.push(getTodaySaoPaulo())
     } else if (history === 'true') {
       conditions.push("n.status IN ('sent','failed','skipped')")
     } else if (status) {
@@ -61,17 +66,19 @@ router.get('/', async (req: Request, res: Response) => {
     values.push(effectiveLimit)
 
     const [rows]: any = await pool.query(
-      `SELECT n.*, b.name AS bill_name, o.due_date, o.amount,
+      `SELECT ${NOTIFICACAO}, o.amount_is_actual, b.is_fixed AS bill_is_fixed,
               pm.type AS pm_type, pm.pix_key_type, pm.pix_key,
               pm.pix_beneficiary, pm.boleto_code
        FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
+       ${COM_CONTA}
        LEFT JOIN payment_methods pm ON pm.bill_id = b.id AND pm.is_primary = 1
        ${where} ORDER BY n.scheduled_for DESC LIMIT ?`,
       values
     )
-    res.json(rows.map((r: any) => ({ ...r, pix_key: decryptPix(r.pix_key) })))
+    res.json(rows.map((r: any) => {
+      const n = { ...r, pix_key: decryptPix(r.pix_key) }
+      return { ...n, preview: n.message_body ? null : mensagemDoLembrete(n, n.scheduled_for) }
+    }))
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -83,7 +90,7 @@ router.patch('/:id/sent', async (req: Request, res: Response) => {
   try {
     if (req.userId !== '__service__') {
       const [ownerRows]: any = await pool.query(
-        'SELECT n.id FROM notifications n JOIN bill_occurrences o ON o.id = n.bill_occurrence_id JOIN bills b ON b.id = o.bill_id WHERE n.id = ? AND b.user_id = ?',
+        'SELECT id FROM notifications WHERE id = ? AND user_id = ?',
         [req.params.id, req.userId]
       )
       if (!ownerRows.length) return res.status(404).json({ error: 'Not found' })
@@ -96,11 +103,7 @@ router.patch('/:id/sent', async (req: Request, res: Response) => {
       [now, waha_message_id ?? null, req.params.id]
     )
     const [rows]: any = await pool.query(
-      `SELECT n.*, b.name AS bill_name, o.due_date, o.amount
-       FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE n.id = ?`,
+      `SELECT ${NOTIFICACAO} FROM notifications n ${COM_CONTA} WHERE n.id = ?`,
       [req.params.id]
     )
     res.json(rows[0])
@@ -115,7 +118,7 @@ router.patch('/:id/failed', async (req: Request, res: Response) => {
   try {
     if (req.userId !== '__service__') {
       const [ownerRows]: any = await pool.query(
-        'SELECT n.id FROM notifications n JOIN bill_occurrences o ON o.id = n.bill_occurrence_id JOIN bills b ON b.id = o.bill_id WHERE n.id = ? AND b.user_id = ?',
+        'SELECT id FROM notifications WHERE id = ? AND user_id = ?',
         [req.params.id, req.userId]
       )
       if (!ownerRows.length) return res.status(404).json({ error: 'Not found' })
@@ -127,11 +130,7 @@ router.patch('/:id/failed', async (req: Request, res: Response) => {
       [error_detail ?? null, req.params.id]
     )
     const [rows]: any = await pool.query(
-      `SELECT n.*, b.name AS bill_name, o.due_date, o.amount
-       FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE n.id = ?`,
+      `SELECT ${NOTIFICACAO} FROM notifications n ${COM_CONTA} WHERE n.id = ?`,
       [req.params.id]
     )
     res.json(rows[0])
@@ -147,10 +146,7 @@ router.post('/:id/resend', async (req: Request, res: Response) => {
   try {
     // Verificar ownership
     const [ownerRows]: any = await pool.query(
-      `SELECT n.id, n.status FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE n.id = ? AND b.user_id = ?`,
+      'SELECT id, status FROM notifications WHERE id = ? AND user_id = ?',
       [req.params.id, req.userId]
     )
     if (!ownerRows.length) return res.status(404).json({ error: 'Notificação não encontrada' })
@@ -166,17 +162,14 @@ router.post('/:id/resend', async (req: Request, res: Response) => {
     const result = await sendSingleNotification(req.params.id, 'reenvio')
 
     const [rows]: any = await pool.query(
-      `SELECT n.*, b.name AS bill_name, o.due_date, o.amount
-       FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE n.id = ?`,
+      `SELECT ${NOTIFICACAO} FROM notifications n ${COM_CONTA} WHERE n.id = ?`,
       [req.params.id]
     )
     res.json({ result, notification: rows[0] })
   } catch (err: any) {
     console.error(err)
-    res.status(500).json({ error: err.message })
+    res.locals.erroResposta = err?.message
+    res.status(500).json({ error: mensagemPublica(err, 'Não foi possível reenviar a notificação') })
   }
 })
 
@@ -187,7 +180,9 @@ router.post('/dispatch', async (req: Request, res: Response) => {
     const result = await runDispatchForUser(req.userId!)
     res.json(result)
   } catch (err: any) {
-    res.status(500).json({ error: err.message })
+    console.error(err)
+    res.locals.erroResposta = err?.message
+    res.status(500).json({ error: mensagemPublica(err, 'Não foi possível disparar as notificações') })
   }
 })
 
@@ -196,10 +191,7 @@ router.post('/dispatch', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const [ownerRows]: any = await pool.query(
-      `SELECT n.id, n.status FROM notifications n
-       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
-       JOIN bills b ON b.id = o.bill_id
-       WHERE n.id = ? AND b.user_id = ?`,
+      'SELECT id, status FROM notifications WHERE id = ? AND user_id = ?',
       [req.params.id, req.userId]
     )
     if (!ownerRows.length) {
@@ -224,10 +216,7 @@ router.post('/materialize', async (req: Request, res: Response) => {
     const today = getTodaySaoPaulo()
     let created = 0
     for (let i = 0; i < days; i++) {
-      const d = new Date(today + 'T00:00:00')
-      d.setDate(d.getDate() + i)
-      const dateStr = d.toISOString().slice(0, 10)
-      created += await materializeForUser(req.userId!, dateStr)
+      created += await materializeForUser(req.userId!, somarDias(today, i))
     }
     res.json({ created, days })
   } catch (err: any) {

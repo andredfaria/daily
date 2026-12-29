@@ -1,9 +1,11 @@
 import { Router, Request, Response } from 'express'
 import pool from '../db'
-import type { PoolConnection } from 'mysql2/promise'
 import { KINDS_ATIVIDADE, registrarAtividade } from '../services/activityLog'
-import { lerIdsDoLote, motivoParaNaoApagar, variantes } from '../services/adminAccess'
+import { lerIdsDoLote, motivoParaNaoApagar } from '../services/adminAccess'
+import { apagarNaTransacao } from '../services/apagarConta'
 import { inicioDoDiaSP, inicioDoMesSP, inicioDoProximoMesSP } from '../services/adminDatas'
+import { usoDoMes } from '../services/cotaApiStore'
+import { estadoGravado } from '../services/wahaMonitor'
 
 const router = Router()
 
@@ -26,7 +28,7 @@ const LOG_MAX = `(SELECT MAX(a.created_at) FROM activity_log a WHERE a.user_id =
 const ULTIMO_ACESSO = `GREATEST(COALESCE(${SESSAO_MAX}, ${LOG_MAX}), COALESCE(${LOG_MAX}, ${SESSAO_MAX}))`
 
 // Usuário vazio: nenhum dado próprio, nem inativo (conta, gasto, ativo,
-// checklist, meta ou categoria), e parado — sem acesso e sem cadastro nos
+// checklist, meta ou categoria), fora de grupo de contas compartilhadas e parado — sem acesso e sem cadastro nos
 // últimos 7 dias, para não pegar quem acabou de entrar e ainda vai configurar.
 const CONDICAO_VAZIO = `
   NOT EXISTS (SELECT 1 FROM bills b WHERE b.user_id = u.id)
@@ -35,6 +37,16 @@ const CONDICAO_VAZIO = `
   AND NOT EXISTS (SELECT 1 FROM checklists c WHERE c.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM expense_goals g WHERE g.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM expense_categories k WHERE k.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM incomes r WHERE r.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM savings_goals s WHERE s.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM category_budgets o WHERE o.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM reminders l WHERE l.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM fixed_incomes f WHERE f.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM asset_operations p WHERE p.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM asset_dividends d WHERE d.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM allocation_targets t WHERE t.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM household_members h WHERE h.user_id = u.id)
   AND u.created_at < NOW() - INTERVAL 7 DAY
   AND COALESCE(${ULTIMO_ACESSO}, u.created_at) < NOW() - INTERVAL 7 DAY`
 
@@ -103,6 +115,55 @@ router.get('/overview', async (req: Request, res: Response) => {
   }
 })
 
+// GET /api/admin/saude?dias=7
+// Saúde dos envios: placar por tipo de mensagem, o que espera reenvio, o que
+// ficou sem confirmação (trava mantida depois de timeout ou 5xx), a sessão do
+// WhatsApp, a duração dos últimos ticks e o uso das APIs de cotação.
+router.get('/saude', async (req: Request, res: Response) => {
+  try {
+    const dias = Math.min(Math.max(parseInt(String(req.query.dias), 10) || 7, 1), 90)
+    const [sessao, cotas, [envios], [fila], [lembretes], [indefinidos], [ticks]]: any = await Promise.all([
+      estadoGravado(),
+      usoDoMes(),
+      pool.query(
+        `SELECT ref AS tipo,
+                SUM(status = 'ok') AS ok, SUM(status = 'falha') AS falha, SUM(status = 'ignorado') AS ignorado,
+                MAX(IF(status = 'falha', created_at, NULL)) AS ultima_falha
+           FROM activity_log
+          WHERE kind = 'msg_enviada' AND created_at >= NOW() - INTERVAL ? DAY
+          GROUP BY ref ORDER BY falha DESC, ok DESC`, [dias]),
+      pool.query(
+        `SELECT r.id, r.kind, r.attempts, r.next_attempt_at, r.last_error, u.name AS user_name
+           FROM message_retries r JOIN users u ON u.id = r.user_id
+          ORDER BY r.next_attempt_at LIMIT 50`),
+      pool.query(
+        `SELECT n.id, n.attempts, n.next_attempt_at, n.error_detail AS last_error, u.name AS user_name
+           FROM notifications n JOIN users u ON u.id = n.user_id
+          WHERE n.status = 'failed' AND n.next_attempt_at IS NOT NULL
+          ORDER BY n.next_attempt_at LIMIT 50`),
+      pool.query(
+        `SELECT c.id, c.kind, c.undefined_at, c.last_error, u.name AS user_name
+           FROM message_claims c JOIN users u ON u.id = c.user_id
+          WHERE c.undefined_at >= NOW() - INTERVAL ? DAY
+          ORDER BY c.undefined_at DESC LIMIT 50`, [dias]),
+      pool.query('SELECT tick_key, ran_at, duration_ms FROM scheduler_ticks ORDER BY tick_key DESC LIMIT 24'),
+    ])
+    res.json({
+      sessao,
+      cotas,
+      envios: envios.map((r: any) => ({
+        tipo: r.tipo, ok: Number(r.ok), falha: Number(r.falha), ignorado: Number(r.ignorado), ultima_falha: r.ultima_falha,
+      })),
+      reenvios: [...fila, ...lembretes.map((l: any) => ({ ...l, kind: 'lembrete_conta' }))],
+      indefinidos,
+      ticks,
+    })
+  } catch (err: any) {
+    console.error('[admin] saude:', err)
+    res.status(500).json({ error: 'Erro interno do servidor' })
+  }
+})
+
 // GET /api/admin/users
 router.get('/users', async (_req: Request, res: Response) => {
   try {
@@ -134,17 +195,6 @@ router.get('/users/:id', async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Erro interno do servidor' })
   }
 })
-
-// Apaga o usuário dentro da transação aberta em `conn`. O resto sai pelo
-// ON DELETE CASCADE; activity_log (SET NULL) e otp_codes (por telefone) vão à mão.
-async function apagarNaTransacao(conn: PoolConnection, alvo: { id: string; whatsapp_number: string | null }) {
-  await conn.query('DELETE FROM activity_log WHERE user_id = ?', [alvo.id])
-  const numeros = variantes(alvo.whatsapp_number ?? '')
-  if (numeros.length) {
-    await conn.query('DELETE FROM otp_codes WHERE phone_number IN (?)', [numeros])
-  }
-  await conn.query('DELETE FROM users WHERE id = ?', [alvo.id])
-}
 
 // DELETE /api/admin/users/:id
 // Apaga o usuário e tudo que é dele. Contas (com vencimentos, lembretes e

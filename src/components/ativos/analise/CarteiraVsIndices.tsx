@@ -1,7 +1,7 @@
 import React from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import type { AssetBenchmarkResponse } from '../../../types'
-import { formatDate } from '../../../utils/format'
+import { formatDate, formatPctComSinal } from '../../../utils/format'
 
 // Mesma paleta da alocação: lavanda é a carteira (primary), menta e amarelo
 // ficam para as referências. Recharts precisa de hex literal.
@@ -10,9 +10,6 @@ const SERIES = [
   { chave: 'cdi', rotulo: 'CDI', cor: '#7fd8a0' },
   { chave: 'ibov', rotulo: 'IBOV', cor: '#facc15' },
 ] as const
-
-const pct = (v: number): string =>
-  `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',')}%`
 
 interface Props {
   dados: AssetBenchmarkResponse | null
@@ -34,16 +31,16 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
 
   return (
     <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h3 className="text-base font-semibold text-on-surface">Carteira vs CDI e IBOV</h3>
+      <h2 className="text-base font-semibold text-on-surface">Carteira vs CDI e IBOV</h2>
       <p className="text-xs text-on-surface-variant mb-4">
         {pontos.length > 0
-          ? `Rentabilidade desde ${formatDate(pontos[0].date)}, sem contar aportes`
-          : 'Rentabilidade sem contar aportes'}
+          ? `Ações, FIIs e cripto desde ${formatDate(pontos[0].date)}, sem contar aportes`
+          : 'Ações, FIIs e cripto, sem contar aportes'}
       </p>
 
       {pontos.length < 2 || !ultimo ? (
         <div className="py-10 text-center">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">compare_arrows</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">compare_arrows</span>
           <p className="text-sm text-on-surface-variant">
             {dados === null ? 'Não foi possível carregar o comparativo' : 'Precisa de pelo menos dois dias de coleta'}
           </p>
@@ -60,7 +57,7 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
                     <span className="text-xs text-on-surface-variant">{s.rotulo}</span>
                   </div>
                   <p className="text-sm font-semibold text-on-surface tabular-nums mt-0.5">
-                    {valor === null ? '—' : pct(valor)}
+                    {valor === null ? '—' : formatPctComSinal(valor)}
                   </p>
                 </div>
               )
@@ -70,25 +67,25 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={pontos} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#35343a" vertical={false} />
-                <ReferenceLine y={0} stroke="#7a7986" strokeWidth={1} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#464554" strokeOpacity={0.3} vertical={false} />
+                <ReferenceLine y={0} stroke="#908fa0" strokeWidth={1} />
                 <XAxis
                   dataKey="date"
                   tickFormatter={(d: string) => formatDate(d, 'dd/MM')}
-                  tick={{ fontSize: 11, fill: '#a9a8b3' }}
+                  tick={{ fontSize: 11, fill: '#c7c4d7' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={(v: number) => `${v.toFixed(0)}%`}
-                  tick={{ fontSize: 11, fill: '#a9a8b3' }}
+                  tick={{ fontSize: 11, fill: '#c7c4d7' }}
                   axisLine={false}
                   tickLine={false}
                   width={38}
                 />
                 <Tooltip
                   formatter={(valor: any, nome: any) => [
-                    pct(Number(valor)),
+                    formatPctComSinal(Number(valor)),
                     SERIES.find((s) => s.chave === nome)?.rotulo ?? nome,
                   ]}
                   labelFormatter={(d: any) => formatDate(String(d))}

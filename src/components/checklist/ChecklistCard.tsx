@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Checklist, ChecklistStatsEntry } from '../../types'
 import { RECURRENCE_LABELS, DAYS_LABELS } from './constants'
-import { rotuloDias, diasEfetivosDoItem } from '../../utils/checklistDias'
+import { horaCurta, rotuloDias, rotuloHorarios, diasEfetivosDoItem } from '../../utils/checklistDias'
 
 interface ChecklistCardProps {
   checklist: Checklist
@@ -43,17 +43,17 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
       {/* Identidade + ações */}
       <div className="flex items-start gap-3">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${ativo ? 'bg-primary/15' : 'bg-outline/15'}`}>
-          <span className={`material-symbols-outlined text-lg ${ativo ? 'text-primary' : 'text-outline'}`}>checklist</span>
+          <span aria-hidden="true" className={`material-symbols-outlined text-lg ${ativo ? 'text-primary' : 'text-outline'}`}>checklist</span>
         </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2" title={checklist.name}>
+            <h2 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2" title={checklist.name}>
               {checklist.name}
-            </h3>
+            </h2>
             <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
               <button onClick={() => onEdit(checklist)} className={`${ACAO} hover:text-primary`} title="Editar" aria-label="Editar checklist">
-                <span className="material-symbols-outlined text-base">edit</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
               </button>
               <button
                 onClick={() => onDuplicate(checklist)}
@@ -65,20 +65,20 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
                 {duplicating ? (
                   <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span className="material-symbols-outlined text-base">content_copy</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">content_copy</span>
                 )}
               </button>
               <button onClick={() => onClearHistory(checklist)} className={`${ACAO} hover:text-error`} title="Limpar histórico" aria-label="Limpar histórico do checklist">
-                <span className="material-symbols-outlined text-base">restart_alt</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">restart_alt</span>
               </button>
               <button onClick={() => onDelete(checklist)} className={`${ACAO} hover:text-error`} title="Excluir" aria-label="Excluir checklist">
-                <span className="material-symbols-outlined text-base">delete</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
               </button>
             </div>
           </div>
           <p className="text-xs text-on-surface-variant mt-0.5">
             {checklist.items.length} {checklist.items.length === 1 ? 'item' : 'itens'} · às{' '}
-            {String(checklist.send_time).padStart(2, '0')}h
+            {rotuloHorarios(checklist.items, checklist.send_time)}
           </p>
         </div>
       </div>
@@ -89,7 +89,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
           Padrão: {customDays ?? recLabel}
         </span>
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-          ativo ? 'bg-tertiary/15 text-tertiary' : 'bg-outline/15 text-outline'
+          ativo ? 'bg-tertiary/15 text-tertiary' : 'bg-outline/15 text-on-surface-variant'
         }`}>
           <span className={`w-1.5 h-1.5 rounded-full ${ativo ? 'bg-tertiary' : 'bg-outline'}`} />
           {ativo ? 'Ativo' : 'Pausado'}
@@ -98,13 +98,13 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
 
       {checklist.paused_by_inactivity && (
         <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
-          <span className="material-symbols-outlined text-base leading-4">info</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-base leading-4">info</span>
           Pausado após 3 dias seguidos sem resposta. Retome para voltar a receber.
         </p>
       )}
 
       {/* Frequência de resposta */}
-      <div className={`flex items-center justify-around py-3 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-60'}`}>
+      <div className={`flex items-center justify-around py-3 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-85'}`}>
         <MiniStat label="Semana" value={stats ? `${stats.week_count}/${stats.week_expected}` : '–'} />
         <MiniStat label="Mês" value={stats ? `${stats.month_count}/${stats.month_expected}` : '–'} />
         <MiniStat label="Total" value={stats ? `${stats.total_count}` : '0'} />
@@ -113,17 +113,19 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
       {/* Itens */}
       <div className="flex flex-wrap gap-1.5 mt-3">
         {checklist.items.slice(0, 4).map((item) => {
-          const diasProprios = item.recurrence_type && item.recurrence_type !== 'inherit'
-            ? rotuloDias(diasEfetivosDoItem(item, checklist))
-            : null
+          const proprio = [
+            item.recurrence_type && item.recurrence_type !== 'inherit' ? rotuloDias(diasEfetivosDoItem(item, checklist)) : null,
+            item.send_hour != null && item.send_hour !== checklist.send_time ? horaCurta(item.send_hour) : null,
+            item.weekly_goal ? `${item.weekly_goal}x por semana` : null,
+          ].filter(Boolean).join(' · ')
           return (
             <span
               key={item.id}
-              title={diasProprios ? `${item.text} · ${diasProprios}` : item.text}
+              title={proprio ? `${item.text} · ${proprio}` : item.text}
               className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant max-w-full truncate"
             >
               {item.text}
-              {diasProprios && <span className="text-primary"> · {diasProprios}</span>}
+              {proprio && <span className="text-primary"> · {proprio}</span>}
             </span>
           )
         })}
@@ -141,7 +143,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
             {sending ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span className="material-symbols-outlined text-lg">send</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">send</span>
             )}
             Enviar agora
           </button>
@@ -155,7 +157,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
               {reactivating ? (
                 <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span className="material-symbols-outlined text-lg">play_circle</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">play_circle</span>
               )}
               Retomar e enviar agora
             </button>

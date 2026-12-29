@@ -53,7 +53,7 @@ const FiltroPeriodoGastos: React.FC<Props> = ({ hoje, mes, onAplicar, onCancelar
             key={a.rotulo}
             type="button"
             onClick={() => onAplicar({ inicio: a.inicio, fim: a.fim })}
-            className="min-h-[36px] px-3 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-primary hover:bg-primary/15 transition-colors cursor-pointer"
+            className="min-h-[44px] px-3.5 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-primary hover:bg-primary/15 transition-colors cursor-pointer"
           >
             {a.rotulo}
           </button>

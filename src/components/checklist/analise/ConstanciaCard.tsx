@@ -88,7 +88,7 @@ export const ConstanciaCard: React.FC<ConstanciaCardProps> = ({ constancia }) =>
   return (
     <section className="glass-card rounded-2xl border border-outline-variant/50 p-6">
       <div className="flex items-start justify-between gap-3 mb-4">
-        <h3 className="text-base font-semibold text-on-surface">Constância</h3>
+        <h2 className="text-base font-semibold text-on-surface">Constância</h2>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           <span className="material-symbols-outlined text-orange-400 text-lg" aria-hidden="true">local_fire_department</span>
           <div className="leading-tight text-right">

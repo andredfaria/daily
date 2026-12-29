@@ -1,5 +1,6 @@
-import React, { useEffect, useId } from 'react'
+import React, { useId } from 'react'
 import { createPortal } from 'react-dom'
+import { useDialogo } from '../../hooks/useDialogo'
 
 interface ModalProps {
   isOpen: boolean
@@ -33,21 +34,8 @@ const Modal: React.FC<ModalProps> = ({
   icon,
   children,
 }) => {
-  const tituloId = useId()
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    if (isOpen) {
-      document.addEventListener('keydown', handleKey)
-      document.body.style.overflow = 'hidden'
-    }
-    return () => {
-      document.removeEventListener('keydown', handleKey)
-      document.body.style.overflow = ''
-    }
-  }, [isOpen, onClose])
+  const id = useId()
+  const painel = useDialogo<HTMLDivElement>(isOpen, onClose)
 
   if (!isOpen) return null
 
@@ -63,9 +51,11 @@ const Modal: React.FC<ModalProps> = ({
 
       {/* Modal */}
       <div
+        ref={painel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={tituloId}
+        aria-labelledby={`${id}-titulo`}
+        aria-describedby={`${id}-texto`}
         className="relative glass-card rounded-2xl border border-outline-variant/50 p-6 w-full max-w-md shadow-2xl animate-fadeIn"
       >
         {/* Icon */}
@@ -78,8 +68,8 @@ const Modal: React.FC<ModalProps> = ({
           </span>
         </div>
 
-        <h2 id={tituloId} className="text-lg font-semibold text-on-surface mb-2">{title}</h2>
-        <p className="text-sm text-on-surface-variant mb-6">{description}</p>
+        <h2 id={`${id}-titulo`} className="text-lg font-semibold text-on-surface mb-2">{title}</h2>
+        <p id={`${id}-texto`} className="text-sm text-on-surface-variant mb-6">{description}</p>
 
         {children && <div className="-mt-2 mb-6">{children}</div>}
 
@@ -87,14 +77,14 @@ const Modal: React.FC<ModalProps> = ({
           <button
             onClick={onClose}
             disabled={loading}
-            className="btn-ghost"
+            className="btn-ghost min-h-[44px]"
           >
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
             disabled={loading || confirmDisabled}
-            className={variant === 'danger' ? 'btn-danger' : 'btn-primary'}
+            className={`min-h-[44px] ${variant === 'danger' ? 'btn-danger' : 'btn-primary'}`}
           >
             {loading && (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />

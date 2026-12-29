@@ -225,3 +225,59 @@ export function shouldSendToday(
   if (recurrenceType === 'custom' && recurrenceDays) return recurrenceDays.includes(dayOfWeek)
   return true
 }
+
+// --- Horário próprio por meta ---
+
+export interface ComHorario {
+  send_hour?: number | null
+}
+
+export interface GrupoDoDia {
+  hora: number
+  itens: string[]
+}
+
+/** Horário de envio da meta: o próprio ou o do checklist. */
+export const horaDoItem = (item: ComHorario, horaDoChecklist: number): number => item.send_hour ?? horaDoChecklist
+
+/**
+ * Metas para mandar agora. Cada meta sai uma vez por dia. Com `hora` (agendador)
+ * vão só as daquele horário; sem ela (retomar, enviar agora), as que já deveriam
+ * ter saído ou, se nenhuma venceu ainda, as do próximo horário.
+ */
+export function itensParaEnviar<T extends { text: string } & ComHorario>(
+  ativos: T[],
+  jaEnviados: string[],
+  horaDoChecklist: number,
+  horaAtual: number,
+  hora?: number,
+): T[] {
+  const faltam = ativos.filter((i) => !jaEnviados.includes(i.text))
+  if (hora !== undefined) return faltam.filter((i) => horaDoItem(i, horaDoChecklist) === hora)
+  const vencidas = faltam.filter((i) => horaDoItem(i, horaDoChecklist) <= horaAtual)
+  if (vencidas.length > 0) return vencidas
+  const proxima = Math.min(...faltam.map((i) => horaDoItem(i, horaDoChecklist)))
+  return faltam.filter((i) => horaDoItem(i, horaDoChecklist) === proxima)
+}
+
+/** Metas de hoje que ainda não saíram, por horário; com `depoisDe`, só as de horários à frente. */
+export function aindaHoje(
+  itens: Array<{ text: string } & Recorrencia & ComHorario>,
+  checklist: Recorrencia & { send_time: number },
+  jaEnviados: string[],
+  diaSemana: number,
+  depoisDe = -1,
+): GrupoDoDia[] {
+  const grupos = new Map<number, string[]>()
+  for (const item of itensAtivosNoDia(itens, checklist, diaSemana) as Array<{ text: string } & ComHorario>) {
+    if (jaEnviados.includes(item.text)) continue
+    const hora = horaDoItem(item, checklist.send_time)
+    if (hora <= depoisDe) continue
+    grupos.set(hora, [...(grupos.get(hora) ?? []), item.text])
+  }
+  return [...grupos.entries()].sort(([a], [b]) => a - b).map(([hora, doGrupo]) => ({ hora, itens: doGrupo }))
+}
+
+/** Período que vai no nome da enquete quando o checklist tem mais de um horário. */
+export const periodoDaHora = (hora: number): 'manhã' | 'tarde' | 'noite' =>
+  hora >= 5 && hora < 12 ? 'manhã' : hora >= 12 && hora < 18 ? 'tarde' : 'noite'

@@ -20,9 +20,9 @@ export function ehNumeroAdmin(numero: string, adminEnv: string | undefined): boo
 }
 
 /**
- * Em requisição, admin é só a coluna users.is_admin. O número do WhatsApp é editável
- * sem verificação em PATCH /users/me, então nunca decide acesso aqui; o fallback
- * ADMIN_WHATSAPP só vale no login por OTP (número provado), em routes/auth.ts.
+ * Em requisição, admin é só a coluna users.is_admin. O número do WhatsApp nunca
+ * decide acesso aqui; o fallback ADMIN_WHATSAPP só vale no login por OTP (número
+ * provado na hora), em routes/auth.ts.
  */
 export function decidirAcessoAdmin(user: { is_admin: number | boolean } | null): boolean {
   return !!user && !!user.is_admin

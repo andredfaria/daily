@@ -23,14 +23,14 @@ export const formatarTelefoneBR = (texto: string): string => {
 }
 
 /**
- * WhatsApp do perfil no formato que o login grava e procura: "55" + DDD +
- * número, só dígitos. O login casa por igualdade, então um "+55 (11) ..."
- * colado em Configurações deixava a conta inalcançável no próximo acesso.
- * LID ("…@lid") não é telefone e passa intacto.
+ * Número gravado em forma de leitura: "+55 (11) 99999-9999". Conta que nasceu de
+ * mensagem no WhatsApp pode ter um identificador ("…@lid") no lugar do telefone.
  */
-export const whatsappParaGravar = (texto: string): string => {
-  const bruto = String(texto ?? '').trim()
-  if (bruto.includes('@')) return bruto
-  const d = bruto.replace(/\D/g, '')
-  return d.length === 10 || d.length === 11 ? `55${d}` : d
+export const exibirTelefone = (numero: string | null | undefined): string => {
+  if (!numero) return '—'
+  if (numero.includes('@')) return 'Identificador do WhatsApp'
+  const d = numero.replace(/\D/g, '')
+  if (!d.startsWith('55') || (d.length !== 12 && d.length !== 13)) return `+${d}`
+  const corte = d.length - 4
+  return `+55 (${d.slice(2, 4)}) ${d.slice(4, corte)}-${d.slice(corte)}`
 }

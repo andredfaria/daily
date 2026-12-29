@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { digitosTelefoneBR, formatarTelefoneBR, whatsappParaGravar } from '../telefone'
+import { digitosTelefoneBR, exibirTelefone, formatarTelefoneBR } from '../telefone'
 
 describe('digitosTelefoneBR', () => {
   it('tira o código do país de número colado', () => {
@@ -26,14 +26,15 @@ describe('formatarTelefoneBR', () => {
   })
 })
 
-describe('whatsappParaGravar', () => {
-  it('grava só dígitos com o 55, como o login', () => {
-    expect(whatsappParaGravar('+55 (11) 99999-8888')).toBe('5511999998888')
-    expect(whatsappParaGravar('(11) 99999-8888')).toBe('5511999998888')
-    expect(whatsappParaGravar(' 5511999998888 ')).toBe('5511999998888')
+describe('exibirTelefone', () => {
+  it('mostra o número gravado como se lê', () => {
+    expect(exibirTelefone('5511999998888')).toBe('+55 (11) 99999-8888')
+    expect(exibirTelefone('553591404064')).toBe('+55 (35) 9140-4064')
   })
 
-  it('preserva o LID', () => {
-    expect(whatsappParaGravar('51810291171433@lid')).toBe('51810291171433@lid')
+  it('identificador do WhatsApp, número de fora e vazio', () => {
+    expect(exibirTelefone('51810291171433@lid')).toBe('Identificador do WhatsApp')
+    expect(exibirTelefone('351912345678')).toBe('+351912345678')
+    expect(exibirTelefone(null)).toBe('—')
   })
 })

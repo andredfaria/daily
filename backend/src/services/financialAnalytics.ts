@@ -1,4 +1,6 @@
 import pool from '../db'
+import { CATEGORIA_DA_DESPESA, COM_PAGADOR, DESPESA_DE } from './contaVisivel'
+import { hojeSP } from './datas'
 
 export interface CategoriaTotal {
   category: string
@@ -30,19 +32,20 @@ export async function gastosPorCategoria(
   to: string
 ): Promise<CategoriaTotal[]> {
   const [rows]: any = await pool.query(
-    `SELECT COALESCE(b.category, 'outro') AS category,
+    `SELECT ${CATEGORIA_DA_DESPESA} AS categoria,
             SUM(o.amount) AS total,
             COUNT(*) AS count
        FROM bill_occurrences o
        JOIN bills b ON b.id = o.bill_id
-      WHERE b.user_id = ? AND b.is_active = 1
+       ${COM_PAGADOR}
+      WHERE ${DESPESA_DE} AND b.is_active = 1
         AND o.due_date BETWEEN ? AND ?
-      GROUP BY COALESCE(b.category, 'outro')
+      GROUP BY categoria
       ORDER BY total DESC`,
     [userId, from, to]
   )
   return rows.map((r: any) => ({
-    category: r.category,
+    category: r.categoria,
     total: Number(r.total) || 0,
     count: Number(r.count) || 0,
   }))
@@ -54,7 +57,7 @@ export async function projecaoMensal(
   meses: number
 ): Promise<MesProjecao[]> {
   const n = Math.min(Math.max(meses, 1), 12)
-  const now = new Date()
+  const now = hojeSP()
   const first = new Date(now.getFullYear(), now.getMonth(), 1)
   const last = new Date(now.getFullYear(), now.getMonth() + n, 0)
   const toStr = (d: Date) =>
@@ -64,7 +67,8 @@ export async function projecaoMensal(
     `SELECT YEAR(o.due_date) AS ano, MONTH(o.due_date) AS mes, SUM(o.amount) AS total
        FROM bill_occurrences o
        JOIN bills b ON b.id = o.bill_id
-      WHERE b.user_id = ? AND b.is_active = 1
+       ${COM_PAGADOR}
+      WHERE ${DESPESA_DE} AND b.is_active = 1
         AND o.due_date BETWEEN ? AND ?
       GROUP BY YEAR(o.due_date), MONTH(o.due_date)
       ORDER BY ano, mes`,
@@ -90,7 +94,7 @@ export async function historicoMensal(
   meses: number
 ): Promise<MesProjecao[]> {
   const n = Math.min(Math.max(meses, 1), 12)
-  const now = new Date()
+  const now = hojeSP()
   const first = new Date(now.getFullYear(), now.getMonth() - (n - 1), 1)
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   const toStr = (d: Date) =>
@@ -100,7 +104,8 @@ export async function historicoMensal(
     `SELECT YEAR(o.due_date) AS ano, MONTH(o.due_date) AS mes, SUM(o.amount) AS total
        FROM bill_occurrences o
        JOIN bills b ON b.id = o.bill_id
-      WHERE b.user_id = ? AND b.is_active = 1
+       ${COM_PAGADOR}
+      WHERE ${DESPESA_DE} AND b.is_active = 1
         AND o.due_date BETWEEN ? AND ?
       GROUP BY YEAR(o.due_date), MONTH(o.due_date)
       ORDER BY ano, mes`,
@@ -174,11 +179,12 @@ export async function topOcorrencias(
 ): Promise<OcorrenciaTop[]> {
   const lim = Math.min(Math.max(limit, 1), 20)
   const [rows]: any = await pool.query(
-    `SELECT o.id, o.bill_id, b.name AS bill_name, COALESCE(b.category, 'outro') AS category,
+    `SELECT o.id, o.bill_id, b.name AS bill_name, ${CATEGORIA_DA_DESPESA} AS category,
             o.amount, o.due_date
        FROM bill_occurrences o
        JOIN bills b ON b.id = o.bill_id
-      WHERE b.user_id = ? AND b.is_active = 1
+       ${COM_PAGADOR}
+      WHERE ${DESPESA_DE} AND b.is_active = 1
         AND o.due_date BETWEEN ? AND ?
       ORDER BY o.amount DESC
       LIMIT ?`,

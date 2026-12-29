@@ -1,4 +1,3 @@
-import axios from 'axios'
 import {
   BrapiToken,
   fetchBrapiHistorico,
@@ -10,12 +9,13 @@ import {
 } from './brapi'
 import { formatDateSaoPaulo } from './assetMath'
 import type { Fechamento, TaxaDiaria } from './benchmarkMath'
+import { obterSerie } from './indices'
 
 /**
- * Séries de referência do comparativo da carteira: CDI pelo Banco Central
- * (série SGS 12, pública e sem chave) e IBOV pela brapi (^BVSP).
+ * Séries de referência do comparativo da carteira: CDI (services/indices.ts) e
+ * IBOV pela brapi (^BVSP).
  *
- * As duas mudam uma vez por dia, então o cache é longo: 6h com sucesso. Falha
+ * O IBOV muda uma vez por dia, então o cache é longo: 6h com sucesso. Falha
  * fica 10 min em cache para a tela de análise não bater na brapi a cada F5
  * quando o plano não cobre o índice. Falha nunca sobe — devolve null e o card
  * mostra o que tiver.
@@ -41,31 +41,10 @@ async function comCache<T>(chave: string, buscar: () => Promise<T | null>): Prom
   return valor
 }
 
-// 'YYYY-MM-DD' ↔ 'dd/MM/yyyy', o formato que a API do Banco Central usa nos dois sentidos.
-const paraBcb = (iso: string): string => iso.split('-').reverse().join('/')
-const deBcb = (br: string): string => br.split('/').reverse().join('-')
-
 /** Taxas diárias do CDI desde `desde` (YYYY-MM-DD) até hoje. */
-export function buscarCdi(desde: string): Promise<TaxaDiaria[] | null> {
-  return comCache(`cdi:${desde}`, async () => {
-    try {
-      const { data } = await axios.get('https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados', {
-        params: {
-          formato: 'json',
-          dataInicial: paraBcb(desde),
-          dataFinal: paraBcb(formatDateSaoPaulo(new Date())),
-        },
-        timeout: 10000,
-      })
-      if (!Array.isArray(data)) return null
-      return data
-        .map((d: any) => ({ date: deBcb(String(d.data)), pct: Number(d.valor) }))
-        .filter((t) => Number.isFinite(t.pct))
-    } catch (err: any) {
-      console.error('[benchmarks] erro ao buscar CDI no Banco Central:', err.message)
-      return null
-    }
-  })
+export async function buscarCdi(desde: string): Promise<TaxaDiaria[] | null> {
+  const serie = await obterSerie('cdi', desde)
+  return serie?.filter((t) => t.date >= desde) ?? null
 }
 
 /** Menor range da brapi que cobre a janela, para não pedir histórico à toa. */

@@ -92,6 +92,12 @@ describe('eventoDeEnvio', () => {
     expect(ev.ref).toBe('otp')
   })
 
+  it('mensagem que repete o texto da pessoa não grava o conteúdo', () => {
+    const ev = eventoDeEnvio({ tipo: 'lembrete', privado: true }, '⏰ consulta com o urologista', { id: 'x' })
+    expect(ev.detail).toBeNull()
+    expect(ev.ref).toBe('lembrete')
+  })
+
   it('erro gera falha com HTTP 500', () => {
     const ev = eventoDeEnvio({ tipo: 'enquete', userId: 'u1' }, 'oi', { erro: { response: { status: 500 } } })
     expect(ev.status).toBe('falha')

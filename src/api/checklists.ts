@@ -5,6 +5,8 @@ export interface ChecklistItemPayload {
   text: string
   recurrence_type?: ChecklistItemRecurrenceType
   recurrence_days?: number[] | null
+  send_hour?: number | null
+  weekly_goal?: number | null
 }
 
 export interface CreateChecklistPayload {
@@ -82,11 +84,15 @@ export const checklistsApi = {
     return res.data
   },
 
-  sendNow: async (force = false, checklistId?: string): Promise<void> => {
-    await client.post('/checklists/send-now', { force, checklistId })
+  // Manda o que já deveria ter saído hoje (ou o próximo horário). sent = 0 quando
+  // não havia o que mandar, com o motivo em reason; force reenvia tudo de hoje.
+  sendNow: async (force = false, checklistId?: string): Promise<{ sent: number; reason: string | null }> => {
+    const res = await client.post('/checklists/send-now', { force, checklistId })
+    return res.data
   },
 
   markToday: async (checklistId: string, itemText: string): Promise<{
+    items: string[]
     selected_options: string[]
     completed_count: number
     total_count: number

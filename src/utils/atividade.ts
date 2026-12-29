@@ -1,7 +1,5 @@
 import type { LinhaAtividade, StatusAtividade } from '../types'
 
-
-
 const MIN = 60_000
 const H = 60 * MIN
 const D = 24 * H
@@ -28,19 +26,31 @@ const KINDS: Record<string, string> = {
   comando: 'Comando do WhatsApp',
   erro_api: 'Erro de API',
   usuario_apagado: 'Apagou usuário',
+  sessao_waha: 'Sessão do WhatsApp',
+  numero_trocado: 'Trocou o número',
+  conta_apagada: 'Uma conta foi apagada pela própria pessoa',
+  dados_exportados: 'Baixou os próprios dados',
 }
 
 const MSG_REFS: Record<string, string> = {
   lembrete_conta: 'Lembrete de conta',
+  lembrete: 'Lembrete livre',
   enquete: 'Enquete do checklist',
   resumo_semanal: 'Resumo semanal',
   resumo_mensal: 'Resumo mensal',
   alerta_ativo: 'Alerta de ativo',
   alerta_orcamento: 'Alerta de orçamento',
+  alerta_categoria: 'Alerta de limite da categoria',
   resposta_comando: 'Resposta de comando',
   otp: 'Código de acesso',
   apology: 'Pedido de desculpas',
   reenvio: 'Reenvio',
+  checklist: 'Checklist',
+  checklist_texto: 'Checklist (meta única)',
+  aviso_pausa_checklist: 'Aviso de pausa',
+  teste_integracao: 'Mensagem de teste',
+  alerta_cota: 'Alerta de cota',
+  numero_trocado: 'Aviso de troca de número',
   desconhecido: 'Mensagem',
 }
 
@@ -52,6 +62,45 @@ export function rotuloAtividade(kind: string, ref: string | null): string {
   if (kind === 'usuario_apagado') return ref ? `Apagou o usuário ${ref}` : 'Apagou um usuário'
   if (kind === 'erro_tick') return ref ? `Erro do agendador (${ref})` : 'Erro do agendador'
   return KINDS[kind] ?? kind
+}
+
+// A fila de reenvio e as travas guardam o nome interno da trava, não o do envio.
+const TRAVAS: Record<string, string> = {
+  weekly_summary: 'Resumo semanal',
+  monthly_summary: 'Resumo mensal',
+  expense_budget_alert: 'Alerta de limite de gastos',
+  category_budget_alert: 'Alerta de limite da categoria',
+  asset_alert: 'Alerta de ativo',
+  checklist_poll: 'Enquete do checklist',
+  checklist_inactivity: 'Aviso de pausa',
+  reminder: 'Lembrete livre',
+  command_reply: 'Resposta de comando',
+  quota_alert: 'Alerta de cota',
+}
+
+export function rotuloTrava(kind: string): string {
+  return TRAVAS[kind] ?? MSG_REFS[kind] ?? kind
+}
+
+const PROVEDORES: Record<string, string> = {
+  BRAPI_TOKEN: 'brapi · token principal',
+  BRAPI_TOKEN_2: 'brapi · contingência',
+  brapi_sem_token: 'brapi · sem token',
+  coingecko: 'CoinGecko',
+  claude: 'Claude · assistente',
+}
+
+export function rotuloProvedor(provedor: string): string {
+  return PROVEDORES[provedor] ?? provedor
+}
+
+/** Hora (ou dia e hora, se não for hoje) em São Paulo: "14:05", "26/12 14:05". */
+export function horaCurta(iso: string, agora: Date = new Date()): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+  return dia(d) === dia(agora) ? hora : `${dia(d)} ${hora}`
 }
 
 export function corStatus(status: StatusAtividade | string): 'ok' | 'erro' | 'aviso' {

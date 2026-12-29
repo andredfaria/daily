@@ -52,7 +52,7 @@ const ContasAnalise: React.FC = () => {
     <div className="space-y-6">
       {erro && (
         <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-error">error</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
           <p className="text-sm text-on-surface flex-1">Alguns dados não puderam ser carregados.</p>
           <button onClick={carregar} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
         </div>

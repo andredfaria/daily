@@ -1,12 +1,13 @@
 import { Router, Request, Response } from 'express'
 import { gastosPorCategoria, projecaoMensal, historicoMensal, fechamentoMensal, topOcorrencias } from '../services/financialAnalytics'
 import { fechamentoContas, historicoContas, validarMes } from '../services/fechamentoContas'
+import { hojeSP } from '../services/datas'
 import { getTodaySaoPaulo } from '../services/notificationMaterializer'
 
 const router = Router()
 
 function mesAtualRange(): { from: string; to: string } {
-  const now = new Date()
+  const now = hojeSP()
   const first = new Date(now.getFullYear(), now.getMonth(), 1)
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   const toStr = (d: Date) =>
@@ -92,7 +93,7 @@ router.get('/top-occurrences', async (req: Request, res: Response) => {
 // GET /api/analytics/budget — orçamento vs. gasto do mês corrente
 router.get('/budget', async (req: Request, res: Response) => {
   try {
-    const now = new Date()
+    const now = hojeSP()
     const dados = await fechamentoMensal(req.userId!, now.getFullYear(), now.getMonth() + 1)
     res.json(dados)
   } catch (err: any) {

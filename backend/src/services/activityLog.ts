@@ -2,7 +2,8 @@ import pool from '../db'
 
 export const KINDS_ATIVIDADE = [
   'login', 'login_falha', 'otp_pedido', 'logout', 'acesso',
-  'msg_enviada', 'comando', 'erro_api', 'erro_tick', 'usuario_apagado',
+  'msg_enviada', 'comando', 'erro_api', 'erro_tick', 'usuario_apagado', 'sessao_waha',
+  'numero_trocado', 'conta_apagada', 'dados_exportados',
 ] as const
 
 export type KindAtividade = typeof KINDS_ATIVIDADE[number]
@@ -23,6 +24,8 @@ export interface EventoAtividade {
 export interface ContextoEnvio {
   userId?: string | null
   tipo: string
+  /** A mensagem repete algo que a pessoa escreveu (nota, lembrete): o texto não vai para o log. */
+  privado?: boolean
 }
 
 export function cortarTexto(s: string | null | undefined, max = 2000): string | null {
@@ -89,7 +92,9 @@ export function eventoDeEnvio(
     userId: ctx?.userId ?? null,
     kind: 'msg_enviada' as const,
     ref: tipo,
-    detail: tipo === 'otp'
+    detail: ctx?.privado
+      ? null
+      : tipo === 'otp'
       ? mascararOtp(texto)
       : TIPOS_COM_PAGAMENTO.has(tipo) ? mascararDadosPagamento(texto) : texto,
   }

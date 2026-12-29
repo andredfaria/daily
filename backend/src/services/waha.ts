@@ -146,10 +146,11 @@ export async function sendWhatsAppOtpButton(
   phone: string,
   code: string,
   ctx?: ContextoEnvio,
+  frase = 'Seu código de acesso Rotina',
 ): Promise<{ id: string | null }> {
   // O texto logado não contém o código; o tipo 'otp' ainda mascara por garantia.
   const ctxOtp: ContextoEnvio = { ...ctx, tipo: 'otp' }
-  const textoLog = 'Seu código de acesso Rotina (botão copiar)'
+  const textoLog = `${frase} (botão copiar)`
   let chatId: string | undefined
   try {
     chatId = await resolveWhatsAppChatId(phone)
@@ -157,7 +158,7 @@ export async function sendWhatsAppOtpButton(
     const { data } = await wahaClient().post('/api/sendButtons', {
       session,
       chatId,
-      body: `Seu código de acesso Rotina:`,
+      body: `${frase}:`,
       footer: 'Válido por 5 minutos. Não compartilhe.',
       buttons: [
         {

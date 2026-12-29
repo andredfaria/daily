@@ -56,9 +56,23 @@ export function buildMessage(
   )
 }
 
-// Lembrete na fila que não deve sair: conta desativada ou vencimento já pago.
-// A ocorrência pode ter sido paga depois que o lembrete foi materializado.
-export function lembreteDevePular(n: { bill_is_active: unknown; paid_at: unknown }): boolean {
-  if (!n.bill_is_active) return true
+/**
+ * Texto do lembrete a partir da linha da notificação com a conta e a forma de
+ * pagamento principal (`pix_key` já decifrada). Usado no envio e na prévia do app.
+ */
+export function mensagemDoLembrete(n: any, hoje: string): string {
+  const pagamento = n.pm_type
+    ? { type: n.pm_type, pix_key_type: n.pix_key_type, pix_key: n.pix_key,
+        pix_beneficiary: n.pix_beneficiary, boleto_code: n.boleto_code }
+    : null
+  const estimado = !n.bill_is_fixed && !n.amount_is_actual
+  return buildMessage(n.bill_name, Number(n.amount), n.due_date, pagamento, estimado, hoje)
+}
+
+// Lembrete na fila que não deve sair: conta desativada, vencimento já pago ou
+// conta que a pessoa não vê mais (deixou de ser compartilhada). Tudo isso pode
+// acontecer depois que o lembrete foi materializado.
+export function lembreteDevePular(n: { bill_is_active: unknown; paid_at: unknown; visivel: unknown }): boolean {
+  if (!n.bill_is_active || !n.visivel) return true
   return n.paid_at !== null && n.paid_at !== undefined
 }

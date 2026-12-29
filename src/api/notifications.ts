@@ -1,5 +1,5 @@
 import client from './client'
-import type { Notification, NotificationEnriched } from '../types'
+import type { Notification, NotificationEnriched, StatusWhatsapp } from '../types'
 import type { WhatsAppProfile } from '../components/whatsapp/WhatsAppProfileCard'
 
 export const notificationsApi = {
@@ -27,7 +27,7 @@ export const notificationsApi = {
     return res.data
   },
 
-  getWahaStatus: async (): Promise<{ connected: boolean; session?: string }> => {
+  getWahaStatus: async (): Promise<StatusWhatsapp> => {
     const res = await client.get('/waha/status')
     return res.data
   },

@@ -11,7 +11,7 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
 
   return (
     <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h3 className="text-base font-semibold text-on-surface mb-4">Alvo e stop</h3>
+      <h2 className="text-base font-semibold text-on-surface mb-4">Alvo e stop</h2>
 
       {comLimite.length === 0 ? (
         <p className="text-sm text-on-surface-variant">Nenhum ativo com alvo ou stop definido.</p>

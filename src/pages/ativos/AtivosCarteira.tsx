@@ -7,7 +7,9 @@ import NumberField from '../../components/ui/NumberField'
 import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
 import { SkeletonCard } from '../../components/ui/Skeleton'
 import { AtivoCard } from '../../components/ativos/AtivoCard'
+import OperacoesAtivo from '../../components/ativos/OperacoesAtivo'
 import { totalCarteira } from '../../utils/carteira'
+import { hojeLocal } from '../../utils/datas'
 import Select from '../../components/ui/Select'
 
 // O formato do código muda por tipo — o campo precisa dizer isso antes de o
@@ -36,6 +38,7 @@ interface FormAtivo {
   avg_price: string
   target_price: string
   stop_price: string
+  since: string
 }
 
 interface ErrosAtivo {
@@ -45,7 +48,7 @@ interface ErrosAtivo {
 }
 
 const FORM_INICIAL: FormAtivo = {
-  ticker: '', kind: 'stock', quantity: '', avg_price: '', target_price: '', stop_price: '',
+  ticker: '', kind: 'stock', quantity: '', avg_price: '', target_price: '', stop_price: '', since: '',
 }
 
 const AtivosCarteira: React.FC = () => {
@@ -57,12 +60,13 @@ const AtivosCarteira: React.FC = () => {
   const [form, setForm] = useState<FormAtivo>(FORM_INICIAL)
   const [erros, setErros] = useState<ErrosAtivo>({})
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; ticker: string } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AssetWithQuote | null>(null)
+  const [apagarHistorico, setApagarHistorico] = useState(false)
+  const [operando, setOperando] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [excluindo, setExcluindo] = useState(false)
 
   const carregar = async () => {
-    setCarregando(true)
     try {
       setAtivos(await assetsApi.list())
     } catch {
@@ -106,14 +110,19 @@ const AtivosCarteira: React.FC = () => {
     setErros((e) => ({ ...e, ticker: undefined }))
   }
 
+  const posicaoEmTexto = (a: AssetWithQuote) => ({
+    quantity: formatNumericInput(a.quantity, 8),
+    avg_price: formatNumericInput(a.avg_price, 2, { padDecimals: true }),
+  })
+
   const iniciarEdicao = (a: AssetWithQuote) => {
     setEditingId(a.id)
     setErros({})
     setForm({
+      ...FORM_INICIAL,
       ticker: a.ticker,
       kind: a.kind,
-      quantity: formatNumericInput(a.quantity, 8),
-      avg_price: formatNumericInput(a.avg_price, 2, { padDecimals: true }),
+      ...posicaoEmTexto(a),
       target_price: a.target_price != null ? formatNumericInput(a.target_price, 2, { padDecimals: true }) : '',
       stop_price: a.stop_price != null ? formatNumericInput(a.stop_price, 2, { padDecimals: true }) : '',
     })
@@ -125,10 +134,17 @@ const AtivosCarteira: React.FC = () => {
 
     const quantidade = parseNumericInput(form.quantity)
     const precoMedio = parseNumericInput(form.avg_price)
+    // Na edição, quantidade e preço só vão se o texto mudou: o campo mostra o
+    // preço médio com 2 casas, e devolvê-lo assim apagaria as outras.
+    const emEdicao = ativos.find((a) => a.id === editingId)
+    const antes = emEdicao && posicaoEmTexto(emEdicao)
+    const mudouPosicao = !antes || antes.quantity !== form.quantity || antes.avg_price !== form.avg_price
+    const posicao = mudouPosicao ? { quantity: quantidade!, avg_price: precoMedio! } : {}
+
     const novosErros: ErrosAtivo = {}
     if (!form.ticker.trim()) novosErros.ticker = 'Informe o ticker'
-    if (quantidade === null || quantidade <= 0) novosErros.quantity = 'Informe uma quantidade maior que zero'
-    if (precoMedio === null || precoMedio <= 0) novosErros.avg_price = 'Informe o preço médio pago'
+    if (mudouPosicao && (quantidade === null || quantidade <= 0)) novosErros.quantity = 'Informe uma quantidade maior que zero'
+    if (mudouPosicao && (precoMedio === null || precoMedio <= 0)) novosErros.avg_price = 'Informe o preço médio pago'
     setErros(novosErros)
     if (Object.keys(novosErros).length > 0) return
 
@@ -138,8 +154,7 @@ const AtivosCarteira: React.FC = () => {
         await assetsApi.update(editingId, {
           ticker: form.ticker.trim().toUpperCase(),
           kind: form.kind,
-          quantity: quantidade!,
-          avg_price: precoMedio!,
+          ...posicao,
           target_price: precoOpcional(form.target_price),
           stop_price: precoOpcional(form.stop_price),
         })
@@ -148,10 +163,10 @@ const AtivosCarteira: React.FC = () => {
         await assetsApi.create({
           ticker: form.ticker.trim().toUpperCase(),
           kind: form.kind,
-          quantity: quantidade!,
-          avg_price: precoMedio!,
+          ...posicao,
           target_price: precoOpcional(form.target_price),
           stop_price: precoOpcional(form.stop_price),
+          since: form.since || undefined,
         })
         showToast(`${form.ticker.toUpperCase()} adicionado à carteira`, 'success')
       }
@@ -178,7 +193,7 @@ const AtivosCarteira: React.FC = () => {
     if (!deleteTarget) return
     setExcluindo(true)
     try {
-      await assetsApi.delete(deleteTarget.id)
+      await assetsApi.delete(deleteTarget.id, apagarHistorico)
       showToast(`${deleteTarget.ticker} removido`, 'success')
       setDeleteTarget(null)
       carregar()
@@ -200,6 +215,8 @@ const AtivosCarteira: React.FC = () => {
   }
 
   const { total, semCotacao } = totalCarteira(ativos)
+  const ativoOperando = ativos.find((a) => a.id === operando)
+  const temHistorico = !!deleteTarget && (deleteTarget.dividends > 0 || deleteTarget.realized !== 0)
 
   return (
     <div className="space-y-4">
@@ -218,7 +235,7 @@ const AtivosCarteira: React.FC = () => {
           onClick={() => (formAberto ? fecharForm() : setFormAberto(true))}
           className="flex items-center justify-center gap-1.5 px-4 min-h-[48px] rounded-xl bg-primary text-on-primary text-sm font-medium w-full md:w-auto"
         >
-          <span className="material-symbols-outlined text-xl">{formAberto ? 'close' : 'add'}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-xl">{formAberto ? 'close' : 'add'}</span>
           {formAberto ? 'Cancelar' : 'Novo ativo'}
         </button>
       </div>
@@ -237,6 +254,7 @@ const AtivosCarteira: React.FC = () => {
             <p className="text-xs text-on-surface-variant">
               Editando {ativos.find((a) => a.id === editingId)?.ticker ?? form.ticker}. Trocar o
               ticker ou o tipo reinicia a cotação e os alertas, mas mantém o histórico do ativo.
+              Comprou ou vendeu? Registre em “Comprar ou vender”, no card.
             </p>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -258,7 +276,7 @@ const AtivosCarteira: React.FC = () => {
               />
               {erros.ticker ? (
                 <p id="ativo-ticker-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span className="material-symbols-outlined text-base">error</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
                   {erros.ticker}
                 </p>
               ) : (
@@ -323,6 +341,21 @@ const AtivosCarteira: React.FC = () => {
               value={form.stop_price}
               onChange={(v) => setForm({ ...form, stop_price: v })}
             />
+            {!editingId && (
+              <div>
+                <label htmlFor="ativo-desde" className="label">Tenho desde</label>
+                <input
+                  id="ativo-desde"
+                  type="date"
+                  value={form.since}
+                  max={hojeLocal()}
+                  onChange={(e) => setForm({ ...form, since: e.target.value })}
+                  aria-describedby="ativo-desde-ajuda"
+                  className="input-field"
+                />
+                <p id="ativo-desde-ajuda" className="mt-1 text-xs text-on-surface-variant">Opcional. Vale para o relatório de imposto</p>
+              </div>
+            )}
           </div>
           <button
             type="submit"
@@ -336,13 +369,13 @@ const AtivosCarteira: React.FC = () => {
 
       {ativos.length === 0 && !formAberto && (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-16 text-center">
-          <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">trending_up</span>
-          <h3 className="text-base font-semibold text-on-surface mb-2">Sua carteira está vazia</h3>
+          <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">trending_up</span>
+          <h2 className="text-base font-semibold text-on-surface mb-2">Sua carteira está vazia</h2>
           <p className="text-sm text-on-surface-variant mb-6">
             Cadastre um ativo com preço-alvo e receba um aviso no WhatsApp quando a cotação chegar lá.
           </p>
           <button onClick={() => setFormAberto(true)} className="btn-primary mx-auto">
-            <span className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
             Adicionar primeiro ativo
           </button>
         </div>
@@ -354,7 +387,8 @@ const AtivosCarteira: React.FC = () => {
             key={a.id}
             ativo={a}
             onEdit={iniciarEdicao}
-            onDelete={setDeleteTarget}
+            onDelete={(alvo) => { setApagarHistorico(false); setDeleteTarget(alvo) }}
+            onOperar={(alvo) => setOperando(alvo.id)}
             onReativar={reativar}
           />
         ))}
@@ -365,12 +399,25 @@ const AtivosCarteira: React.FC = () => {
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmarRemocao}
         title="Remover ativo"
-        description={`Remover ${deleteTarget?.ticker} da carteira? Essa ação não pode ser desfeita.`}
+        description={`Remover ${deleteTarget?.ticker} da carteira? Não dá para desfazer.${temHistorico ? ' As vendas e os proventos dele continuam no relatório de imposto.' : ''}`}
         confirmLabel="Remover"
         cancelLabel="Cancelar"
         variant="danger"
         loading={excluindo}
-      />
+      >
+        {temHistorico && (
+          <label className="flex items-center gap-3 min-h-[44px] text-sm text-on-surface cursor-pointer">
+            <input
+              type="checkbox"
+              checked={apagarHistorico}
+              onChange={(e) => setApagarHistorico(e.target.checked)}
+              className="w-5 h-5 accent-primary [color-scheme:dark]"
+            />
+            Apagar também as vendas e os proventos
+          </label>
+        )}
+      </Modal>
+      {ativoOperando && <OperacoesAtivo ativo={ativoOperando} onFechar={() => setOperando(null)} onMudou={carregar} />}
     </div>
   )
 }

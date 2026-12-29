@@ -137,7 +137,7 @@ function normalizarCampo(valor: unknown): string {
   if (valor === undefined || valor === null || valor === '') return ''
   if (typeof valor === 'boolean') return valor ? '1' : '0'
   if (valor instanceof Date) {
-    // DATE do mysql2 chega como meia-noite local; a data local é a gravada.
+    // Meia-noite local: a data local é a gravada.
     const m = String(valor.getMonth() + 1).padStart(2, '0')
     const d = String(valor.getDate()).padStart(2, '0')
     return `${valor.getFullYear()}-${m}-${d}`

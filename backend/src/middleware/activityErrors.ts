@@ -6,7 +6,8 @@ export function activityErrorsMiddleware(req: Request, res: Response, next: Next
   const inicio = Date.now()
   const jsonOriginal = res.json.bind(res)
   res.json = ((body: any) => {
-    if (body && typeof body.error === 'string') res.locals.erroResposta = body.error
+    // Quem já guardou o detalhe técnico ganha: o corpo pode ser a mensagem genérica.
+    if (!res.locals.erroResposta && body && typeof body.error === 'string') res.locals.erroResposta = body.error
     return jsonOriginal(body)
   }) as typeof res.json
 

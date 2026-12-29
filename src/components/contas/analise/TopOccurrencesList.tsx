@@ -19,7 +19,7 @@ export const TopOccurrencesList: React.FC<TopOccurrencesListProps> = ({ occurren
         {occurrences.map((o) => (
           <li key={o.id} className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center flex-shrink-0">
-              <span className="material-symbols-outlined text-primary text-lg">{getBillIcon(o.bill_name)}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-primary text-lg">{getBillIcon(o.bill_name)}</span>
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-on-surface truncate">{o.bill_name}</p>

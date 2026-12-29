@@ -3,20 +3,31 @@ import Toast from '../components/ui/Toast'
 
 type ToastType = 'success' | 'error' | 'info' | 'warning'
 
+/** Botão dentro do toast (ex.: Desfazer). Tocar executa e fecha. */
+export interface AcaoToast {
+  rotulo: string
+  onClick: () => void
+}
+
 interface ToastMessage {
   id: string
   type: ToastType
   message: string
+  acao?: AcaoToast
   exiting?: boolean
 }
 
 interface ToastContextValue {
-  showToast: (message: string, type?: ToastType) => void
-  success: (message: string) => void
+  showToast: (message: string, type?: ToastType, acao?: AcaoToast) => void
+  success: (message: string, acao?: AcaoToast) => void
   error: (message: string) => void
   info: (message: string) => void
   warning: (message: string) => void
 }
+
+const DURACAO = 3000
+/** Com botão, tempo de ler, decidir e tocar. */
+const DURACAO_COM_ACAO = 8000
 
 const ToastContext = createContext<ToastContextValue | null>(null)
 
@@ -33,15 +44,15 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [])
 
   const showToast = useCallback(
-    (message: string, type: ToastType = 'info') => {
+    (message: string, type: ToastType = 'info', acao?: AcaoToast) => {
       const id = Math.random().toString(36).slice(2)
-      setToasts((prev) => [...prev, { id, type, message }])
-      setTimeout(() => removeToast(id), 3000)
+      setToasts((prev) => [...prev, { id, type, message, acao }])
+      setTimeout(() => removeToast(id), acao ? DURACAO_COM_ACAO : DURACAO)
     },
     [removeToast],
   )
 
-  const success = useCallback((msg: string) => showToast(msg, 'success'), [showToast])
+  const success = useCallback((msg: string, acao?: AcaoToast) => showToast(msg, 'success', acao), [showToast])
   const error = useCallback((msg: string) => showToast(msg, 'error'), [showToast])
   const info = useCallback((msg: string) => showToast(msg, 'info'), [showToast])
   const warning = useCallback((msg: string) => showToast(msg, 'warning'), [showToast])
@@ -49,12 +60,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ showToast, success, error, info, warning }}>
       {children}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none">
+      {/* No celular fica acima da barra inferior, para o botão não disputar toque com ela. */}
+      <div
+        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-6 right-4 md:right-6 z-50 flex flex-col items-end gap-3 pointer-events-none"
+        role="status"
+        aria-live="polite"
+      >
         {toasts.map((toast) => (
           <Toast
             key={toast.id}
             type={toast.type}
             message={toast.message}
+            acao={toast.acao}
             exiting={toast.exiting}
             onClose={() => removeToast(toast.id)}
           />

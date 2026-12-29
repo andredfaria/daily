@@ -1,5 +1,5 @@
 import client from './client'
-import type { ExpensesResponse } from '../types'
+import type { Expense, ExpensesResponse, OrcamentoCategoria } from '../types'
 import type { CategoriaGasto } from '../utils/categoriasGasto'
 
 /** category vazio na criação: o backend deduz pela descrição. */
@@ -26,16 +26,24 @@ export const expensesApi = {
     return res.data
   },
 
-  create: async (data: DadosGasto): Promise<void> => {
-    await client.post('/expenses', data)
+  /** Devolve o limite da categoria já com o gasto novo; null se ela não tem limite. */
+  create: async (data: DadosGasto): Promise<OrcamentoCategoria | null> => {
+    const res = await client.post<{ orcamento: OrcamentoCategoria | null }>('/expenses', data)
+    return res.data.orcamento
   },
 
   update: async (id: string, data: DadosGasto): Promise<void> => {
     await client.patch(`/expenses/${id}`, data)
   },
 
-  delete: async (id: string): Promise<void> => {
-    await client.delete(`/expenses/${id}`)
+  /** Devolve o gasto apagado inteiro: é o que `restaurar` recebe para desfazer. */
+  delete: async (id: string): Promise<Expense> => {
+    const res = await client.delete<Expense>(`/expenses/${id}`)
+    return res.data
+  },
+
+  restaurar: async (apagado: Expense): Promise<void> => {
+    await client.post('/expenses/restaurar', apagado)
   },
 
   categorias: async (): Promise<CategoriaGasto[]> => {

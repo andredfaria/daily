@@ -1,4 +1,4 @@
-import { ehTokenLegado, gerarTokenSessao, hashTokenSessao, limitarUserAgent } from '../sessionToken'
+import { gerarTokenSessao, hashTokenSessao, limitarUserAgent } from '../sessionToken'
 
 describe('gerarTokenSessao', () => {
   it('gera 32 bytes em base64url, sem ponto', () => {
@@ -10,9 +10,6 @@ describe('gerarTokenSessao', () => {
     expect(gerarTokenSessao()).not.toBe(gerarTokenSessao())
   })
 
-  it('nunca é confundido com JWT legado', () => {
-    for (let i = 0; i < 50; i++) expect(ehTokenLegado(gerarTokenSessao())).toBe(false)
-  })
 })
 
 describe('hashTokenSessao', () => {
@@ -24,12 +21,6 @@ describe('hashTokenSessao', () => {
 
   it('não devolve o token', () => {
     expect(hashTokenSessao('abc')).not.toContain('abc')
-  })
-})
-
-describe('ehTokenLegado', () => {
-  it('reconhece JWT', () => {
-    expect(ehTokenLegado('eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOiJ4In0.assinatura')).toBe(true)
   })
 })
 

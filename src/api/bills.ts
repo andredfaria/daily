@@ -16,6 +16,8 @@ export interface CreateBillPayload {
   is_active?: boolean
   /** Conta parcelada: número de vezes (2 a 60). null = sem fim. */
   installments?: number | null
+  /** Aparece para o grupo (Configurações › Contas compartilhadas). */
+  shared?: boolean
 }
 
 export interface UpdateBillPayload extends Partial<CreateBillPayload> {}

@@ -1,8 +1,11 @@
 import client from './client'
-import type { FiltrosAtividade, PaginaAtividade, UsuarioAdmin, UsuarioAdminDetalhe, VisaoGeralAdmin } from '../types'
+import type { FiltrosAtividade, PaginaAtividade, SaudeAdmin, UsuarioAdmin, UsuarioAdminDetalhe, VisaoGeralAdmin } from '../types'
 
 export const getVisaoGeral = async (horas = 24): Promise<VisaoGeralAdmin> =>
   (await client.get<VisaoGeralAdmin>('/admin/overview', { params: { horas } })).data
+
+export const getSaudeAdmin = async (dias = 7): Promise<SaudeAdmin> =>
+  (await client.get<SaudeAdmin>('/admin/saude', { params: { dias } })).data
 
 export const getUsuariosAdmin = async (): Promise<UsuarioAdmin[]> =>
   (await client.get<UsuarioAdmin[]>('/admin/users')).data

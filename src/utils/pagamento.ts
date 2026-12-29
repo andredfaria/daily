@@ -26,11 +26,17 @@ export const diaDoPagamento = (paidAt: string): string => {
   return `${dia}/${mes}`
 }
 
-/** Texto do selo da conta paga: "Paga em 05/10" (ou só "Paga" se a data não vier legível). */
-export const rotuloPaga = (paidAt: string): string => {
+/** Selo da conta paga: "Paga em 05/10" ou, quando foi outra pessoa, "Paga por Rafa em 05/10". */
+export const rotuloPaga = (paidAt: string, porQuem?: string | null): string => {
   const dia = diaDoPagamento(paidAt)
-  return dia ? `Paga em ${dia}` : 'Paga'
+  return `Paga${porQuem ? ` por ${porQuem}` : ''}${dia ? ` em ${dia}` : ''}`
 }
+
+/** Numa conta compartilhada, o pagamento só é corrigido ou desfeito por quem pagou ou por quem cadastrou. */
+export const podeMudarPagamento = (
+  conta: { owner_name: string | null },
+  ocorrencia: { paid_by_name?: string | null },
+): boolean => !(conta.owner_name && ocorrencia.paid_by_name)
 
 /**
  * Valor que vem preenchido ao pagar a conta variável: o real do mês se já foi

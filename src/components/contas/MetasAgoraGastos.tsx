@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { formatBRL, formatDate } from '../../utils/format'
 import type { ResumoRecentes } from '../../utils/gastosFimDeSemana'
 import { situacaoMeta, type MetaPeriodo } from '../../utils/metasPeriodo'
+import { textoOrcamento } from '../../utils/planejamento'
+import type { OrcamentoCategoria } from '../../types'
 
 interface Props {
   /** Meta semanal (fim de semana); null quando desligada. */
@@ -13,6 +15,9 @@ interface Props {
   limite: { total: number; valor: number } | null
   metas: MetaPeriodo[]
   hoje: string
+  /** Limites por categoria; aqui só aparecem os que já passaram de 80%. */
+  orcamentos: OrcamentoCategoria[]
+  nomeCategoria: (key: string) => string
 }
 
 const NOMES_DIA_LONGOS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -61,17 +66,20 @@ const Sequencia: React.FC<{ n: number }> = ({ n }) =>
  * Metas que valem hoje, no topo do dia a dia: quem anota o gasto vê na hora
  * quanto ainda cabe no fim de semana, no mês e nas metas por período.
  */
-const MetasAgoraGastos: React.FC<Props> = ({ metaSemanal, recentes, fimDow, limite, metas, hoje }) => {
+const MetasAgoraGastos: React.FC<Props> = ({
+  metaSemanal, recentes, fimDow, limite, metas, hoje, orcamentos, nomeCategoria,
+}) => {
+  const apertados = orcamentos.filter((o) => o.pct >= 80)
   const emAndamento = metas.filter((m) => situacaoMeta(m, hoje).estado === 'andamento')
   const temSemanal = metaSemanal !== null && recentes !== null
 
-  if (!temSemanal && !limite && emAndamento.length === 0) {
+  if (!temSemanal && !limite && emAndamento.length === 0 && apertados.length === 0) {
     return (
       <Link
         to="/gastos/metas"
         className="flex items-center gap-1.5 min-h-[44px] px-3 w-fit rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors"
       >
-        <span className="material-symbols-outlined text-base">flag</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-base">flag</span>
         Criar meta de gastos (fim de semana, mês, viagem…)
       </Link>
     )
@@ -83,7 +91,7 @@ const MetasAgoraGastos: React.FC<Props> = ({ metaSemanal, recentes, fimDow, limi
     <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4" aria-label="Metas agora">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-on-surface">Metas agora</h2>
-        <Link to="/gastos/metas" className="text-xs text-primary hover:text-primary/80 font-medium">
+        <Link to="/gastos/metas" className="inline-flex items-center min-h-[44px] -my-2.5 text-xs text-primary hover:text-primary/80 font-medium">
           Ver metas →
         </Link>
       </div>
@@ -139,6 +147,10 @@ const MetasAgoraGastos: React.FC<Props> = ({ metaSemanal, recentes, fimDow, limi
               : `${formatBRL(limite.valor - limite.total)} restantes`}
           />
         )}
+
+        {apertados.map((o) => (
+          <Linha key={o.category} titulo={nomeCategoria(o.category)} gasto={o.gasto} meta={o.limite} detalhe={textoOrcamento(o)} />
+        ))}
 
         {emAndamento.map((m) => {
           const s = situacaoMeta(m, hoje)

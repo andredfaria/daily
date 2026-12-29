@@ -8,7 +8,7 @@ export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ 
   if (resultados.length === 0) {
     return (
       <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-        <h3 className="text-base font-semibold text-on-surface mb-2">Resultado por ativo</h3>
+        <h2 className="text-base font-semibold text-on-surface mb-2">Resultado por ativo</h2>
         <p className="text-sm text-on-surface-variant">Nenhuma posição com cotação para comparar.</p>
       </div>
     )
@@ -18,7 +18,8 @@ export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ 
 
   return (
     <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h3 className="text-base font-semibold text-on-surface mb-4">Resultado por ativo</h3>
+      <h2 className="text-base font-semibold text-on-surface">Resultado por ativo</h2>
+      <p className="text-xs text-on-surface-variant mb-4">Valorização, vendas e proventos</p>
       <ul className="space-y-3">
         {resultados.map((r) => {
           const positivo = r.resultado >= 0
@@ -28,7 +29,7 @@ export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ 
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-on-surface">{r.ticker}</span>
                 <span className={`tabular-nums ${positivo ? 'text-tertiary' : 'text-error'}`}>
-                  {positivo ? '+' : '−'}{formatBRL(Math.abs(r.resultado))} ({positivo ? '+' : '−'}{Math.abs(r.resultadoPct).toFixed(1)}%)
+                  {positivo ? '+' : '−'}{formatBRL(Math.abs(r.resultado))} ({positivo ? '+' : '−'}{Math.abs(r.resultadoPct).toFixed(1).replace('.', ',')}%)
                 </span>
               </div>
               <div className="relative h-2 bg-surface-container rounded-full">

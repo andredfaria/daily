@@ -29,15 +29,15 @@ export const SkeletonRow: React.FC = () => (
   <div className="flex items-center gap-4 p-4 rounded-xl border border-outline-variant/30">
     <Skeleton className="w-1 h-12 rounded-full" />
     <Skeleton className="w-10 h-10 rounded-xl flex-shrink-0" />
-    <div className="flex-1">
-      <Skeleton className="w-40 h-4 mb-2" />
-      <Skeleton className="w-24 h-3" />
+    <div className="flex-1 min-w-0">
+      <Skeleton className="w-40 max-w-full h-4 mb-2" />
+      <Skeleton className="w-24 max-w-full h-3" />
     </div>
     <div className="text-right">
-      <Skeleton className="w-24 h-5 mb-2" />
-      <Skeleton className="w-16 h-3" />
+      <Skeleton className="w-16 sm:w-24 h-5 mb-2" />
+      <Skeleton className="w-12 sm:w-16 h-3" />
     </div>
-    <Skeleton className="w-20 h-7 rounded-full" />
+    <Skeleton className="hidden sm:block w-20 h-7 rounded-full" />
   </div>
 )
 

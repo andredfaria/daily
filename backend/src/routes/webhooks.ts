@@ -2,9 +2,9 @@ import { Router, Request, Response } from 'express'
 import rateLimit from 'express-rate-limit'
 import pool from '../db'
 import { sendTextToChat } from '../services/waha'
+import { registrarVoto } from '../services/checklistDia'
 import { assinaturaValida } from '../services/webhookHmac'
 import { handleIncomingMessage } from '../services/whatsappCommandHandler'
-import { lerListaJson, unirMarcados } from '../services/whatsappCommands'
 
 const router = Router()
 
@@ -132,64 +132,10 @@ async function handlePollVote(data: any): Promise<void> {
     return
   }
 
-  // LIKE com sufixo para tolerar diferença de formato (LID vs c.us) no ID armazenado
-  const [rows]: any = await pool.query(
-    'SELECT id, checklist_id, total_count, command_marked, last_vote_timestamp, poll_items FROM checklist_daily_polls WHERE waha_poll_id LIKE ?',
-    [`%${pollMessageId}`],
-  )
-  if (!rows.length) {
-    console.warn(`[webhook] poll não encontrado: ${pollMessageId}`)
-    return
-  }
-
-  const poll = rows[0]
-
-  // RN04: concorrência — priorizar timestamp mais recente
-  if (poll.last_vote_timestamp && voteTimestamp <= Number(poll.last_vote_timestamp)) {
-    console.log(`[webhook] voto ignorado (timestamp ${voteTimestamp} <= ${poll.last_vote_timestamp})`)
-    return
-  }
-
-  // O que foi marcado por /marcar não está na enquete; sem somar, o voto apagaria.
-  // O universo válido é o que foi enviado na enquete (poll_items); NULL é o caso
-  // legado, quando todas as metas do checklist entravam.
-  const viaComando = lerListaJson(poll.command_marked)
-  let marcados = selectedOptions
-  if (viaComando.length > 0) {
-    const doPoll = poll.poll_items == null ? null : lerListaJson(poll.poll_items)
-    let itensValidos: string[]
-    if (doPoll) {
-      itensValidos = doPoll
-    } else {
-      const [itens]: any = await pool.query(
-        'SELECT text FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC',
-        [poll.checklist_id],
-      )
-      itensValidos = itens.map((i: any) => i.text)
-    }
-    marcados = unirMarcados(selectedOptions, viaComando, itensValidos)
-  }
-
-  const completedCount = marcados.length
-  const totalCount = poll.total_count || 1
-  const completionPct = Math.round((completedCount / totalCount) * 10000) / 100
-
-  await pool.query(
-    `UPDATE checklist_daily_polls
-     SET selected_options = ?, completed_count = ?, completion_pct = ?,
-         last_vote_timestamp = ?, status = ?
-     WHERE id = ?`,
-    [
-      JSON.stringify(marcados),
-      completedCount,
-      completionPct,
-      voteTimestamp,
-      completedCount >= totalCount ? 'completed' : 'sent',
-      poll.id,
-    ],
-  )
-
-  console.log(`[webhook] voto processado: ${completedCount}/${totalCount} (${completionPct}%)`)
+  const r = await registrarVoto(pollMessageId, selectedOptions, voteTimestamp)
+  if (r === 'nao_encontrada') console.warn(`[webhook] poll não encontrado: ${pollMessageId}`)
+  else if (r === 'antigo') console.log(`[webhook] voto ignorado: já há um mais novo (timestamp ${voteTimestamp})`)
+  else console.log(`[webhook] voto processado: ${r.completed_count}/${r.total_count} (${r.completion_pct}%)`)
 }
 
 async function handlePollVoteFailed(data: any): Promise<void> {
@@ -207,8 +153,9 @@ async function handlePollVoteFailed(data: any): Promise<void> {
     let apologyUserId: string | null = null
     try {
       const [donos]: any = await pool.query(
-        'SELECT user_id FROM checklist_daily_polls WHERE waha_poll_id LIKE ? LIMIT 1',
-        [`%${pollMessageId}`],
+        `SELECT p.user_id FROM checklist_daily_polls p LEFT JOIN checklist_poll_slots e ON e.poll_id = p.id
+          WHERE e.waha_poll_id LIKE ? OR p.waha_poll_id LIKE ? LIMIT 1`,
+        [`%${pollMessageId}`, `%${pollMessageId}`],
       )
       apologyUserId = donos[0]?.user_id ?? null
     } catch { /* sem dono: segue com null */ }

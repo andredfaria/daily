@@ -3,6 +3,10 @@ import axios from 'axios'
 import pool from '../db'
 import { validarValorReal } from '../services/billValidation'
 import { marcarPaga, desmarcarPaga, registrarPagamento, ErroPagamento } from '../services/billPayment'
+import { COM_DONO, COM_PAGADOR, contaVisivel, nomeDaConta } from '../services/contaVisivel'
+import { variacaoDaOcorrencia } from '../services/variacaoContaStore'
+import { formatDateSaoPaulo } from '../services/assetMath'
+import { somarDias } from '../services/datas'
 
 const router = Router()
 
@@ -36,20 +40,18 @@ async function checkWahaConnected(): Promise<boolean> {
 // GET /api/occurrences/stats  (antes de /:id para não colidir)
 router.get('/stats', async (req: Request, res: Response) => {
   try {
-    const now = new Date()
+    const hoje = formatDateSaoPaulo(new Date())
 
     const [[billCount]]: any = await pool.query(
-      'SELECT COUNT(*) AS active_bills FROM bills WHERE is_active = 1 AND user_id = ?',
-      [req.userId]
+      `SELECT COUNT(*) AS active_bills FROM bills b WHERE b.is_active = 1 AND ${contaVisivel()}`,
+      [req.userId, req.userId]
     )
 
-    const weekEnd = new Date()
-    weekEnd.setDate(weekEnd.getDate() + 7)
     const [[dueWeek]]: any = await pool.query(
       `SELECT COUNT(*) AS due_this_week FROM bill_occurrences bo
        JOIN bills b ON b.id = bo.bill_id
-       WHERE bo.due_date BETWEEN ? AND ? AND b.user_id = ? AND b.is_active = 1`,
-      [now, weekEnd, req.userId]
+       WHERE bo.due_date BETWEEN ? AND ? AND ${contaVisivel()} AND b.is_active = 1`,
+      [hoje, somarDias(hoje, 7), req.userId, req.userId]
     )
 
     const waha_connected = await checkWahaConnected()
@@ -69,20 +71,21 @@ router.get('/stats', async (req: Request, res: Response) => {
 // Desativar a conta não apaga as ocorrências já geradas, então o filtro por
 // is_active é o que tira a conta inativa dos próximos vencimentos da home.
 // o.* traz paid_at, que a home usa para marcar o vencimento já pago.
+// Os limites são datas de São Paulo: com a hora de agora, o que vence hoje
+// (meia-noite) ficava de fora.
 router.get('/upcoming', async (req: Request, res: Response) => {
   try {
     const days = Number(req.query.days) || 30
-    const from = new Date()
-    const to = new Date()
-    to.setDate(to.getDate() + days)
+    const hoje = formatDateSaoPaulo(new Date())
 
     const [rows] = await pool.query(
-      `SELECT o.*, b.name AS bill_name, b.amount AS bill_amount
+      `SELECT o.*, ${nomeDaConta()} AS bill_name, b.amount AS bill_amount
        FROM bill_occurrences o
        JOIN bills b ON b.id = o.bill_id
-       WHERE o.due_date BETWEEN ? AND ? AND b.user_id = ? AND b.is_active = 1
+       ${COM_DONO}
+       WHERE o.due_date BETWEEN ? AND ? AND ${contaVisivel()} AND b.is_active = 1
        ORDER BY o.due_date ASC`,
-      [from, to, req.userId]
+      [req.userId, hoje, somarDias(hoje, days), req.userId, req.userId]
     )
     res.json(rows)
   } catch (err: any) {
@@ -97,23 +100,22 @@ router.get('/', async (req: Request, res: Response) => {
     const { bill_id, from, to } = req.query
     const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500)
     const offset = Math.max(Number(req.query.offset) || 0, 0)
-    const conditions: string[] = []
-    const values: any[] = []
-
-    conditions.push('b.user_id = ?')
-    values.push(req.userId)
+    // O primeiro parâmetro é do nome da conta, no SELECT.
+    const conditions: string[] = [contaVisivel()]
+    const values: any[] = [req.userId, req.userId, req.userId]
 
     if (bill_id) { conditions.push('o.bill_id = ?'); values.push(bill_id) }
     if (from) { conditions.push('o.due_date >= ?'); values.push(from) }
     if (to) { conditions.push('o.due_date <= ?'); values.push(to) }
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const where = `WHERE ${conditions.join(' AND ')}`
     values.push(limit, offset)
 
     const [rows] = await pool.query(
-      `SELECT o.*, b.name AS bill_name
+      `SELECT o.*, ${nomeDaConta()} AS bill_name
        FROM bill_occurrences o
-       LEFT JOIN bills b ON b.id = o.bill_id
+       JOIN bills b ON b.id = o.bill_id
+       ${COM_DONO}
        ${where}
        ORDER BY o.due_date DESC
        LIMIT ? OFFSET ?`,
@@ -130,22 +132,21 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/export', async (req: Request, res: Response) => {
   try {
     const { bill_id, from, to } = req.query
-    const conditions: string[] = []
-    const values: any[] = []
-
-    conditions.push('b.user_id = ?')
-    values.push(req.userId)
+    // O primeiro parâmetro é do nome da conta, no SELECT.
+    const conditions: string[] = [contaVisivel()]
+    const values: any[] = [req.userId, req.userId, req.userId]
 
     if (bill_id) { conditions.push('o.bill_id = ?'); values.push(bill_id) }
     if (from) { conditions.push('o.due_date >= ?'); values.push(from) }
     if (to) { conditions.push('o.due_date <= ?'); values.push(to) }
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const where = `WHERE ${conditions.join(' AND ')}`
 
     const [rows]: any = await pool.query(
-      `SELECT o.due_date, b.name AS bill_name, o.amount
+      `SELECT o.due_date, ${nomeDaConta()} AS bill_name, o.amount
        FROM bill_occurrences o
-       LEFT JOIN bills b ON b.id = o.bill_id
+       JOIN bills b ON b.id = o.bill_id
+       ${COM_DONO}
        ${where}
        ORDER BY o.due_date DESC
        LIMIT 5000`,
@@ -171,7 +172,7 @@ router.get('/export', async (req: Request, res: Response) => {
 
     // CRLF é o fim de linha que o RFC 4180 pede e o Excel trata sem surpresa.
     const csv = [header, ...csvRows].join('\r\n')
-    const filename = `rotina-historico-${new Date().toISOString().slice(0, 10)}.csv`
+    const filename = `rotina-historico-${formatDateSaoPaulo(new Date())}.csv`
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8')
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
@@ -186,8 +187,8 @@ router.get('/export', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const [rows]: any = await pool.query(
-      'SELECT o.* FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id WHERE o.id = ? AND b.user_id = ?',
-      [req.params.id, req.userId]
+      `SELECT o.* FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id WHERE o.id = ? AND ${contaVisivel()}`,
+      [req.params.id, req.userId, req.userId]
     )
     if (!rows.length) return res.status(404).json({ error: 'Not found' })
     res.json(rows[0])
@@ -197,6 +198,26 @@ router.get('/:id', async (req: Request, res: Response) => {
   }
 })
 
+interface Vencimento { dono: string; bill_amount: string; is_fixed: number; paid_at: Date | null; pagador: string | null }
+
+/** O vencimento, se a pessoa vê a conta. */
+async function buscarVencimento(id: string, userId: string): Promise<Vencimento | undefined> {
+  const [[vencimento]]: any = await pool.query(
+    `SELECT b.user_id AS dono, b.amount AS bill_amount, b.is_fixed, o.paid_at, pg.user_id AS pagador
+       FROM bill_occurrences o
+       JOIN bills b ON b.id = o.bill_id
+       ${COM_PAGADOR}
+      WHERE o.id = ? AND ${contaVisivel()}`,
+    [id, userId, userId]
+  )
+  return vencimento
+}
+
+/** Pagamento já feito só é corrigido ou desfeito por quem pagou ou por quem cadastrou a conta. */
+const podeMudarPagamento = (v: Vencimento, userId: string): boolean =>
+  !v.paid_at || v.dono === userId || v.pagador === userId
+const PAGA_POR_OUTRA = 'Só quem pagou ou quem cadastrou a conta pode mudar este pagamento'
+
 // PATCH /api/occurrences/:id — valor real do mês de uma conta variável.
 // { amount: número } grava o valor real; { amount: null } volta para a estimativa.
 router.patch('/:id', async (req: Request, res: Response) => {
@@ -204,18 +225,14 @@ router.patch('/:id', async (req: Request, res: Response) => {
     const r = validarValorReal(req.body?.amount)
     if ('erro' in r) return res.status(400).json({ error: r.erro })
 
-    const [rows]: any = await pool.query(
-      `SELECT o.id, b.amount AS bill_amount, b.is_fixed
-         FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id
-        WHERE o.id = ? AND b.user_id = ?`,
-      [req.params.id, req.userId]
-    )
-    if (!rows.length) return res.status(404).json({ error: 'Not found' })
-    if (rows[0].is_fixed) {
+    const vencimento = await buscarVencimento(req.params.id, req.userId!)
+    if (!vencimento) return res.status(404).json({ error: 'Not found' })
+    if (vencimento.is_fixed) {
       return res.status(400).json({ error: 'Conta fixa não tem valor por mês: altere o valor da própria conta' })
     }
+    if (!podeMudarPagamento(vencimento, req.userId!)) return res.status(403).json({ error: PAGA_POR_OUTRA })
 
-    const amount = r.valor ?? rows[0].bill_amount
+    const amount = r.valor ?? vencimento.bill_amount
     await pool.query(
       'UPDATE bill_occurrences SET amount = ?, amount_is_actual = ?, updated_at = ? WHERE id = ?',
       [amount, r.valor !== null ? 1 : 0, new Date(), req.params.id]
@@ -227,21 +244,14 @@ router.patch('/:id', async (req: Request, res: Response) => {
          FROM bill_occurrences WHERE id = ?`,
       [req.params.id]
     )
-    res.json(atualizada[0])
+    // Voltar à estimativa não é um valor de verdade: não há o que comparar.
+    const variacao = r.valor === null ? null : await variacaoDaOcorrencia(req.params.id, req.userId!)
+    res.json({ ...atualizada[0], variacao })
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
   }
 })
-
-// A ocorrência é do usuário? (dono via bills.user_id)
-async function ocorrenciaDoUsuario(id: string, userId: string | undefined): Promise<boolean> {
-  const [rows]: any = await pool.query(
-    'SELECT o.id FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id WHERE o.id = ? AND b.user_id = ?',
-    [id, userId]
-  )
-  return rows.length > 0
-}
 
 // POST /api/occurrences/:id/pagar — marca o vencimento como pago.
 // { amount } é opcional na conta variável: sem valor mantém o amount e a
@@ -257,11 +267,14 @@ router.post('/:id/pagar', async (req: Request, res: Response) => {
       amount = r.valor
     }
 
-    if (!(await ocorrenciaDoUsuario(req.params.id, req.userId))) {
-      return res.status(404).json({ error: 'Not found' })
-    }
+    const vencimento = await buscarVencimento(req.params.id, req.userId!)
+    if (!vencimento) return res.status(404).json({ error: 'Not found' })
+    // Outra pessoa já tinha pago (a tela estava velha): o valor que ela informou
+    // não muda, e a resposta diz quem foi em paid_by_name.
+    if (vencimento.paid_at && vencimento.pagador !== req.userId) amount = null
 
-    res.json(await marcarPaga(req.params.id, 'app', amount))
+    const paga = await marcarPaga(req.params.id, req.userId!, 'app', amount)
+    res.json({ ...paga, variacao: await variacaoDaOcorrencia(paga.id, req.userId!) })
   } catch (err: any) {
     if (err instanceof ErroPagamento) {
       if (err.codigo === 'ja_paga_no_mes') return res.status(409).json({ error: err.message })
@@ -275,10 +288,10 @@ router.post('/:id/pagar', async (req: Request, res: Response) => {
 // DELETE /api/occurrences/:id/pagar — desfaz o pagamento (o valor real fica).
 router.delete('/:id/pagar', async (req: Request, res: Response) => {
   try {
-    if (!(await ocorrenciaDoUsuario(req.params.id, req.userId))) {
-      return res.status(404).json({ error: 'Not found' })
-    }
-    res.json(await desmarcarPaga(req.params.id))
+    const vencimento = await buscarVencimento(req.params.id, req.userId!)
+    if (!vencimento) return res.status(404).json({ error: 'Not found' })
+    if (!podeMudarPagamento(vencimento, req.userId!)) return res.status(403).json({ error: PAGA_POR_OUTRA })
+    res.json(await desmarcarPaga(req.params.id, req.userId!))
   } catch (err: any) {
     if (err instanceof ErroPagamento) return res.status(404).json({ error: 'Not found' })
     console.error(err)

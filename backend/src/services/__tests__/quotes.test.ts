@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { fetchQuote, validateTicker, clearQuoteCache } from '../quotes'
+import { fetchQuote, validateTicker, clearQuoteCache, validadeB3 } from '../quotes'
 import {
   configuredTokens,
   orderTokens,
@@ -125,13 +125,51 @@ describe('cache de cotações', () => {
   })
 
   it('refaz a requisição depois que o TTL expira', async () => {
-    jest.useFakeTimers()
+    jest.useFakeTimers({ now: new Date('2026-12-23T14:00:00-03:00') })
     getMock.mockResolvedValue(acaoOk)
     await fetchQuote('PETR4', 'stock')
-    jest.advanceTimersByTime(11 * 60 * 1000)
+    jest.advanceTimersByTime(29 * 60 * 1000)
+    await fetchQuote('PETR4', 'stock')
+    expect(getMock).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(2 * 60 * 1000)
     await fetchQuote('PETR4', 'stock')
     expect(getMock).toHaveBeenCalledTimes(2)
     jest.useRealTimers()
+  })
+
+  it('fora do pregão, a cotação da B3 vale até a próxima abertura', () => {
+    const ate = (agora: string) => new Date(validadeB3(new Date(agora))).toISOString()
+    expect(ate('2026-12-23T19:00:00-03:00')).toBe('2026-12-24T13:00:00.000Z') // quarta à noite → quinta
+    expect(ate('2026-12-23T08:00:00-03:00')).toBe('2026-12-23T13:00:00.000Z') // antes de abrir → hoje
+    expect(ate('2026-12-25T20:00:00-03:00')).toBe('2026-12-28T13:00:00.000Z') // sexta à noite → segunda
+    expect(ate('2026-12-27T09:00:00-03:00')).toBe('2026-12-28T13:00:00.000Z') // domingo de manhã → segunda
+  })
+
+  it('pedidos simultâneos do mesmo ticker dividem uma requisição', async () => {
+    getMock.mockResolvedValue(acaoOk)
+    await Promise.all([fetchQuote('PETR4', 'stock'), fetchQuote('petr4', 'stock')])
+    expect(getMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('tickers diferentes vão um de cada vez para a brapi', async () => {
+    let abertas = 0
+    let maximo = 0
+    getMock.mockImplementation(async () => {
+      maximo = Math.max(maximo, ++abertas)
+      await new Promise((r) => setTimeout(r, 5))
+      abertas--
+      return acaoOk
+    })
+    await Promise.all(['PETR4', 'VALE3', 'ITUB4'].map((t) => fetchQuote(t, 'stock')))
+    expect(getMock).toHaveBeenCalledTimes(3)
+    expect(maximo).toBe(1)
+  })
+
+  it('sem resposta da brapi, quem está na fila desiste sem esperar o timeout', async () => {
+    getMock.mockRejectedValue(Object.assign(new Error('timeout of 10000ms exceeded'), { isAxiosError: true }))
+    const cotacoes = await Promise.all(['PETR4', 'VALE3', 'ITUB4'].map((t) => fetchQuote(t, 'stock')))
+    expect(cotacoes).toEqual([null, null, null])
+    expect(getMock).toHaveBeenCalledTimes(1)
   })
 
   it('mantém caches separados por ticker', async () => {

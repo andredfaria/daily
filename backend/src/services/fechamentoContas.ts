@@ -1,5 +1,7 @@
 import pool from '../db'
 import { getTodaySaoPaulo } from './notificationMaterializer'
+import type { Variacao } from './variacaoConta'
+import { variacoesDosPagamentos } from './variacaoContaStore'
 
 // Fechamento das contas de um mês: o que foi pago (bill_payments, o registro
 // gravado no pagamento) e o que ficou em aberto (ocorrências sem paid_at),
@@ -13,6 +15,8 @@ export interface PagamentoRegistrado {
   amount: number
   paid_at: string // ISO 8601 (UTC)
   source: 'app' | 'whatsapp'
+  /** Só quando fugiu da média dos últimos pagamentos. */
+  variacao?: Variacao
 }
 
 export interface VencimentoAberto {
@@ -37,6 +41,7 @@ export interface ItemFechamento {
   /** Onde foi marcada como paga; null enquanto em aberto. */
   source: 'app' | 'whatsapp' | null
   estimado: boolean
+  variacao?: Variacao
 }
 
 export interface CategoriaFechamento {
@@ -101,7 +106,7 @@ export function montarFechamento(
     pago += p.amount
     g.itens.push({
       id: p.id, bill_name: p.bill_name, due_date: p.due_date, amount: p.amount,
-      situacao: 'paga', paid_at: p.paid_at, source: p.source, estimado: false,
+      situacao: 'paga', paid_at: p.paid_at, source: p.source, estimado: false, variacao: p.variacao,
     })
   }
 
@@ -147,7 +152,7 @@ export async function fechamentoContas(userId: string, mes: string): Promise<Fec
   const { from, to } = intervaloDoMes(mes)
 
   const [pagos]: any = await pool.query(
-    `SELECT id, bill_name, category, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date, amount, paid_at, source
+    `SELECT id, bill_id, bill_name, category, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date, amount, paid_at, source
        FROM bill_payments
       WHERE user_id = ? AND due_date BETWEEN ? AND ?`,
     [userId, from, to]
@@ -165,6 +170,8 @@ export async function fechamentoContas(userId: string, mes: string): Promise<Fec
     [userId, from, to]
   )
 
+  const variacoes = await variacoesDosPagamentos(userId, pagos)
+
   return montarFechamento(
     mes,
     pagos.map((r: any) => ({
@@ -175,6 +182,7 @@ export async function fechamentoContas(userId: string, mes: string): Promise<Fec
       amount: Number(r.amount) || 0,
       paid_at: r.paid_at instanceof Date ? r.paid_at.toISOString() : String(r.paid_at),
       source: r.source,
+      variacao: variacoes.get(r.id),
     })),
     abertos.map((r: any) => ({
       id: r.id,

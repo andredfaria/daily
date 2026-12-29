@@ -7,11 +7,17 @@ import { materializeForUser, getTodaySaoPaulo } from './services/notificationMat
 import { sendPollsForHour } from './services/checklistDispatcher'
 import { sendWeeklySummary, sendMonthlySummary } from './services/summaryService'
 import { checkBudgetAlert } from './services/budgetAlertService'
+import { checkCategoryBudgets } from './services/orcamentoCategoriaStore'
 import { checkAssetAlerts } from './services/assetAlertService'
 import { syncUserAssets } from './services/assetQuoteSync'
 import { configureWahaWebhook } from './services/waha'
 import { chaveDoTick } from './services/schedulerTick'
 import { completarOcorrencias, encerrarParceladas } from './services/occurrenceGenerator'
+import { emParalelo } from './services/concorrencia'
+import { gravarUsoDeApi } from './services/cotaApiStore'
+import { enviarLembretesVencidos } from './services/lembretes'
+import { processarReenvioDeLembretes, processarReenvios } from './services/reenvio'
+import { verificarSessaoWaha } from './services/wahaMonitor'
 
 function getCurrentDayOfMonthSaoPaulo(): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -63,18 +69,23 @@ async function executarTick(origem: 'cron' | 'boot'): Promise<void> {
     console.log(`[scheduler] tick ${chave}h não rodou (container fora no minuto 0) — recuperando`)
   }
 
+  const inicio = Date.now()
   await runTick(hora)
+  const duracao = Date.now() - inicio
+  console.log(`[scheduler] tick ${chave}h concluído em ${(duracao / 1000).toFixed(1)}s`)
 
   try {
+    await pool.query('UPDATE scheduler_ticks SET duration_ms = ? WHERE tick_key = ?', [duracao, chave])
     await pool.query('DELETE FROM scheduler_ticks WHERE ran_at < NOW() - INTERVAL 7 DAY')
   } catch (err: any) {
-    console.error('[scheduler] erro ao limpar scheduler_ticks:', err.message)
+    console.error('[scheduler] erro ao fechar o tick em scheduler_ticks:', err.message)
   }
 }
 
 export async function initScheduler(): Promise<void> {
   cron.schedule('0 * * * *', () => executarTick('cron'), { timezone: 'America/Sao_Paulo' })
-  console.log('[scheduler] cron horário registrado (timezone America/Sao_Paulo)')
+  cron.schedule('* * * * *', () => { void runTickMinuto() }, { timezone: 'America/Sao_Paulo' })
+  console.log('[scheduler] cron horário e de minuto registrados (timezone America/Sao_Paulo)')
 
   // Deploy ou queda no minuto 0 perdia o tick da hora inteira. Só a hora
   // corrente é recuperada: as funções do tick consultam "agora", não uma data
@@ -101,19 +112,46 @@ async function completarVencimentos(): Promise<void> {
   }
 }
 
-async function runTick(hour: number): Promise<void> {
+// Quantos usuários o tick atende ao mesmo tempo. O pool do banco tem 10 conexões
+// e a API também precisa delas durante o tick.
+const CONCORRENCIA = Math.max(1, Number(process.env.TICK_CONCORRENCIA) || 4)
+
+/** Roda uma etapa do tick; erro nela fica no log e não derruba as outras. */
+async function etapa(ref: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn()
+  } catch (err: any) {
+    console.error(`[scheduler] erro na etapa ${ref}:`, err.message)
+    void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref, error: err.message })
+  }
+}
+
+/** Mesma coisa por usuário, com concorrência limitada. */
+async function paraCada<T extends { id: string }>(
+  ref: string,
+  usuarios: T[],
+  fn: (u: T) => Promise<unknown>,
+): Promise<void> {
+  const falhas = await emParalelo(usuarios, CONCORRENCIA, async (u) => { await fn(u) })
+  for (const { item, erro } of falhas) {
+    console.error(`[scheduler] erro em ${ref} (usuário ${item.id}):`, erro.message)
+    void registrarAtividade({ userId: item.id, kind: 'erro_tick', status: 'falha', ref, error: erro.message })
+  }
+}
+
+async function buscarUsuarios(sql: string, params: unknown[] = []): Promise<any[]> {
+  const [rows]: any = await pool.query(sql, params)
+  return rows
+}
+
+export async function runTick(hour: number): Promise<void> {
   const today = getTodaySaoPaulo()
   console.log(`[scheduler] tick ${String(hour).padStart(2, '0')}h (${today} BRT)`)
 
   // --- Reafirma webhook do WAHA (autocorreção caso a sessão tenha perdido a config) ---
   const backendPublicUrl = process.env.BACKEND_PUBLIC_URL
   if (backendPublicUrl) {
-    try {
-      await configureWahaWebhook(backendPublicUrl)
-    } catch (err: any) {
-      console.error('[scheduler] erro ao reafirmar webhook WAHA:', err.message)
-      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'webhook_waha', error: err.message })
-    }
+    await etapa('webhook_waha', () => configureWahaWebhook(backendPublicUrl))
   }
 
   // --- Vencimentos: uma vez por dia mantém 12 meses à frente ---
@@ -129,119 +167,112 @@ async function runTick(hour: number): Promise<void> {
   }
 
   // --- Envio de notificações de contas ---
-  try {
-    const [users]: any = await pool.query(
+  await etapa('contas', async () => {
+    const users = await buscarUsuarios(
       `SELECT id FROM users
        WHERE notification_time = ? AND whatsapp_alerts_enabled = 1 AND is_active = 1`,
       [hour]
     )
-
-    if (users.length) {
-      console.log(`[scheduler] ${users.length} usuário(s) elegível(eis) para envio de contas`)
-      for (const { id: userId } of users) {
-        try {
-          await materializeForUser(userId, today)
-          await runDispatchForUser(userId)
-        } catch (err: any) {
-          console.error(`[scheduler] erro ao processar usuário ${userId}:`, err.message)
-          void registrarAtividade({ userId, kind: 'erro_tick', status: 'falha', ref: 'scheduler:contas', error: err.message })
-        }
-      }
-    }
-  } catch (err: any) {
-    console.error('[scheduler] erro no tick de contas:', err.message)
-    void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'contas', error: err.message })
-  }
+    if (!users.length) return
+    console.log(`[scheduler] ${users.length} usuário(s) elegível(eis) para envio de contas`)
+    await paraCada('scheduler:contas', users, async ({ id }) => {
+      await materializeForUser(id, today)
+      await runDispatchForUser(id)
+    })
+  })
 
   // --- Envio de checklists ---
-  try {
-    await sendPollsForHour(hour)
-  } catch (err: any) {
-    console.error('[scheduler] erro no tick de checklists:', err.message)
-    void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'checklists', error: err.message })
-  }
+  await etapa('checklists', () => sendPollsForHour(hour, CONCORRENCIA))
 
   // --- Resumo semanal (apenas às 8h BRT) ---
   if (hour === 8) {
-    try {
-      const dayOfWeek = getCurrentDayOfWeekSaoPaulo()
-      const [summaryUsers]: any = await pool.query(
+    await etapa('resumo_semanal', async () => {
+      const users = await buscarUsuarios(
         `SELECT id FROM users WHERE summary_enabled = 1 AND summary_day_of_week = ? AND is_active = 1 AND whatsapp_alerts_enabled = 1`,
-        [dayOfWeek]
+        [getCurrentDayOfWeekSaoPaulo()]
       )
-      for (const { id } of summaryUsers) {
-        try { await sendWeeklySummary(id) } catch (e: any) {
-          console.error('[scheduler] summary erro:', e.message)
-          void registrarAtividade({ userId: id, kind: 'erro_tick', status: 'falha', ref: 'summaryService', error: e.message })
-        }
-      }
-    } catch (e: any) {
-      console.error('[scheduler] summary tick erro:', e.message)
-      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'resumo_semanal', error: e.message })
-    }
+      await paraCada('summaryService', users, ({ id }) => sendWeeklySummary(id))
+    })
   }
 
   // --- Sumário mensal (dia 1, 8h BRT) ---
   if (hour === 8 && getCurrentDayOfMonthSaoPaulo() === 1) {
-    try {
-      const [monthlyUsers]: any = await pool.query(
+    await etapa('resumo_mensal', async () => {
+      const users = await buscarUsuarios(
         `SELECT id FROM users WHERE monthly_summary_enabled = 1 AND is_active = 1 AND whatsapp_alerts_enabled = 1`
       )
-      for (const { id } of monthlyUsers) {
-        try { await sendMonthlySummary(id) } catch (e: any) {
-          console.error('[scheduler] monthly summary erro:', e.message)
-          void registrarAtividade({ userId: id, kind: 'erro_tick', status: 'falha', ref: 'summaryService:mensal', error: e.message })
-        }
-      }
-    } catch (e: any) {
-      console.error('[scheduler] monthly summary tick erro:', e.message)
-      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'resumo_mensal', error: e.message })
-    }
+      await paraCada('summaryService:mensal', users, ({ id }) => sendMonthlySummary(id))
+    })
   }
 
   // --- Alerta de limite de gastos (executa às 9h) ---
   if (hour === 9) {
-    try {
-      const [budgetUsers]: any = await pool.query(
+    await etapa('orcamento', async () => {
+      const users = await buscarUsuarios(
         `SELECT id FROM users
           WHERE monthly_expense_budget_limit IS NOT NULL AND is_active = 1`
       )
-      for (const { id } of budgetUsers) {
-        try { await checkBudgetAlert(id) } catch (e: any) {
-          console.error('[scheduler] budget erro:', e.message)
-          void registrarAtividade({ userId: id, kind: 'erro_tick', status: 'falha', ref: 'budgetAlertService', error: e.message })
-        }
-      }
-    } catch (e: any) {
-      console.error('[scheduler] budget tick erro:', e.message)
-      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'orcamento', error: e.message })
-    }
+      await paraCada('budgetAlertService', users, ({ id }) => checkBudgetAlert(id))
+    })
+    await etapa('orcamento_categoria', async () => {
+      const users = await buscarUsuarios(
+        `SELECT id FROM users u
+          WHERE is_active = 1 AND whatsapp_alerts_enabled = 1
+            AND EXISTS (SELECT 1 FROM category_budgets o WHERE o.user_id = u.id)`
+      )
+      await paraCada('orcamentoCategoria', users, ({ id }) => checkCategoryBudgets(id))
+    })
   }
 
   // --- Ativos: coleta diária de cotação + alerta (hora configurável, default 11h) ---
   // A coleta roda para todo mundo que tem ativo, mesmo com alerta desligado —
   // senão quem desliga alerta fica sem histórico de patrimônio.
-  try {
-    const [assetUsers]: any = await pool.query(
+  await etapa('ativos', async () => {
+    const users = await buscarUsuarios(
       `SELECT u.id, u.asset_alerts_enabled, u.whatsapp_alerts_enabled
          FROM users u
         WHERE u.is_active = 1 AND u.asset_alert_hour = ?
           AND EXISTS (SELECT 1 FROM assets a WHERE a.user_id = u.id AND a.is_active = 1)`,
       [hour]
     )
-    for (const u of assetUsers) {
-      try {
-        const synced = await syncUserAssets(u.id)
-        if (u.asset_alerts_enabled && u.whatsapp_alerts_enabled) {
-          await checkAssetAlerts(u.id, synced)
-        }
-      } catch (e: any) {
-        console.error('[scheduler] asset erro:', e.message)
-        void registrarAtividade({ userId: u.id, kind: 'erro_tick', status: 'falha', ref: 'assetAlertService', error: e.message })
+    await paraCada('assetAlertService', users, async (u) => {
+      const synced = await syncUserAssets(u.id)
+      if (u.asset_alerts_enabled && u.whatsapp_alerts_enabled) {
+        await checkAssetAlerts(u.id, synced)
       }
-    }
-  } catch (e: any) {
-      console.error('[scheduler] asset tick erro:', e.message)
-      void registrarAtividade({ kind: 'erro_tick', status: 'falha', ref: 'ativos', error: e.message })
-    }
+    })
+  })
+}
+
+// --- Tick de minuto: o que não pode esperar a próxima hora cheia ---
+
+let minutoEmAndamento = false
+
+/**
+ * Vigia a sessão do WhatsApp, grava o uso das APIs de cotação e, com a sessão
+ * de pé, manda os lembretes livres da hora e refaz os envios que falharam. Um
+ * tick lento faz o seguinte pular.
+ */
+export async function runTickMinuto(): Promise<void> {
+  if (minutoEmAndamento) return
+  minutoEmAndamento = true
+  try {
+    await etapa('cota_api', gravarUsoDeApi)
+
+    let conectado = false
+    await etapa('sessao_waha', async () => { conectado = (await verificarSessaoWaha()).connected })
+    // Lembrete vencido com a sessão fora espera aqui e sai, com aviso de atraso, quando ela volta.
+    if (!conectado) return
+
+    await etapa('lembretes', async () => {
+      const enviados = await enviarLembretesVencidos()
+      if (enviados > 0) console.log(`[scheduler] ${enviados} lembrete(s) enviado(s)`)
+    })
+    await etapa('reenvio', async () => {
+      const refeitas = (await processarReenvios()) + (await processarReenvioDeLembretes())
+      if (refeitas > 0) console.log(`[scheduler] ${refeitas} mensagem(ns) refeita(s) pela fila de reenvio`)
+    })
+  } finally {
+    minutoEmAndamento = false
+  }
 }

@@ -6,6 +6,10 @@ import { encryptPix, decryptPix } from '../services/pixCrypto'
 import { validarConta, camposAlterados } from '../services/billValidation'
 import { carregarCategorias } from '../services/expenseCategoryStore'
 import { ocorrenciasAtuaisDasContas } from '../services/billPayment'
+import { COM_DONO, contaVisivel, primeiroNome } from '../services/contaVisivel'
+import { CATEGORIA_RESERVA, ehPadrao } from '../services/expenseCategories'
+import { esquecerLembretesDosOutros, grupoDe } from '../services/grupoStore'
+import { corpoConta, corpoMetodoDePagamento, validarCorpo } from '../services/validacao'
 
 const router = Router()
 
@@ -15,12 +19,28 @@ function decryptMethod(m: any): any {
   return { ...m, pix_key: decryptPix(m.pix_key) }
 }
 
-// GET /api/bills
+/** A conta como `userId` a vê: `shared` e, quando é de outra pessoa do grupo, o nome dela em `owner_name`. */
+function paraQuemVe({ household_id, dono, ...conta }: any, userId: string): any {
+  const deOutro = conta.user_id !== userId
+  return {
+    ...conta,
+    // Categoria criada por quem cadastrou não existe para os outros.
+    category: deOutro && conta.category && !ehPadrao(conta.category) ? CATEGORIA_RESERVA : conta.category,
+    shared: household_id !== null,
+    owner_name: deOutro ? dono : null,
+  }
+}
+
+const SEM_GRUPO = 'Convide alguém em Configurações antes de compartilhar contas'
+
+// GET /api/bills — as próprias e as compartilhadas do grupo (só as ativas)
 router.get('/', async (req: Request, res: Response) => {
   try {
     const [rows]: any = await pool.query(
-      'SELECT * FROM bills WHERE user_id = ? ORDER BY created_at DESC',
-      [req.userId]
+      `SELECT b.*, ${primeiroNome('dono')} AS dono FROM bills b ${COM_DONO}
+        WHERE ${contaVisivel()} AND (b.is_active = 1 OR b.user_id = ?)
+        ORDER BY b.created_at DESC`,
+      [req.userId, req.userId, req.userId]
     )
     if (!rows.length) return res.json([])
 
@@ -40,7 +60,7 @@ router.get('/', async (req: Request, res: Response) => {
     // Paulo), com paid_at/paid_source para marcar como paga. Na variável é também
     // onde se informa o valor real. Parte do dia 1º para o vencimento que já
     // passou continuar editável até o mês virar.
-    const atualPorConta = await ocorrenciasAtuaisDasContas(billIds)
+    const atualPorConta = await ocorrenciasAtuaisDasContas(billIds, req.userId!)
 
     // Conta parcelada mostra o andamento ("1 de 3 pagas").
     const parceladas = rows.filter((b: any) => b.installments != null).map((b: any) => b.id)
@@ -55,7 +75,7 @@ router.get('/', async (req: Request, res: Response) => {
     }
 
     res.json(rows.map((b: any) => ({
-      ...b,
+      ...paraQuemVe(b, req.userId!),
       payment_methods: byBill[b.id] ?? [],
       ocorrencia_atual: atualPorConta[b.id] ?? null,
       ...(b.installments != null ? { installments_paid: pagasPorConta[b.id] ?? 0 } : {}),
@@ -77,7 +97,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       [bill.id]
     )
     bill.payment_methods = methods.map(decryptMethod)
-    res.json(bill)
+    res.json(paraQuemVe(bill, req.userId!))
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -94,7 +114,7 @@ async function lerCategoria(userId: string, valor: unknown): Promise<{ ok: true;
 }
 
 // POST /api/bills
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validarCorpo(corpoConta), async (req: Request, res: Response) => {
   try {
     const {
       name, description, amount, recurrence_type,
@@ -102,7 +122,7 @@ router.post('/', async (req: Request, res: Response) => {
       // O default acompanha o da coluna (NOT NULL DEFAULT 3): sem ele, um corpo
       // sem days_before_alert chegava como undefined no bind do mysql2 e quebrava.
       due_date, days_before_alert = 3, is_active = true, is_fixed = true, category,
-      installments = null,
+      installments = null, shared = false,
     } = req.body
 
     // B4 — validação de campos obrigatórios (mesma regra do PATCH)
@@ -112,17 +132,20 @@ router.post('/', async (req: Request, res: Response) => {
     const cat = category === undefined ? { ok: true as const, valor: null } : await lerCategoria(req.userId!, category)
     if (!cat.ok) return res.status(400).json({ error: 'Categoria inválida' })
 
+    const grupo = shared ? await grupoDe(req.userId!) : null
+    if (shared && !grupo) return res.status(400).json({ error: SEM_GRUPO })
+
     const id = uuidv4()
     const now = new Date()
 
     await pool.query(
       `INSERT INTO bills
-        (id, user_id, name, category, description, amount, is_fixed, recurrence_type,
+        (id, user_id, household_id, name, category, description, amount, is_fixed, recurrence_type,
          recurrence_day_of_month, recurrence_day_of_week, installments, due_date,
          days_before_alert, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        id, req.userId,
+        id, req.userId, grupo,
         name, cat.valor, description ?? null, amount, is_fixed ? 1 : 0, recurrence_type,
         recurrence_day_of_month ?? null, recurrence_day_of_week ?? null,
         installments === '' ? null : installments,
@@ -145,10 +168,10 @@ router.post('/', async (req: Request, res: Response) => {
       })
     } catch (err: any) {
       console.error('[bills] erro ao gerar ocorrências:', err.message)
-      return res.status(201).json({ ...bill, _warning: 'Conta criada, mas falha ao gerar ocorrências. Verifique os logs.' })
+      return res.status(201).json({ ...paraQuemVe(bill, req.userId!), _warning: 'Conta criada, mas falha ao gerar ocorrências. Verifique os logs.' })
     }
 
-    res.status(201).json(bill)
+    res.status(201).json(paraQuemVe(bill, req.userId!))
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -156,7 +179,7 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // PATCH /api/bills/:id
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', validarCorpo(corpoConta), async (req: Request, res: Response) => {
   try {
     const allowed = [
       'name', 'category', 'description', 'amount', 'is_fixed', 'recurrence_type',
@@ -179,6 +202,16 @@ router.patch('/:id', async (req: Request, res: Response) => {
         fields.push(`${key} = ?`)
         values.push(req.body[key])
       }
+    }
+
+    const { shared } = req.body
+    if (shared) {
+      if (!(await grupoDe(req.userId!))) return res.status(400).json({ error: SEM_GRUPO })
+      // Lido no próprio UPDATE: quem sai do grupo no mesmo instante não deixa a conta aberta para ele.
+      fields.push('household_id = (SELECT hm.household_id FROM household_members hm WHERE hm.user_id = ?)')
+      values.push(req.userId)
+    } else if (shared !== undefined) {
+      fields.push('household_id = NULL')
     }
 
     if (!fields.length) return res.status(400).json({ error: 'No fields to update' })
@@ -206,6 +239,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
 
     const [rows]: any = await pool.query('SELECT * FROM bills WHERE id = ? AND user_id = ?', [req.params.id, req.userId])
     const updatedBill = rows[0]
+    if (atuais[0].household_id && !updatedBill.household_id) await esquecerLembretesDosOutros(req.params.id)
 
     // Só mudança de data regera as ocorrências futuras (e perde o valor real já
     // informado nelas). Mudança de valor ou de fixa/variável só reescreve o
@@ -231,7 +265,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
         .catch((err: any) => console.error('[bills] erro ao regenerar ocorrências:', err.message))
     }
 
-    res.json(updatedBill)
+    res.json(paraQuemVe(updatedBill, req.userId!))
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -270,7 +304,7 @@ router.get('/:billId/payment-methods', async (req: Request, res: Response) => {
 })
 
 // POST /api/bills/:billId/payment-methods
-router.post('/:billId/payment-methods', async (req: Request, res: Response) => {
+router.post('/:billId/payment-methods', validarCorpo(corpoMetodoDePagamento.required({ type: true })), async (req: Request, res: Response) => {
   try {
     const [billRows]: any = await pool.query('SELECT id FROM bills WHERE id = ? AND user_id = ?', [req.params.billId, req.userId])
     if (!billRows.length) return res.status(404).json({ error: 'Conta não encontrada' })
@@ -302,7 +336,7 @@ router.post('/:billId/payment-methods', async (req: Request, res: Response) => {
 })
 
 // PATCH /api/bills/:billId/payment-methods/:methodId
-router.patch('/:billId/payment-methods/:methodId', async (req: Request, res: Response) => {
+router.patch('/:billId/payment-methods/:methodId', validarCorpo(corpoMetodoDePagamento), async (req: Request, res: Response) => {
   try {
     const [billRows]: any = await pool.query('SELECT id FROM bills WHERE id = ? AND user_id = ?', [req.params.billId, req.userId])
     if (!billRows.length) return res.status(404).json({ error: 'Conta não encontrada' })

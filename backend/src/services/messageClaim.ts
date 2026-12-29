@@ -1,5 +1,6 @@
 import pool from '../db'
 import { formatDateSaoPaulo } from './assetMath'
+import { agendarReenvio, podeReenviar } from './filaReenvio'
 
 // Tipos de mensagem que passam pela trava. Cada um define o que é "a mesma
 // mensagem" através da chave: o resumo mensal é um por mês fechado, o alerta de
@@ -9,9 +10,16 @@ export type ClaimKind =
   | 'monthly_summary'
   | 'budget_alert'
   | 'expense_budget_alert'
+  // Limite por categoria em 80%/100%. Chave: mês, categoria e nível.
+  | 'category_budget_alert'
   | 'asset_alert'
+  // Enquete do checklist. Chave: checklist, dia e hora (HHMM quando foi pedida pelo app).
   | 'checklist_poll'
   | 'checklist_inactivity'
+  // Lembrete livre. Chave: id do lembrete e o minuto em que era para sair.
+  | 'reminder'
+  // Uso da API de cotação em 80%/100%, para os admins. Chave: mês, provedor e nível.
+  | 'quota_alert'
   // Resposta a um comando (/contas, /hoje...). A chave é o id da mensagem
   // recebida: o WAHA pode reentregar o mesmo evento, e a resposta sai uma vez.
   | 'command_reply'
@@ -110,8 +118,9 @@ function descreveFalha(err: any): string {
 }
 
 /**
- * Libera a trava apenas quando a não-entrega é certa. Devolve true se liberou,
- * ou seja, se uma execução posterior pode tentar de novo sem risco de duplicar.
+ * Libera a trava apenas quando a não-entrega é certa e põe a mensagem na fila
+ * de reenvio. Devolve true se liberou, ou seja, se uma execução posterior pode
+ * tentar de novo sem risco de duplicar.
  */
 export async function releaseMessageClaimIfUndelivered(
   userId: string,
@@ -124,8 +133,22 @@ export async function releaseMessageClaimIfUndelivered(
       `[messageClaim] ${kind} (${refKey}) ficou em estado indefinido (${descreveFalha(err)}) — ` +
         'trava mantida para não duplicar; não haverá reenvio automático',
     )
+    await marcarIndefinido(userId, kind, refKey, descreveFalha(err))
     return false
   }
   await releaseMessageClaim(userId, kind, refKey)
+  if (podeReenviar(kind, err)) await agendarReenvio(userId, kind, refKey, descreveFalha(err))
   return true
+}
+
+/** Deixa a trava marcada para o painel admin mostrar o que pode não ter chegado. */
+async function marcarIndefinido(userId: string, kind: ClaimKind, refKey: string, motivo: string): Promise<void> {
+  try {
+    await pool.query(
+      'UPDATE message_claims SET undefined_at = NOW(), last_error = ? WHERE user_id = ? AND kind = ? AND ref_key = ?',
+      [motivo.slice(0, 255), userId, kind, refKey],
+    )
+  } catch (err: any) {
+    console.error('[messageClaim] erro ao marcar claim indefinido:', err.message)
+  }
 }

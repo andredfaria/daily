@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apagarUsuariosVazios, getUsuariosAdmin } from '../../api/admin'
 import Modal from '../../components/ui/Modal'
 import { useAuth } from '../../context/AuthContext'
@@ -86,7 +86,7 @@ const AdminUsuarios: React.FC = () => {
             {vazios.length === 1 ? 'usuário vazio' : 'usuários vazios'}: sem nenhum dado e sem acesso há mais de 7 dias.
           </p>
           <button onClick={() => setConfirmando(true)} className="btn-danger">
-            <span className="material-symbols-outlined text-lg">delete_sweep</span>Apagar vazios
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">delete_sweep</span>Apagar vazios
           </button>
         </div>
       )}
@@ -131,7 +131,8 @@ const AdminUsuarios: React.FC = () => {
             {lista.map((u) => (
               <tr key={u.id} onClick={() => abrir(u.id)} className="border-t border-outline-variant/30 cursor-pointer hover:bg-surface-container/50">
                 <td className="p-3 text-on-surface">
-                  <span className="mr-2">{u.name ?? 'Sem nome'}</span>
+                  {/* A linha toda abre com o mouse; pelo teclado, é este link. */}
+                  <Link to={`/admin/usuarios/${u.id}`} onClick={(e) => e.stopPropagation()} className="mr-2 hover:underline">{u.name ?? 'Sem nome'}</Link>
                   {!!u.is_admin && <SeloVoce />}
                   {!!u.vazio && !u.is_admin && <SeloVazio />}
                 </td>

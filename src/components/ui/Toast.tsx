@@ -1,10 +1,12 @@
 import React from 'react'
+import type { AcaoToast } from '../../context/ToastContext'
 
 type ToastType = 'success' | 'error' | 'info' | 'warning'
 
 interface ToastProps {
   type: ToastType
   message: string
+  acao?: AcaoToast
   exiting?: boolean
   onClose: () => void
 }
@@ -39,27 +41,36 @@ const colors: Record<ToastType, { bg: string; icon: string; border: string }> = 
   },
 }
 
-const Toast: React.FC<ToastProps> = ({ type, message, exiting, onClose }) => {
+const Toast: React.FC<ToastProps> = ({ type, message, acao, exiting, onClose }) => {
   const c = colors[type]
 
   return (
     <div
       className={`
         pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border
-        shadow-2xl min-w-[280px] max-w-sm
+        shadow-2xl min-w-[280px] max-w-[min(24rem,calc(100vw-2rem))]
         ${c.bg} ${c.border}
         ${exiting ? 'animate-toast-out' : 'animate-toast-in'}
       `}
     >
-      <span className={`material-symbols-outlined text-xl flex-shrink-0 ${c.icon}`}>
+      <span aria-hidden="true" className={`material-symbols-outlined text-xl flex-shrink-0 ${c.icon}`}>
         {icons[type]}
       </span>
       <p className="text-on-surface text-sm font-medium flex-1">{message}</p>
+      {acao && (
+        <button
+          onClick={() => { acao.onClick(); onClose() }}
+          className="min-h-[44px] -my-2 px-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 transition-colors flex-shrink-0 cursor-pointer"
+        >
+          {acao.rotulo}
+        </button>
+      )}
       <button
         onClick={onClose}
-        className="text-on-surface-variant hover:text-on-surface transition-colors flex-shrink-0"
+        aria-label="Fechar aviso"
+        className="w-11 h-11 -my-2 -mr-3 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface transition-colors flex-shrink-0 cursor-pointer"
       >
-        <span className="material-symbols-outlined text-lg">close</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
       </button>
     </div>
   )

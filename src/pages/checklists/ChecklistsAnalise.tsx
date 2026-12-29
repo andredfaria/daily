@@ -56,7 +56,7 @@ const ChecklistsAnalise: React.FC = () => {
   if (erro) {
     return (
       <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
-        <span className="material-symbols-outlined text-error">error</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
         <p className="text-sm text-on-surface flex-1">Erro ao carregar dados do checklist.</p>
         <button onClick={carregar} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
       </div>
@@ -66,11 +66,11 @@ const ChecklistsAnalise: React.FC = () => {
   if (checklists.length === 0) {
     return (
       <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-        <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">checklist</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">checklist</span>
         <p className="text-on-surface font-semibold mb-1">Nenhum checklist cadastrado</p>
         <p className="text-sm text-on-surface-variant mb-4">Crie um checklist para ver as estatísticas aqui.</p>
         <button onClick={() => navigate('/checklists/lista')} className="btn-primary mx-auto">
-          <span className="material-symbols-outlined text-lg">add</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
           Criar Checklist
         </button>
       </div>
@@ -118,7 +118,7 @@ const ChecklistsAnalise: React.FC = () => {
           <StatCard
             icon="today"
             label="Conclusão Hoje"
-            value={hoje ? `${hoje.completion_pct}%` : '—'}
+            value={hoje ? `${Math.round(hoje.completion_pct)}%` : '—'}
             iconColor={hoje && hoje.completion_pct >= 100 ? 'text-tertiary' : 'text-on-surface-variant'}
             iconBg={hoje && hoje.completion_pct >= 100 ? 'bg-tertiary/15' : 'bg-surface-container-high'}
           />
@@ -162,7 +162,7 @@ const ChecklistsAnalise: React.FC = () => {
                     </p>
                   </div>
                   <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-tertiary/15 text-tertiary text-xs font-semibold tabular-nums flex-shrink-0">
-                    <span className="material-symbols-outlined text-sm">check_circle</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-sm">check_circle</span>
                     {completos} {completos === 1 ? 'completo' : 'completos'}
                   </span>
                 </div>

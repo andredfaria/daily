@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { requestOtp, verifyOtp } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
 import { formatarTelefoneBR } from '../utils/telefone'
@@ -9,8 +9,8 @@ type Step = 'phone' | 'otp'
 const RESEND_COOLDOWN = 60
 
 export const Login: React.FC = () => {
-  const navigate = useNavigate()
   const { login } = useAuth()
+  const contaApagada = useSearchParams()[0].get('conta') === 'apagada'
 
   const [step, setStep] = useState<Step>('phone')
   const [phone, setPhone] = useState('')
@@ -94,8 +94,7 @@ export const Login: React.FC = () => {
     try {
       const raw = getDigitsOnly(phone)
       const { data } = await verifyOtp(`55${raw}`, code)
-      login(data.token, data.user)
-      navigate('/', { replace: true })
+      login(data.user) // o LoginGuard leva para a tela de destino
     } catch (err: any) {
       setError(err.response?.data?.error ?? 'Código inválido. Tente novamente.')
       setDigits(Array(6).fill(''))
@@ -103,7 +102,7 @@ export const Login: React.FC = () => {
     } finally {
       setLoading(false)
     }
-  }, [digits, phone, login, navigate])
+  }, [digits, phone, login])
 
   // submit on Enter
   const handlePhoneKeyDown = (e: React.KeyboardEvent) => {
@@ -111,16 +110,22 @@ export const Login: React.FC = () => {
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-background px-4">
+    <main className="min-h-dvh flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         {/* Logo / Brand */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-surface-container-high mb-4">
-            <span className="material-symbols-outlined text-primary text-3xl">account_balance_wallet</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-primary text-3xl">account_balance_wallet</span>
           </div>
           <h1 className="text-2xl font-semibold text-on-surface">Rotina</h1>
           <p className="text-sm text-on-surface-variant mt-1">Gestão de contas pessoais</p>
         </div>
+
+        {contaApagada && (
+          <p role="status" className="mb-4 rounded-2xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant text-center">
+            Sua conta e todos os seus dados foram apagados.
+          </p>
+        )}
 
         {/* Card */}
         <div className="bg-surface-container rounded-3xl p-6 shadow-xl">
@@ -135,8 +140,8 @@ export const Login: React.FC = () => {
                 <label htmlFor="login-telefone" className="label">
                   Número de telefone
                 </label>
-                <div className="flex min-h-[48px] items-center gap-2 bg-surface-container-high rounded-xl px-4 py-3 border border-outline-variant focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-colors">
-                  <span className="text-on-surface-variant text-sm font-medium shrink-0">+55</span>
+                <div className="flex min-h-[48px] items-stretch gap-2 bg-surface-container-high rounded-xl px-4 border border-outline-variant focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-colors">
+                  <span className="flex items-center text-on-surface-variant text-sm font-medium shrink-0">+55</span>
                   <input
                     id="login-telefone"
                     type="tel"
@@ -145,7 +150,7 @@ export const Login: React.FC = () => {
                     onChange={handlePhoneChange}
                     onKeyDown={handlePhoneKeyDown}
                     placeholder="(11) 99999-9999"
-                    className="bg-transparent flex-1 text-on-surface placeholder-on-surface-variant text-base sm:text-sm tabular-nums outline-none"
+                    className="bg-transparent flex-1 min-w-0 text-on-surface placeholder-on-surface-variant text-base sm:text-sm tabular-nums outline-none"
                     autoComplete="tel"
                     autoFocus
                   />
@@ -168,9 +173,9 @@ export const Login: React.FC = () => {
             <>
               <button
                 onClick={() => { setStep('phone'); setError(null); setDigits(Array(6).fill('')) }}
-                className="flex items-center gap-1 text-on-surface-variant text-sm mb-4 hover:text-on-surface transition-colors"
+                className="flex items-center gap-1 min-h-[44px] pr-3 -mt-2 mb-2 text-on-surface-variant text-sm hover:text-on-surface transition-colors"
               >
-                <span className="material-symbols-outlined text-base">arrow_back</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_back</span>
                 Voltar
               </button>
 
@@ -220,7 +225,7 @@ export const Login: React.FC = () => {
                   <button
                     onClick={handleRequestOtp}
                     disabled={loading}
-                    className="text-primary text-xs hover:underline disabled:opacity-50"
+                    className="min-h-[44px] px-3 text-primary text-sm hover:underline disabled:opacity-50"
                   >
                     Reenviar código
                   </button>
@@ -230,7 +235,7 @@ export const Login: React.FC = () => {
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

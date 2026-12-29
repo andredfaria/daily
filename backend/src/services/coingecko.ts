@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { contarRequisicao } from './cotaApi'
 import type { Quote } from './quotes'
 
 /**
@@ -27,6 +28,7 @@ export interface MoedaCoinGecko {
  */
 function coingeckoClient() {
   const chave = (process.env.COINGECKO_API_KEY ?? '').trim()
+  contarRequisicao('coingecko')
   return axios.create({
     baseURL: BASE_URL,
     headers: chave ? { 'x-cg-demo-api-key': chave } : {},

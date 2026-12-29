@@ -1,17 +1,23 @@
 import { generatePhoneVariant } from './waha'
 import type { VariacaoPeriodo } from './benchmarkMath'
 import { formatDateSaoPaulo } from './assetMath'
-import { CategoriaDoUsuario, extrairCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
+import { ddmm, somarDias } from './datas'
+import { CategoriaDoUsuario, chavesOcultas, extrairCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
 
 /**
  * Parte pura dos comandos por WhatsApp e dos blocos do resumo semanal: ler o
- * comando, descobrir quem mandou e montar o texto. Banco e envio ficam em
- * whatsappCommandHandler.ts / summaryService.ts.
+ * comando, descobrir quem mandou e montar o texto. O banco fica em
+ * acoesWhatsapp.ts; o recebimento e o envio, em whatsappCommandHandler.ts.
  */
 
-export type Comando = 'contas' | 'carteira' | 'hoje' | 'gasto' | 'marcar' | 'paguei' | 'ajuda' | 'desconhecido'
+const COMANDOS = [
+  'contas', 'carteira', 'hoje', 'gasto', 'marcar', 'paguei', 'lembrar', 'lembretes', 'nota', 'desfazer', 'ajuda',
+] as const
 
-const COMANDOS: Comando[] = ['contas', 'carteira', 'hoje', 'gasto', 'marcar', 'paguei', 'ajuda']
+/** Outras formas de escrever o mesmo comando. */
+const APELIDOS: Record<string, Comando> = { lembrete: 'lembrar', notas: 'nota' }
+
+export type Comando = (typeof COMANDOS)[number] | 'desconhecido'
 
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 
@@ -26,7 +32,8 @@ export function parseComando(texto: unknown): Comando | null {
   const limpo = texto.trim()
   if (!limpo.startsWith('/')) return null
   const palavra = semAcento(limpo.slice(1).split(/\s+/)[0] ?? '').toLowerCase()
-  return (COMANDOS as string[]).includes(palavra) ? (palavra as Comando) : 'desconhecido'
+  if ((COMANDOS as readonly string[]).includes(palavra)) return palavra as Comando
+  return APELIDOS[palavra] ?? 'desconhecido'
 }
 
 /** O que vem depois do comando ("/gasto 45 mercado" → "45 mercado"), como foi digitado. */
@@ -37,7 +44,7 @@ export function argumentosDoComando(texto: string): string {
 // --- /gasto ---
 
 /** Maior valor que cabe no DECIMAL(10,2) de expenses.amount. */
-const VALOR_MAXIMO = 99_999_999.99
+export const VALOR_MAXIMO = 99_999_999.99
 
 /**
  * "45", "45,90", "45.90", "1.234,56" e "R$45". Ponto seguido de 3 dígitos é
@@ -85,9 +92,7 @@ export function parseGasto(args: string, categorias: CategoriaDoUsuario[] = mont
   return {
     valor,
     descricao: descricao || 'Sem descrição',
-    categoria:
-      extraido.categoria ??
-      inferirCategoria(descricao, new Set(categorias.filter((c) => c.oculta).map((c) => c.key))),
+    categoria: extraido.categoria ?? inferirCategoria(descricao, chavesOcultas(categorias)),
   }
 }
 
@@ -98,12 +103,32 @@ export function textoUsoGasto(): string {
   )
 }
 
-export function textoGastoAnotado(g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string): string {
-  return (
-    `💸 Anotado: *${g.descricao}* — ${formatBRL(g.valor)}\n` +
-    `Categoria: ${nomeDaCategoria}\n\n` +
-    `Gastos do mês: ${formatBRL(totalDoMes)}`
-  )
+/** Convite no fim de toda resposta que gravou algo. */
+export const RODAPE_DESFAZER = '\n\n_Errou? Mande /desfazer_'
+
+export interface GastoNaResposta {
+  descricao: string
+  valor: number
+  /** Nome, não a chave. */
+  categoria: string
+  /** "ontem", "12/11"; ausente quando é de hoje. */
+  dia?: string
+}
+
+/** `resumo` são as linhas com o total (e o limite) da categoria e do mês. */
+export function textoGastosAnotados(gastos: GastoNaResposta[], resumo: string[], titulo = '💸 Anotado:'): string {
+  const dia = (g: GastoNaResposta) => (g.dia ? ` (${g.dia})` : '')
+  const corpo = gastos.length === 1
+    ? `${titulo} *${gastos[0].descricao}* — ${formatBRL(gastos[0].valor)}${dia(gastos[0])}`
+    : `💸 *Anotei ${gastos.length} gastos:* ${formatBRL(gastos.reduce((s, g) => s + g.valor, 0))}\n` +
+      gastos.map((g) => `• ${g.descricao} — ${formatBRL(g.valor)}, ${g.categoria}${dia(g)}`).join('\n')
+  return `${corpo}\n\n${resumo.join('\n')}${RODAPE_DESFAZER}`
+}
+
+/** Vários pedidos na mesma mensagem: uma resposta só, com o convite ao /desfazer uma vez, no fim. */
+export function juntarRespostas(textos: string[], gravou: boolean): string {
+  const semRodape = textos.map((t) => (t.endsWith(RODAPE_DESFAZER) ? t.slice(0, -RODAPE_DESFAZER.length) : t))
+  return semRodape.join('\n\n') + (gravou ? RODAPE_DESFAZER : '')
 }
 
 // --- /marcar ---
@@ -203,6 +228,14 @@ export function textoItemNaoEncontrado(termo: string, polls: PollParaMarcar[]): 
   return `Não achei "${termo}" no checklist de hoje. Ainda faltam:\n` + pendentes.map((i) => `◻️ ${i}`).join('\n')
 }
 
+// --- /nota ---
+
+export const textoUsoNota = (): string =>
+  'Para guardar uma nota no diário, escreva o texto depois do comando:\n/nota dormi bem, corri 5 km\n\nAs notas ficam em Diário, no app.'
+
+/** Sem repetir o texto: a resposta vai para o log de envios. */
+export const textoNotaGuardada = (): string => `📝 Guardei no diário de hoje.${RODAPE_DESFAZER}`
+
 // --- /paguei ---
 
 export interface PagamentoDigitado {
@@ -278,8 +311,8 @@ export function textoVariavelSemValor(nome: string, termo: string, estimativa: n
 }
 
 /** paid_at vem em UTC; o dia mostrado é o de São Paulo. */
-export function textoContaJaPaga(nome: string, pagaEm: string): string {
-  return `${nome} já estava paga em ${ddmm(formatDateSaoPaulo(new Date(pagaEm)))}.`
+export function textoContaJaPaga(nome: string, pagaEm: string, porQuem: string | null = null): string {
+  return `${nome} já estava paga em ${ddmm(formatDateSaoPaulo(new Date(pagaEm)))}${porQuem ? ` por ${porQuem}` : ''}.`
 }
 
 export function textoContaSemVencimento(nome: string): string {
@@ -315,9 +348,9 @@ export function idDaMensagem(data: any): string | null {
   return typeof id === 'string' && id.length > 0 ? id : null
 }
 
+/** Grupo, status, lista de transmissão ou canal: só conversa direta é atendida. */
 export function ehGrupo(data: any): boolean {
-  const from = String(data?.from ?? '')
-  return from.endsWith('@g.us') || data?._data?.Info?.IsGroup === true
+  return /@(?:g\.us|broadcast|newsletter)$/.test(String(data?.from ?? '')) || data?._data?.Info?.IsGroup === true
 }
 
 /**
@@ -363,12 +396,6 @@ export function candidatosDoRemetente(data: any): string[] {
 
 // --- Datas ('YYYY-MM-DD', sem fuso: as contas já chegam no dia de São Paulo) ---
 
-export function somarDias(data: string, dias: number): string {
-  const [a, m, d] = data.split('-').map(Number)
-  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10)
-}
-
-const ddmm = (data: string): string => `${data.slice(8, 10)}/${data.slice(5, 7)}`
 
 export function formatBRL(v: number): string {
   return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -380,7 +407,8 @@ const brlComSinal = (v: number): string => comSinal(v, formatBRL(Math.abs(v)))
 
 // --- Respostas dos comandos ---
 
-export function textoAjuda(desconhecido = false): string {
+/** `assistente`: se a pessoa o ligou; null quando ele não existe neste servidor. */
+export function textoAjuda(desconhecido = false, assistente: boolean | null = null): string {
   return (
     (desconhecido ? 'Não conheço esse comando. ' : '') +
     '🤖 *Comandos do Rotina*\n\n' +
@@ -390,7 +418,14 @@ export function textoAjuda(desconhecido = false): string {
     '/marcar academia — marca um item do checklist de hoje\n' +
     '/gasto 45 mercado — anota um gasto do dia\n' +
     '/paguei luz 120 — marca uma conta como paga\n' +
-    '/ajuda — esta lista'
+    '/lembrar ligar pro dentista amanhã às 9h — manda um lembrete na hora marcada\n' +
+    '/lembretes — o que está marcado para lembrar\n' +
+    '/nota dormi bem hoje — guarda uma nota no diário\n' +
+    '/desfazer — volta atrás no último lançamento feito por aqui\n' +
+    '/ajuda — esta lista' +
+    (assistente === null ? '' : assistente
+      ? '\n\nTambém entendo do seu jeito, sem comando: “gastei 45 no mercado ontem”. E leio foto de cupom.'
+      : '\n\nQuer escrever do seu jeito ou mandar foto de cupom? Ligue o Assistente em Configurações, no app.')
   )
 }
 
@@ -404,10 +439,12 @@ export interface ContaAVencer {
   pagaEm?: string | null
 }
 
-function rotuloDia(data: string, hoje: string): string {
+export function rotuloDia(data: string, hoje: string): string {
   if (data === hoje) return 'hoje'
   if (data === somarDias(hoje, 1)) return 'amanhã'
-  return ddmm(data)
+  if (data === somarDias(hoje, -1)) return 'ontem'
+  // Passado de outro ano: sem o ano, "10/03" pareceria deste.
+  return data < hoje && data.slice(0, 4) !== hoje.slice(0, 4) ? `${ddmm(data)}/${data.slice(0, 4)}` : ddmm(data)
 }
 
 /** Linhas "• Luz — R$ 120,00 (amanhã)", na ordem de vencimento; paga troca o "•" por "✅". */
@@ -432,12 +469,16 @@ export interface CarteiraAgora {
   /** Variação desde o último snapshot anterior a hoje; null sem histórico. */
   variacao: VariacaoPeriodo | null
   semCotacao: number
+  /** Valor bruto de hoje da renda fixa. */
+  rendaFixa?: number
 }
 
 export function textoCarteira(c: CarteiraAgora, hoje: string): string {
-  if (c.patrimonio <= 0 && c.semCotacao === 0) return '💼 Nenhuma posição na carteira.'
+  const rendaFixa = c.rendaFixa ?? 0
+  if (c.patrimonio <= 0 && c.semCotacao === 0 && rendaFixa <= 0) return '💼 Nenhuma posição na carteira.'
 
-  let msg = `💼 *Carteira*\n\n*Patrimônio:* ${formatBRL(c.patrimonio)}`
+  let msg = `💼 *Carteira*\n\n*Patrimônio:* ${formatBRL(c.patrimonio + rendaFixa)}`
+  if (rendaFixa > 0 && c.patrimonio > 0) msg += `\nAções, FIIs e cripto: ${formatBRL(c.patrimonio)}\nRenda fixa: ${formatBRL(rendaFixa)}`
   if (c.variacao) {
     const desde = c.variacao.inicio === somarDias(hoje, -1) ? 'desde ontem' : `desde ${ddmm(c.variacao.inicio)}`
     msg += `\n*Variação ${desde}:* ${brlComSinal(c.variacao.ganho)} (${pct(c.variacao.pct)})`
@@ -452,6 +493,8 @@ export interface PollDeHoje {
   nome: string
   itens: string[]
   marcados: string[]
+  /** Metas de hoje com horário que ainda não chegou. */
+  depois?: Array<{ hora: number; itens: string[] }>
 }
 
 export function textoHoje(polls: PollDeHoje[]): string {
@@ -460,9 +503,10 @@ export function textoHoje(polls: PollDeHoje[]): string {
   const blocos = polls.map((p) => {
     const marcados = new Set(p.marcados)
     const pendentes = p.itens.filter((i) => !marcados.has(i))
-    if (pendentes.length === 0) return `*${p.nome}*\n✅ Tudo marcado`
+    const depois = (p.depois ?? []).map((g) => `\n🕗 Às ${g.hora}h: ${g.itens.join(', ')}`).join('')
+    if (pendentes.length === 0) return `*${p.nome}*\n✅ Tudo marcado${depois ? ' até agora' : ''}${depois}`
     return `*${p.nome}* (${p.itens.length - pendentes.length}/${p.itens.length})\n` +
-      pendentes.map((i) => `◻️ ${i}`).join('\n')
+      pendentes.map((i) => `◻️ ${i}`).join('\n') + depois
   })
   return '📝 *Checklist de hoje*\n\n' + blocos.join('\n\n')
 }
@@ -482,16 +526,21 @@ export interface PollDaSemana {
   nome: string
   marcados: string[]
   itens: string[]
+  /** Metas por semana dos itens que têm uma. */
+  metas?: Map<string, number>
 }
 
-/** Frequência semanal de cada item, contando apenas os dias em que houve envio. */
+/** Frequência semanal de cada item, contando apenas os dias em que ele foi enviado. */
 export function blocoChecklistsSemana(polls: PollDaSemana[]): string | null {
-  const porChecklist = new Map<string, { nome: string; dias: number; itens: Map<string, number> }>()
+  const porChecklist = new Map<string, { nome: string; metas?: Map<string, number>; itens: Map<string, { feitos: number; dias: number }> }>()
   for (const p of polls) {
-    const atual = porChecklist.get(p.checklistId) ?? { nome: p.nome, dias: 0, itens: new Map<string, number>() }
-    atual.dias++
-    for (const item of p.itens) if (!atual.itens.has(item)) atual.itens.set(item, 0)
-    for (const item of new Set(p.marcados)) atual.itens.set(item, (atual.itens.get(item) ?? 0) + 1)
+    const atual = porChecklist.get(p.checklistId) ?? { nome: p.nome, metas: p.metas, itens: new Map() }
+    for (const item of new Set([...p.itens, ...p.marcados])) {
+      const conta = atual.itens.get(item) ?? { feitos: 0, dias: 0 }
+      conta.dias++
+      if (p.marcados.includes(item)) conta.feitos++
+      atual.itens.set(item, conta)
+    }
     porChecklist.set(p.checklistId, atual)
   }
   if (porChecklist.size === 0) return null
@@ -502,7 +551,11 @@ export function blocoChecklistsSemana(polls: PollDaSemana[]): string | null {
       `*${c.nome}:*`,
       ...[...c.itens.entries()]
         .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
-        .map(([item, dias]) => `• ${item}: ${dias}/${c.dias} ${c.dias === 1 ? 'dia' : 'dias'}`),
+        .map(([item, { feitos, dias }]) => {
+          const meta = c.metas?.get(item)
+          if (meta) return `• ${item}: ${feitos}/${meta} da meta${feitos >= meta ? ' ✅' : ''}`
+          return `• ${item}: ${feitos}/${dias} ${dias === 1 ? 'dia' : 'dias'}`
+        }),
     ])
   return '*Checklists:*\n' + linhas.join('\n')
 }

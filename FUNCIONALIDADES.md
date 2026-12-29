@@ -1,440 +1,167 @@
 # Rotina — Documento de Funcionalidades
 
-> Versão: 1.0 · Março 2026
-> Este documento descreve todas as funcionalidades do sistema Rotina, seu comportamento esperado no backend, fluxo de execução e onde as informações são manipuladas. Não aborda estrutura de banco de dados.
-
----
+> Versão 2.0 · Dezembro de 2026
+> O que o sistema faz hoje, por assunto: o que a pessoa vê, o que acontece no backend e onde está o código. As regras de implementação ficam no `CLAUDE.md`; o histórico de cada entrega, em `docs/stories/`.
 
 ## Índice
 
-1. [Cadastro de Contas](#1-cadastro-de-contas)
-2. [Edição de Contas](#2-edição-de-contas)
-3. [Desativação e Reativação de Contas](#3-desativação-e-reativação-de-contas)
-4. [Exclusão de Contas](#4-exclusão-de-contas)
-5. [Formas de Pagamento](#5-formas-de-pagamento)
-6. [Geração de Ocorrências](#6-geração-de-ocorrências)
-7. [Marcação de Pagamento via Web](#7-marcação-de-pagamento-via-web)
-8. [Notificações via WhatsApp (WAHA)](#8-notificações-via-whatsapp-waha)
-9. [Confirmação de Pagamento via WhatsApp](#9-confirmação-de-pagamento-via-whatsapp)
-10. [Dashboard e Estatísticas](#10-dashboard-e-estatísticas)
-11. [Histórico de Ocorrências](#11-histórico-de-ocorrências)
-12. [Perfil do Usuário](#12-perfil-do-usuário)
-13. [Preferências de Notificação](#13-preferências-de-notificação)
+1. [Acesso e conta](#1-acesso-e-conta)
+2. [Contas a pagar](#2-contas-a-pagar)
+3. [Contas compartilhadas](#3-contas-compartilhadas)
+4. [Gastos do dia a dia](#4-gastos-do-dia-a-dia)
+5. [Planejamento](#5-planejamento)
+6. [Ativos](#6-ativos)
+7. [Checklists](#7-checklists)
+8. [Lembretes e diário](#8-lembretes-e-diário)
+9. [WhatsApp](#9-whatsapp)
+10. [Home, notificações e ajuda](#10-home-notificações-e-ajuda)
+11. [Administração](#11-administração)
+12. [Integrações externas](#12-integrações-externas)
 
 ---
 
-## 1. Cadastro de Contas
+## 1. Acesso e conta
 
-### O que é
-Permite ao usuário registrar uma conta a pagar no sistema, definindo suas regras de recorrência, valor e dados de pagamento.
+- **Entrar:** a pessoa digita o número, recebe um código no WhatsApp e entra. Não há senha. A sessão fica num cookie que o navegador guarda e o JavaScript não lê; vale 90 dias a partir do último uso.
+- **Boas-vindas** (`/bem-vindo`): confere o número, manda uma mensagem de teste e cadastra a primeira conta. Dá para pular.
+- **Trocar número:** o código vai para o número novo, e o antigo recebe um aviso.
+- **Dispositivos conectados:** lista as sessões abertas e desconecta uma ou todas as outras.
+- **Seus dados:** baixa tudo em JSON ou cada assunto em planilha (CSV), e apaga a conta (com confirmação digitada; admin não se apaga por aqui).
+- **Instalar o app:** o Rotina vai para a tela de início e abre sem rede. Nenhum dado fica guardado no aparelho: sem conexão, ele avisa.
 
-### Fluxo de execução
+**Onde:** `/login`, `/bem-vindo` e `/configuracoes` · `/api/auth`, `/api/users` · `services/{sessionToken,cookieSessao,otp,trocaDeNumero,exportacao,apagarConta}.ts`, `src/sw.js`
 
-1. O usuário acessa `/contas/nova` e preenche o formulário.
-2. O frontend valida os campos obrigatórios (nome, valor, tipo de recorrência e respectivo campo de data/dia).
-3. Ao confirmar, o frontend envia um `POST /api/bills` com os dados da conta.
-4. O backend persiste a conta e, em seguida, o frontend envia os métodos de pagamento via `POST /api/bills/:id/payment-methods` para cada forma cadastrada.
-5. Após salvar tudo, o usuário é redirecionado para a listagem `/contas`.
+## 2. Contas a pagar
 
-### Campos da conta
+- **Cadastro:** nome, categoria, valor, recorrência (mensal, semanal, quinzenal, trimestral, semestral, anual ou avulsa), antecedência do lembrete e formas de pagamento (PIX ou boleto, uma delas principal). A chave PIX é cifrada no banco.
+- **Fixa ou variável:** na variável, o valor cadastrado é estimativa e o valor real de cada mês é informado no card.
+- **Parcelada:** de 2 a 60 parcelas; a conta se desativa quando todas estão pagas.
+- **Vencimentos:** o backend mantém 12 meses à frente, criando só as datas que faltam. Conta desativada não gera vencimento nem lembrete.
+- **Lembrete:** sai alguns dias antes e no dia do vencimento, no horário escolhido em Configurações, com os dados de pagamento. Conta paga não é lembrada.
+- **Pagamento:** pelo card da conta ou com `/paguei`. Fica registrado com nome, categoria e valor daquele momento, mesmo que a conta mude ou seja apagada depois. Dá para corrigir o valor ou desfazer.
+- **Aviso de variação:** ao pagar, compara o valor com a média dos últimos pagamentos e avisa quando passa do percentual definido (20% por padrão).
+- **Análise e histórico:** total por categoria, fechamento do mês, projeção, tendência e a lista mês a mês do que foi pago e do que falta. O histórico sai em CSV.
 
-| Campo | Obrigatoriedade | Comportamento |
-|---|---|---|
-| Nome | Obrigatório | Texto livre. Usado para identificar a conta e derivar o ícone. |
-| Descrição | Opcional | Anotação adicional. |
-| Valor | Obrigatório | Decimal em BRL. Formatado com máscara monetária. |
-| Tipo de Recorrência | Obrigatório | `Mensal`, `Semanal` ou `Avulsa`. Define o campo de data dinâmico abaixo. |
-| Dia do mês | Se `Mensal` | Número de 1 a 31. Define quando a ocorrência vence todo mês. |
-| Dia da semana | Se `Semanal` | Seleção visual (Dom–Sáb). Define o dia de vencimento semanal. |
-| Data de vencimento | Se `Avulsa` | Data exata para uma ocorrência única. |
-| Dias de antecedência | Obrigatório | Quantos dias antes do vencimento o aviso é enviado. Padrão: 3. |
-| Ativa | Toggle | Define se a conta gera notificações e ocorrências. |
+**Onde:** `/contas/lista`, `/contas/analise`, `/contas/historico`, `/contas/nova` · `/api/bills`, `/api/occurrences`, `/api/analytics` · `services/{occurrenceGenerator,contaParcelada,billPayment,variacaoConta,fechamentoContas,financialAnalytics}.ts`
 
-### Onde os dados são armazenados
-- A conta é salva na coleção/tabela de **contas** (`bills`).
-- Cada forma de pagamento é salva em **métodos de pagamento** (`payment_methods`), vinculada ao ID da conta.
-- Ao ser criada, o backend também é responsável por acionar a [geração de ocorrências](#6-geração-de-ocorrências).
+## 3. Contas compartilhadas
 
----
+- **Convite por link**, de uso único e válido por 7 dias. Cada pessoa participa de um grupo por vez, de até 10 pessoas.
+- **Compartilhar é conta por conta**, e só por quem cadastrou. Gastos, ativos e checklists continuam individuais.
+- **Todos do grupo** veem a conta, recebem o próprio lembrete no próprio horário e podem pagar. Editar e excluir é de quem cadastrou; corrigir ou desfazer um pagamento é de quem pagou ou de quem cadastrou.
+- **Nos totais,** a conta paga entra para quem pagou; em aberto, para quem cadastrou.
+- Sair do grupo leva as próprias contas embora. O grupo acaba quando sobra uma pessoa.
 
-## 2. Edição de Contas
+**Onde:** cartão em `/configuracoes`, `/convite/:codigo` · `/api/grupo` · `services/{grupoStore,contaVisivel}.ts`
 
-### O que é
-Permite modificar qualquer campo de uma conta já cadastrada, incluindo seus métodos de pagamento.
+## 4. Gastos do dia a dia
 
-### Fluxo de execução
+- **Anotar:** no app, com `/gasto`, pelo atalho do iPhone, por foto de cupom ou importando o extrato. Sem categoria informada, ela é deduzida do nome.
+- **Categorias:** 11 padrão, que podem ser renomeadas e ocultadas, mais as criadas pela pessoa. Valem para gastos e contas.
+- **Compras:** gasto com link do produto e observações, numa aba própria.
+- **Ver:** total e comparação com o mês anterior por categoria, gráfico por dia ou acumulado, e filtro por período de até 366 dias.
+- **Metas e limites:** limite do mês, limite por categoria, meta de fim de semana (dias à escolha) e meta por período. "Metas agora" resume o que está valendo hoje.
+- **Excluir** é imediato, com Desfazer por 8 segundos.
+- **Importar extrato:** lê OFX e CSV, mostra uma prévia e grava só o que ficar marcado. O que parece já anotado, pagamento de conta ou fatura e aplicação vem desmarcado, com o motivo. O mesmo lançamento não entra duas vezes, e o lote pode ser desfeito.
 
-1. O usuário acessa `/contas/:id/editar`.
-2. O frontend carrega os dados existentes via `GET /api/bills/:id` e preenche o formulário.
-3. Os métodos de pagamento existentes são carregados separadamente via `GET /api/bills/:id/payment-methods`.
-4. Ao confirmar, o frontend envia `PATCH /api/bills/:id` com os campos alterados da conta.
-5. Os métodos de pagamento são reconciliados:
-   - Métodos **removidos** pelo usuário são excluídos via `DELETE /api/bills/:id/payment-methods/:methodId`.
-   - Métodos **novos** são criados via `POST /api/bills/:id/payment-methods`.
-   - Métodos **existentes sem alteração** são mantidos sem chamada adicional.
-6. O usuário é redirecionado para `/contas` após o salvamento.
+**Onde:** `/gastos/dia-a-dia`, `/gastos/compras`, `/gastos/metas`, `/gastos/importar` · `/api/expenses`, `/api/expense-goals`, `/api/planejamento/orcamentos`, `/api/atalho` · `services/{expenseCategories,expenseGoals,orcamentoCategoria,extrato,importacaoExtrato,atalhoIphone}.ts`
 
-### Impacto nas ocorrências
-- Se o valor ou as regras de recorrência forem alterados, o backend deve avaliar se ocorrências futuras ainda pendentes precisam ser recalculadas ou se apenas as novas gerarão o novo valor.
-- Ocorrências já pagas não são afetadas por edições.
+## 5. Planejamento
 
-### Onde os dados são armazenados
-- Atualizações refletem diretamente no registro da conta em **bills**.
-- Métodos de pagamento são adicionados, removidos ou mantidos em **payment_methods**.
+- **Saldo:** receitas menos contas (pagas e em aberto) menos gastos, mês a mês. A receita mensal vale até ser encerrada; mudar o valor não altera os meses passados.
+- **Economias:** meta com valor e prazo, depósitos e retiradas, e quanto falta guardar por mês. O guardado é só informação: não sai do saldo.
+- **Assinaturas:** encontra gastos que se repetem com o mesmo nome e valor parecido, junta as contas da categoria Assinaturas e mostra o custo por ano. O que não for assinatura sai da lista.
 
----
+**Onde:** `/planejamento/saldo`, `/planejamento/economias`, `/planejamento/assinaturas` · `/api/planejamento` · `services/{receitas,economias,assinaturas,planejamentoStore}.ts`
 
-## 3. Desativação e Reativação de Contas
+## 6. Ativos
 
-### O que é
-Permite suspender temporariamente uma conta sem excluí-la, impedindo a geração de novas ocorrências e o envio de notificações.
+- **Carteira:** ações, FIIs e criptomoedas com cotação. A quantidade e o preço médio saem das compras e vendas registradas em cada ativo. Venda acima do que havia na data é recusada.
+- **Alvo e stop:** conferidos uma vez por dia, no horário escolhido. O aviso sai uma vez e pausa até ser reativado.
+- **Renda fixa:** CDB, LCI, LCA, Tesouro e outros, em % do CDI, prefixado, IPCA mais taxa ou Selic mais taxa. Mostra o valor de hoje, o IR, o IOF e o líquido, e aceita resgate parcial.
+- **Proventos:** dividendos, JCP e rendimentos, digitados à mão, por mês e por ativo.
+- **Análise:** evolução do patrimônio, comparação com CDI e Ibovespa descontando aportes, resultado e retorno total por ativo, alocação e sugestão de onde pôr o próximo aporte para chegar na meta.
+- **Imposto:** vendas mês a mês com isenção e prejuízo acumulado, bens e direitos, renda fixa e proventos do ano, com CSV. É estimativa.
 
-### Fluxo de execução
+**Onde:** `/ativos/carteira`, `/ativos/renda-fixa`, `/ativos/proventos`, `/ativos/analise`, `/ativos/imposto` · `/api/assets`, `/api/investimentos` · `services/{quotes,operacoes,rendaFixa,indices,relatorioIr,benchmarkMath,assetQuoteSync,assetAlertService}.ts`
 
-1. Na tela de listagem (`/contas`), cada card de conta exibe um toggle ativo/inativo.
-2. Ao clicar, o frontend envia `PATCH /api/bills/:id` com `{ is_active: false }` (ou `true`).
-3. O backend atualiza o campo `is_active` da conta.
-4. O frontend atualiza o estado local do card sem recarregar toda a lista.
+## 7. Checklists
 
-### Comportamento no backend
-- Contas inativas **não** geram novas ocorrências no ciclo de geração automática.
-- Contas inativas **não** disparam notificações via WAHA.
-- Ocorrências já geradas e ainda pendentes **permanecem** no sistema e podem ser pagas manualmente.
-- A conta pode ser reativada a qualquer momento, retomando o ciclo normal.
+- **Lista de metas** enviada como enquete no WhatsApp, nos dias e no horário escolhidos. Com uma meta só no dia, vai por texto, porque a enquete exige duas opções; sem nenhuma, não há envio.
+- **Cada meta** pode ter os próprios dias, um horário só dela e quantas vezes por semana deve ser cumprida. Com horários diferentes sai uma enquete por horário, no mesmo registro do dia.
+- **Marcar:** na enquete, com `/marcar` ou no app. As marcas se somam.
+- **Pausa automática** depois de 3 dias sem resposta, com aviso na Home e em Checklists para retomar.
+- **Análise:** conclusão, sequência, ranking das metas e calendário. Dia em que a meta não foi enviada não conta como falha.
 
-### Onde os dados são armazenados
-- O campo `is_active` é atualizado no registro correspondente em **bills**.
+**Onde:** `/checklists/lista`, `/checklists/analise` · `/api/checklists` · `services/{checklistDispatcher,checklistRecurrence,checklistDia,metaSemanal}.ts`
 
----
+## 8. Lembretes e diário
 
-## 4. Exclusão de Contas
+- **Lembretes livres:** "me lembra de ligar para o dentista amanhã às 9h" no WhatsApp, `/lembrar` ou a página. Aceita uma vez, todo dia, dias úteis, dias da semana e dia do mês. Sem hora, sai às 9h. Se o WhatsApp estava fora do ar, sai depois com aviso de atraso.
+- **Diário:** notas com `/nota` ou no app. Cada dia junta as notas, os checklists, os gastos e as contas pagas, e a busca procura nas notas.
 
-### O que é
-Remove permanentemente uma conta do sistema, junto com todos os seus registros dependentes.
+**Onde:** `/lembretes`, `/diario` · `/api/lembretes`, `/api/diario` · `services/{lembreteTexto,lembretes,diario}.ts`
 
-### Fluxo de execução
+## 9. WhatsApp
 
-1. O usuário abre o menu de três pontos em um card de conta e clica em "Excluir".
-2. Um modal de confirmação é exibido com o nome da conta.
-3. Ao confirmar, o frontend envia `DELETE /api/bills/:id`.
-4. O backend exclui a conta e, em cascata, todos os seus **métodos de pagamento**, **ocorrências** e **notificações** vinculadas.
-5. O card é removido da listagem local sem recarregar a página.
+### O que o Rotina manda
 
-### Irreversibilidade
-A exclusão é permanente. Todo o histórico de ocorrências daquela conta é perdido. O modal de confirmação existe justamente para evitar exclusões acidentais.
+| Mensagem | Quando sai |
+| --- | --- |
+| Lembrete de conta | Alguns dias antes e no dia do vencimento, no horário da pessoa |
+| Checklist | No horário do checklist ou da meta |
+| Lembrete livre | No minuto marcado |
+| Resumo semanal | 8h do dia escolhido |
+| Fechamento do mês | Dia 1º, 8h |
+| Limite de gastos do mês | 9h, quando o total passa do limite |
+| Limite por categoria | 9h, ao chegar em 80% e em 100% |
+| Alvo e stop de ativo | Uma vez por dia, no horário dos alertas de ativos |
+| Código de acesso e troca de número | Na hora do pedido |
 
-### Onde os dados são removidos
-- Registro da conta em **bills**.
-- Todos os registros em **payment_methods** com aquele `bill_id`.
-- Todos os registros em **bill_occurrences** com aquele `bill_id`.
-- Todos os registros em **notifications** vinculados às ocorrências excluídas.
+### Comandos
 
----
+`/contas`, `/paguei`, `/gasto`, `/hoje`, `/marcar`, `/lembrar`, `/lembretes`, `/nota`, `/carteira`, `/desfazer` e `/ajuda`. A lista com exemplos fica em `/como-usar`. `/desfazer` volta tudo o que a última mensagem gravou, até 24 horas depois.
 
-## 5. Formas de Pagamento
+### Assistente
 
-### O que é
-Cada conta pode ter uma ou mais formas de pagamento associadas (PIX e/ou Boleto), usadas nas mensagens de notificação enviadas pelo WhatsApp.
+Cada pessoa liga o seu, e ele vem desligado. Com ele, uma mensagem sem barra ou a foto de um cupom é lida pela API do Claude, que só devolve quais ações fazer; quem confere, grava e responde é o código dos comandos. Há um limite de mensagens por dia. Sem `ANTHROPIC_API_KEY` no servidor, o recurso não aparece.
 
-### Tipos suportados
+### Entrega
 
-#### PIX
-| Campo | Descrição |
-|---|---|
-| Tipo de chave | CPF/CNPJ, E-mail, Telefone ou Chave Aleatória |
-| Chave PIX | O valor da chave |
-| Nome do beneficiário | Nome de quem vai receber |
+- **Sem repetição:** cada envio reserva a vez no banco antes de sair, então duas instâncias não mandam a mesma mensagem.
+- **Reenvio:** quando é certo que não chegou, tenta de novo em 5, 15, 45 e 120 minutos, só no mesmo dia. Na dúvida, não repete.
+- **Sessão vigiada:** conferida a cada minuto. Fora por 5 minutos, o app avisa e o admin é notificado.
+- **Hora perdida:** se o servidor reinicia na virada da hora, o que era daquela hora roda assim que ele volta.
 
-#### Boleto
-| Campo | Descrição |
-|---|---|
-| Código de barras / Linha digitável | O código completo do boleto |
+**Onde:** `scheduler.ts`, `dispatcher.ts` · `/api/webhooks/waha-poll`, `/api/waha` · `services/{whatsappCommands,whatsappCommandHandler,acoesWhatsapp,desfazer,assistente,assistenteWhatsapp,claude,messageClaim,filaReenvio,wahaMonitor}.ts`
 
-### Método principal
-- Cada conta pode ter um método marcado como **principal** (`is_primary: true`).
-- O método principal é o que aparece em destaque nas notificações do WhatsApp.
-- Somente um método pode ser principal por vez.
+## 10. Home, notificações e ajuda
 
-### Fluxo de execução (criação)
-1. O usuário adiciona métodos durante o cadastro ou edição da conta.
-2. Após salvar a conta, cada método é enviado via `POST /api/bills/:id/payment-methods`.
-3. O backend valida os campos obrigatórios por tipo (ex: chave PIX obrigatória se tipo for PIX).
-4. Os métodos são armazenados vinculados ao `bill_id`.
+- **Home:** contas que vencem, checklist de hoje com marcação direta, gastos do mês contra o limite, patrimônio, maiores variações e avisos de checklist pausado e de WhatsApp desconectado.
+- **Notificações:** próximos envios e histórico, com enviar agora, cancelar e reenviar.
+- **Como usar:** guia por assunto, com os comandos e as dúvidas mais comuns.
 
-### Onde os dados são armazenados
-- Cada método é um registro em **payment_methods**, com referência à conta pai.
+**Onde:** `/`, `/notificacoes`, `/como-usar` · `/api/occurrences/upcoming`, `/api/notifications`
 
----
+## 11. Administração
 
-## 6. Geração de Ocorrências
+Só para administradores (`users.is_admin`).
 
-### O que é
-Ocorrências são os vencimentos concretos gerados a partir das regras de recorrência de cada conta. São elas que aparecem no Dashboard e no Histórico.
+- **Visão geral:** usuários ativos, mensagens do dia e falhas recentes.
+- **Usuários:** uso e linha do tempo de cada um, apagar usuário e limpar os cadastros vazios.
+- **Mensagens e Erros:** tudo o que foi enviado, ignorado ou falhou, e os erros da API e das tarefas agendadas. Texto escrito pelos usuários não é gravado.
+- **Saúde:** sessão do WhatsApp, últimas execuções, fila de reenvio, envios sem confirmação e uso das APIs no mês.
 
-### Regras de geração por tipo
+**Onde:** `/admin` · `/api/admin` · `services/{activityLog,adminAccess,adminDatas}.ts`
 
-| Tipo | Lógica |
-|---|---|
-| **Mensal** | Gera uma ocorrência para o dia configurado no mês corrente (e nos próximos meses). |
-| **Semanal** | Gera ocorrências para o dia da semana configurado, nas próximas semanas. |
-| **Avulsa** | Gera uma única ocorrência na data exata informada no cadastro. |
+## 12. Integrações externas
 
-### Quando a geração acontece
+| Serviço | Para quê | Sem ele |
+| --- | --- | --- |
+| WAHA | Enviar e receber no WhatsApp | Nada é enviado; o app avisa |
+| brapi.dev | Cotação de ações e FIIs, e o Ibovespa | Vale a última cotação guardada |
+| CoinGecko | Cotação de criptomoedas | Vale a última cotação guardada |
+| Banco Central (SGS) | CDI, Selic e IPCA | Usa as séries já guardadas; o comparativo mostra só o que tiver |
+| API do Claude | Assistente e foto de cupom | O recurso não aparece |
 
-- **No cadastro da conta:** o backend gera imediatamente as próximas ocorrências (ex: o próximo vencimento mensal, as próximas 4 ocorrências semanais).
-- **Job automático (via n8n):** um cron job executa diariamente ou mensalmente chamando `POST /api/occurrences/generate`, que percorre todas as contas ativas e garante que haja ocorrências futuras geradas com antecedência suficiente.
-- **Contas avulsas:** uma única ocorrência é gerada no momento do cadastro. Não há regeneração.
-
-### Fluxo de execução (job automático)
-
-1. O n8n dispara o job via `POST /api/occurrences/generate`.
-2. O backend percorre todas as contas com `is_active = true`.
-3. Para cada conta, verifica se já existe uma ocorrência futura gerada.
-4. Se não houver, calcula a próxima data de vencimento e cria o registro com status `pending`.
-5. Junto à ocorrência, agenda as notificações correspondentes (antecedência e no dia).
-
-### Onde os dados são armazenados
-- Cada ocorrência é um registro em **bill_occurrences**.
-- As notificações agendadas são registradas em **notifications** com status `scheduled`.
-
----
-
-## 7. Marcação de Pagamento via Web
-
-### O que é
-Permite que o usuário confirme manualmente que uma conta foi paga, diretamente pela interface web — sem precisar passar pelo WhatsApp.
-
-### Fluxo de execução
-
-1. No Dashboard, cada ocorrência pendente ou atrasada exibe o botão "Marcar como Pago".
-2. Ao clicar, o botão exibe um spinner de carregamento.
-3. O frontend envia `PATCH /api/occurrences/:id/pay` com `{ confirmation_source: 'web' }`.
-4. O backend atualiza a ocorrência: `status = 'paid'`, `paid_at = now()`, `confirmation_source = 'web'`.
-5. O backend também cancela notificações ainda agendadas para aquela ocorrência (status `scheduled` → `skipped`).
-6. O frontend anima o badge de status de PENDENTE para PAGO com um flash verde.
-7. As estatísticas do Dashboard são atualizadas localmente.
-
-### Onde os dados são armazenados
-- O status da ocorrência é atualizado em **bill_occurrences**.
-- As notificações vinculadas têm status atualizado para `skipped` em **notifications**.
-
----
-
-## 8. Notificações via WhatsApp (WAHA)
-
-### O que é
-O sistema envia alertas automáticos pelo WhatsApp do usuário antes e no dia do vencimento de cada conta, incluindo os dados de pagamento (chave PIX ou código de boleto).
-
-### Tipos de notificação
-
-| Tipo | Quando é disparado |
-|---|---|
-| **Alerta de antecedência** | X dias antes do vencimento (configurável por conta). |
-| **Alerta no dia** | Na manhã do dia de vencimento. |
-
-### Fluxo de execução (disparo diário)
-
-1. O n8n executa um cron job todo dia às 8h (horário de Brasília).
-2. O n8n consulta `GET /api/notifications/due-today`, que retorna todas as notificações com `status = 'scheduled'` e `scheduled_for` igual ao dia atual.
-3. Para cada notificação retornada:
-   a. O n8n monta a mensagem com nome da conta, valor, data de vencimento e dados de pagamento.
-   b. O n8n envia a mensagem via WAHA (`POST /waha/sendText`) para o número do usuário.
-   c. Se o envio for bem-sucedido, o n8n chama `PATCH /api/notifications/:id/sent` → backend atualiza `status = 'sent'` e `sent_at = now()`.
-   d. Se o envio falhar, o n8n chama `PATCH /api/notifications/:id/failed` → backend atualiza `status = 'failed'` e salva o detalhe do erro.
-
-### Template da mensagem (antecedência)
-```
-⏰ Lembrete de Conta — Rotina
-
-📌 Conta: [nome]
-💰 Valor: R$ [valor]
-📅 Vencimento: [data] (em X dias)
-
-🏦 Formas de pagamento:
-PIX → [tipo]: [chave] ([beneficiário])
-Boleto → [código]
-```
-
-### Template da mensagem (no dia)
-```
-🚨 Vence HOJE — Rotina
-
-📌 Conta: [nome]
-💰 Valor: R$ [valor]
-📅 Vencimento: HOJE, [data]
-
-🏦 PIX → [tipo]: [chave] ([beneficiário])
-```
-
-### Onde os dados são armazenados
-- Cada notificação tem seu status atualizado em **notifications** (`scheduled` → `sent` ou `failed`).
-- O campo `waha_message_id` armazena o ID retornado pelo WAHA para rastreabilidade.
-- O campo `message_body` armazena o texto exato enviado (auditoria).
-
----
-
-### Onde os dados são armazenados
-- Status da ocorrência atualizado para `paid` em **bill_occurrences**.
-- O campo `whatsapp_msg` guarda o texto original da mensagem recebida.
-- O campo `confirmation_source` registra `'whatsapp'` para diferenciação no histórico.
-
----
-
-## 10. Dashboard e Estatísticas
-
-### O que é
-Tela inicial do sistema com uma visão consolidada do estado financeiro atual: contas próximas do vencimento, resumo mensal e indicadores de status.
-
-### Componentes e dados exibidos
-
-#### Cards de Estatísticas
-
-| Card | Dado exibido | Fonte |
-|---|---|---|
-| Contas Ativas | Quantidade de contas com `is_active = true` | `GET /api/occurrences/stats` ou `GET /api/bills` |
-| Vencem Esta Semana | Ocorrências com `due_date` nos próximos 7 dias e `status = 'pending'` ou `'overdue'` | `GET /api/occurrences/upcoming` |
-| Pagas Este Mês | Quantidade e valor total das ocorrências pagas no mês corrente | `GET /api/occurrences/stats` |
-| Status WAHA | Indicador de conexão do WhatsApp (polling a cada 30s) | `GET /api/waha/status` |
-
-#### Lista de Próximos Vencimentos
-
-- Carregada via `GET /api/occurrences/upcoming` (janela de 30 dias por padrão).
-- Ordenada por prioridade: **atrasadas primeiro**, depois pendentes por data mais próxima.
-- Cada item exibe: ícone da conta, nome, valor, data relativa (Hoje/Amanhã/Em X dias/Atrasado) e badge de status.
-- Botão "Marcar como Pago" disponível para ocorrências `pending` e `overdue`.
-
-#### Gráfico Donut — Resumo do Mês
-
-- Exibido em SVG puro, sem biblioteca externa.
-- Segmentos: **Pagas** (verde), **Pendentes** (amarelo/primário), **Atrasadas** (vermelho).
-- Centro: total de ocorrências no mês.
-- Legenda com contagem e valor somado de cada segmento.
-
-### Fluxo de execução
-
-1. Ao carregar o Dashboard, o frontend dispara em paralelo:
-   - `GET /api/occurrences/upcoming`
-   - `GET /api/occurrences/stats`
-2. Os dados são usados tanto para os cards quanto para o gráfico.
-3. A marcação de pagamento atualiza o estado local diretamente, sem recarregar a página.
-
----
-
-## 11. Histórico de Ocorrências
-
-### O que é
-Tela que exibe todas as ocorrências registradas no sistema, organizadas cronologicamente por mês, com filtros avançados.
-
-### Filtros disponíveis
-
-| Filtro | Comportamento |
-|---|---|
-| Busca por nome | Filtragem em tempo real pelo nome da conta associada à ocorrência. |
-| Mês/Ano | Restringe a visualização ao mês selecionado. O seletor é populado com os meses disponíveis nas ocorrências carregadas. |
-| Status | Chips para filtrar por: Todos, Pago, Pendente, Atrasado, Cancelado. |
-
-### Estrutura da timeline
-
-- Ocorrências são agrupadas por mês (`Março 2026`, `Fevereiro 2026`, etc.).
-- Cada cabeçalho de mês exibe um sumário: total de ocorrências e valor total pago no mês.
-- Dentro de cada mês, as ocorrências são ordenadas por data de vencimento (mais recentes primeiro).
-- Cada linha exibe:
-  - Barra colorida lateral (verde = pago, amarelo = pendente, vermelho = atrasado, cinza = cancelado).
-  - Nome da conta e badge de recorrência (MENSAL / SEMANAL / AVULSO).
-  - Data de vencimento e, se pago, data e hora do pagamento.
-  - Badge de origem: `VIA WHATSAPP` (verde) · `VIA WEB` (azul/primário) · `MANUAL` (cinza).
-  - Valor e badge de status.
-
-### Fluxo de execução
-
-1. Ao carregar a tela, o frontend chama `GET /api/occurrences` sem filtros de data, recebendo o histórico completo (ou paginado).
-2. O agrupamento por mês é feito no frontend com memoização para evitar recálculos desnecessários.
-3. Os filtros aplicados reduzem o conjunto exibido sem novas chamadas à API.
-
-### FAB — Ação Flutuante
-- Botão fixo no canto inferior direito redireciona para `/contas/nova`.
-
----
-
-## 12. Perfil do Usuário
-
-### O que é
-Seção de configurações onde o usuário mantém seus dados de contato, usados nas notificações e no sistema.
-
-### Dados gerenciados
-
-| Campo | Uso |
-|---|---|
-| Nome | Identificação no sistema. |
-| Número WhatsApp | Número para onde as notificações são enviadas (formato: `+55DDDNÚMERO`). |
-| Fuso horário | Define o horário base para agendamento de notificações (padrão: `America/Sao_Paulo`). |
-
-### Fluxo de execução
-
-1. Ao acessar Configurações, o frontend carrega os dados do usuário via `GET /api/users/me`.
-2. Se a API não estiver disponível, um perfil placeholder é usado para não bloquear a navegação.
-3. O botão "Editar Perfil" ativa o modo de edição inline.
-4. Ao salvar, o frontend envia `PATCH /api/users/me` com os campos alterados.
-5. O estado local é atualizado sem recarregar a página.
-
-### Onde os dados são armazenados
-- Os dados do usuário são persistidos em **users**.
-
----
-
-## 13. Preferências de Notificação
-
-### O que é
-Permite ao usuário controlar quais tipos de alertas automáticos deseja receber e com quanta antecedência.
-
-### Configurações disponíveis
-
-| Configuração | Tipo | Descrição |
-|---|---|---|
-| Alertas WhatsApp | Toggle | Ativa/desativa o envio de notificações de vencimento via WhatsApp. |
-| Resumo Semanal | Toggle | Ativa/desativa o envio de um resumo financeiro toda semana. |
-| Dias de antecedência | Número (0–30) | Define o padrão global de dias antes do vencimento para o primeiro aviso. Pode ser sobrescrito por conta. |
-
-### Comportamento no backend
-
-- Quando **Alertas WhatsApp** está desativado, o job de disparo diário do n8n deve ignorar notificações daquele usuário.
-- A configuração de **dias de antecedência** global é usada como fallback quando uma conta não tem um valor próprio definido.
-- O **Resumo Semanal** aciona um workflow separado no n8n, que compila as contas pagas e pendentes da semana e envia um relatório consolidado.
-
-### Fluxo de execução
-
-1. As preferências são exibidas com os valores atuais do usuário.
-2. Ao clicar em "Salvar", o frontend envia `PATCH /api/users/me` com os campos de preferência atualizados.
-3. O backend persiste as preferências e elas passam a ser respeitadas pelo n8n no próximo ciclo de disparo.
-
-### Onde os dados são armazenados
-- As preferências de notificação são campos do registro do usuário em **users**.
-
----
-
-## Apêndice — Integrações Externas
-
-### WAHA (WhatsApp HTTP API)
-
-O WAHA é o gateway de comunicação com o WhatsApp. O backend do Rotina não se comunica diretamente com o WhatsApp — toda a orquestração de envio e recebimento passa pelo n8n.
-
-| Operação | Responsável | Endpoint envolvido |
-|---|---|---|
-| Verificar status da conexão | Header do frontend (polling 30s) | `GET /api/waha/status` |
-| Enviar notificação | n8n (cron diário) | WAHA `POST /api/sendText` |
-| Receber confirmação | n8n (webhook WAHA) | `PATCH /api/occurrences/:id/pay` |
-
-### n8n (Automação)
-
-O n8n atua como camada de orquestração entre o backend Rotina e o WAHA. Nenhuma lógica de regra de negócio vive no n8n — ele apenas consulta a API, formata mensagens e delega ações de volta ao backend.
-
-| Workflow | Trigger | Ação |
-|---|---|---|
-| Disparo de notificações | Cron diário às 8h | Consulta notificações do dia e envia via WAHA |
-| Geração de ocorrências | Cron mensal (último dia do mês) | Chama `POST /api/occurrences/generate` |
-| Confirmação de pagamento | Webhook do WAHA (mensagem recebida) | Identifica ocorrência e chama `PATCH /occurrences/:id/pay` |
-| Resumo semanal | Cron semanal (toda segunda) | Compila dados e envia mensagem de resumo |
-
----
-
-*Documento gerado em 25/03/2026 · Rotina v1.0*
+As chaves e endereços estão descritos no `CLAUDE.md` e no `.env.example`.

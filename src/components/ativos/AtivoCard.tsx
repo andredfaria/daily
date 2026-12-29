@@ -1,5 +1,6 @@
 import React from 'react'
 import type { AssetKind, AssetWithQuote } from '../../types'
+import { formatBRL, formatComSinal, formatQuantidade } from '../../utils/format'
 
 const KIND_LABELS: Record<AssetKind, string> = {
   stock: 'Ação',
@@ -19,11 +20,6 @@ const brl = (v: number) =>
 const formatPct = (value: number) =>
   Math.abs(value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-const formatQuantity = (quantity: number) =>
-  Number.isInteger(quantity)
-    ? String(quantity)
-    : quantity.toLocaleString('pt-BR', { maximumFractionDigits: 8 })
-
 const Badge: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
   <span
     className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 ${
@@ -37,7 +33,8 @@ const Badge: React.FC<{ children: React.ReactNode; className?: string }> = ({ ch
 interface AtivoCardProps {
   ativo: AssetWithQuote
   onEdit: (ativo: AssetWithQuote) => void
-  onDelete: (alvo: { id: string; ticker: string }) => void
+  onDelete: (ativo: AssetWithQuote) => void
+  onOperar: (ativo: AssetWithQuote) => void
   onReativar: (id: string, ticker: string) => void
 }
 
@@ -47,7 +44,7 @@ interface AtivoCardProps {
  * badges no meio e o número herói no rodapé. Aqui o herói é a cotação, e o
  * lucro/prejuízo ocupa o slot que na conta é do lembrete.
  */
-export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, onReativar }) => {
+export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, onOperar, onReativar }) => {
   const pausado = !!ativo.target_triggered_at || !!ativo.stop_triggered_at
   const lucro = ativo.profit_loss ?? 0
   const positivo = lucro >= 0
@@ -58,14 +55,14 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
       {/* Identidade + ações */}
       <div className="flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center flex-shrink-0">
-          <span className="material-symbols-outlined text-lg text-primary">{KIND_ICONS[ativo.kind]}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg text-primary">{KIND_ICONS[ativo.kind]}</span>
         </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2">
+            <h2 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2">
               {ativo.ticker}
-            </h3>
+            </h2>
             <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
               <button
                 onClick={() => onEdit(ativo)}
@@ -73,15 +70,15 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
                 title="Editar"
                 aria-label={`Editar ${ativo.ticker}`}
               >
-                <span className="material-symbols-outlined text-base">edit</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
               </button>
               <button
-                onClick={() => onDelete({ id: ativo.id, ticker: ativo.ticker })}
+                onClick={() => onDelete(ativo)}
                 className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-error cursor-pointer"
                 title="Remover"
                 aria-label={`Remover ${ativo.ticker}`}
               >
-                <span className="material-symbols-outlined text-base">delete</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
               </button>
             </div>
           </div>
@@ -97,28 +94,37 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
 
         {temPosicao && (
           <Badge>
-            {formatQuantity(ativo.quantity)} un. · pago R$ {brl(ativo.avg_price)}
+            {formatQuantidade(ativo.quantity)} un. · pago R$ {brl(ativo.avg_price)}
           </Badge>
         )}
 
         {ativo.target_price !== null && (
           <Badge>
-            <span className="material-symbols-outlined text-sm">flag</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-sm">flag</span>
             alvo R$ {brl(ativo.target_price)}
           </Badge>
         )}
 
         {ativo.stop_price !== null && (
           <Badge>
-            <span className="material-symbols-outlined text-sm">shield</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-sm">shield</span>
             stop R$ {brl(ativo.stop_price)}
           </Badge>
         )}
 
+        {ativo.dividends > 0 && (
+          <Badge>
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+            proventos {formatBRL(ativo.dividends)}
+          </Badge>
+        )}
+
+        {ativo.realized !== 0 && <Badge>vendas {formatComSinal(ativo.realized)}</Badge>}
+
         {ativo.quote_stale && (
           // Ícone junto do texto: a cor sozinha não pode ser o aviso.
           <Badge className="bg-surface-container text-on-surface-variant border border-outline-variant/30">
-            <span className="material-symbols-outlined text-sm">cloud_off</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-sm">cloud_off</span>
             cotação indisponível
           </Badge>
         )}
@@ -162,6 +168,11 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
           </p>
         )}
       </div>
+
+      <button onClick={() => onOperar(ativo)} className="btn-ghost min-h-[44px] mt-3 -mb-1 justify-center bg-surface-container/60">
+        <span className="material-symbols-outlined text-lg" aria-hidden="true">swap_vert</span>
+        Comprar ou vender
+      </button>
     </div>
   )
 }

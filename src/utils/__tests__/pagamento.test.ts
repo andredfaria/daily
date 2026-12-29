@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diaDoPagamento, passaNoFiltroPagamento, rotuloPaga, valorSugeridoDoPagamento } from '../pagamento'
+import { diaDoPagamento, passaNoFiltroPagamento, podeMudarPagamento, rotuloPaga, valorSugeridoDoPagamento } from '../pagamento'
 
 describe('diaDoPagamento', () => {
   it('converte ISO em UTC para o dia de São Paulo', () => {
@@ -23,10 +23,19 @@ describe('diaDoPagamento', () => {
 describe('rotuloPaga', () => {
   it('monta o texto do selo', () => {
     expect(rotuloPaga('2026-10-05T13:00:00.000Z')).toBe('Paga em 05/10')
+    expect(rotuloPaga('2026-10-05T13:00:00.000Z', 'Rafa')).toBe('Paga por Rafa em 05/10')
   })
 
   it('sem data legível mostra só "Paga"', () => {
     expect(rotuloPaga('???')).toBe('Paga')
+  })
+})
+
+describe('podeMudarPagamento', () => {
+  it('só trava o pagamento de outra pessoa em conta que também não é minha', () => {
+    expect(podeMudarPagamento({ owner_name: null }, { paid_by_name: 'Rafa' })).toBe(true)
+    expect(podeMudarPagamento({ owner_name: 'Rafa' }, { paid_by_name: null })).toBe(true)
+    expect(podeMudarPagamento({ owner_name: 'Rafa' }, { paid_by_name: 'Rafa' })).toBe(false)
   })
 })
 

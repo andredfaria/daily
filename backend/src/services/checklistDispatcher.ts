@@ -1,10 +1,13 @@
-import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
 import { registrarAtividade } from './activityLog'
 import { sendWhatsAppPoll, sendWhatsAppText, WhatsAppNumberNotFoundError } from './waha'
 import { nextMissState, buildInactivityMessage, INACTIVITY_THRESHOLD } from './checklistInactivity'
-import { getDayOfWeekSaoPaulo, itensAtivosNoDia, modoDeEnvio } from './checklistRecurrence'
+import { registrarEnvio } from './checklistDia'
+import { getDayOfWeekSaoPaulo, horaDoItem, itensAtivosNoDia, itensParaEnviar, modoDeEnvio, periodoDaHora } from './checklistRecurrence'
 import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } from './messageClaim'
+import { agruparPor, emParalelo } from './concorrencia'
+import { relogioSP } from './datas'
+import { lerListaJson } from './whatsappCommands'
 
 // Sem nenhuma meta ativa não há o que enviar. O envio natural só registra e
 // segue; o "Enviar agora" explícito recebe esta mensagem para explicar o motivo.
@@ -131,159 +134,121 @@ export async function reactivateUserChecklists(userId: string): Promise<void> {
   )
 }
 
-export async function sendDailyPoll(
-  checklistId: string,
-  userId: string,
-  opts: { force?: boolean } = {},
-): Promise<void> {
-  try {
-    const [checklistRows]: any = await pool.query(
-      `SELECT c.id, c.name, c.user_id, c.recurrence_type, c.recurrence_days, u.whatsapp_number
-       FROM checklists c
-       JOIN users u ON u.id = c.user_id
-       WHERE c.id = ? AND c.is_active = 1 AND u.is_active = 1`,
-      [checklistId],
-    )
-    if (!checklistRows.length) {
-      console.log(`[checklistDispatcher] checklist ${checklistId} não encontrado ou inativo`)
-      return
-    }
-
-    const checklist = checklistRows[0]
-    const today = getTodaySaoPaulo()
-
-    if (!opts.force) {
-      const [existingRows]: any = await pool.query(
-        'SELECT id FROM checklist_daily_polls WHERE checklist_id = ? AND poll_date = ?',
-        [checklistId, today],
-      )
-      if (existingRows.length) {
-        console.log(`[checklistDispatcher] poll já enviado hoje (checklist ${checklistId})`)
-        void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'enquete', error: 'poll de hoje já enviado', meta: { checklist_id: checklistId } })
-        return
-      }
-    }
-
-    // A enquete do dia leva só as metas ativas hoje. O texto é o que liga voto,
-    // estatística e marcação, então o poll_items guarda exatamente esta lista.
-    const [itemRows]: any = await pool.query(
-      `SELECT text, recurrence_type, recurrence_days
-         FROM checklist_items
-        WHERE checklist_id = ?
-        ORDER BY sort_order ASC`,
-      [checklistId],
-    )
-    const ativos = itensAtivosNoDia(itemRows, checklist, getDayOfWeekSaoPaulo())
-    // 0 = nada; 1 = mensagem de texto (o WhatsApp não aceita enquete de 1 opção);
-    // 2+ = enquete normal.
-    const modo = modoDeEnvio(ativos.length)
-
-    if (modo === 'nenhum') {
-      const motivo = 'nenhuma meta ativa hoje'
-      console.log(`[checklistDispatcher] checklist ${checklistId} não enviado: ${motivo}`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: motivo, meta: { checklist_id: checklistId } })
-      if (opts.force) throw new EnqueteIndisponivelError()
-      return
-    }
-
-    if (!opts.force) {
-      // Avalia a trava de inatividade só na primeira tentativa natural do dia
-      // (force=true é reenvio manual/teste e não deve mexer no contador, senão
-      // um duplo clique em "enviar agora" incrementaria o contador duas vezes).
-      const locked = await applyInactivityCheck(checklistId, userId, today)
-      if (locked) return
-    } else {
-      // Force é reenvio manual e explícito. Precisa limpar o registro do dia E a
-      // trava: só apagar o registro deixava o claim da manhã de pé, o envio era
-      // barrado logo abaixo e o usuário ficava sem mensagem e sem o poll do dia.
-      // Duplicar aqui é decisão de quem clicou, não acidente do agendador.
-      await pool.query(
-        'DELETE FROM checklist_daily_polls WHERE checklist_id = ? AND poll_date = ?',
-        [checklistId, today],
-      )
-      await releaseMessageClaim(userId, 'checklist_poll', `${checklistId}:${today}`)
-    }
-
-    const phone = checklist.whatsapp_number
-    if (!phone || phone.replace(/\D/g, '').length < 10) {
-      console.log(`[checklistDispatcher] usuário ${userId} sem whatsapp válido`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: 'usuário sem WhatsApp válido', meta: { checklist_id: checklistId } })
-      return
-    }
-
-    const pollName = checklist.name || 'Checklist Diário'
-    // O INSERT em checklist_daily_polls (com unique key) só acontece depois do
-    // envio, então ele protege o dado mas não a mensagem: várias instâncias
-    // passam pelo SELECT de "já enviei hoje" e todas enviam. O claim resolve
-    // antes de qualquer uma chamar o WAHA.
-    if (!await claimMessage(userId, 'checklist_poll', `${checklistId}:${today}`)) {
-      console.log(`[checklistDispatcher] envio de ${checklistId} em ${today} já reivindicado por outra instância`)
-      void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error: 'trava já tomada', meta: { checklist_id: checklistId } })
-      return
-    }
-
-    // Dia de meta única: o WhatsApp exige 2 opções para enquete, então vai por
-    // texto. O registro entra igual (poll_items com a meta), para app, /marcar,
-    // /hoje, ranking, sequência e heatmap funcionarem normalmente.
-    if (modo === 'texto') {
-      const texto = ativos[0].text
-      const mensagem =
-        `📋 *${pollName}*\n\n` +
-        `Hoje a rotina tem só 1 meta:\n• ${texto}\n\n` +
-        `Marque pelo app ou responda:\n/marcar ${texto}`
-      let enviado: { id: string | null }
-      try {
-        enviado = await sendWhatsAppText(phone, mensagem, { userId, tipo: 'checklist_texto' })
-      } catch (err) {
-        await releaseMessageClaimIfUndelivered(userId, 'checklist_poll', `${checklistId}:${today}`, err)
-        throw err
-      }
-      await pool.query(
-        `INSERT INTO checklist_daily_polls (id, checklist_id, user_id, poll_date, waha_poll_id, total_count, poll_items, status)
-         VALUES (?, ?, ?, ?, NULL, 1, ?, 'sent')`,
-        [uuidv4(), checklistId, userId, today, JSON.stringify([texto])],
-      )
-      console.log(`[checklistDispatcher] mensagem de meta única enviada: ${enviado.id}`)
-      return
-    }
-
-    const options = ativos.map((r: any) => r.text)
-    let result: { id: string | null }
-    try {
-      result = await sendWhatsAppPoll(phone, pollName, options, { userId, tipo: 'enquete' })
-    } catch (err) {
-      await releaseMessageClaimIfUndelivered(userId, 'checklist_poll', `${checklistId}:${today}`, err)
-      throw err
-    }
-
-    const dailyPollId = uuidv4()
-    await pool.query(
-      `INSERT INTO checklist_daily_polls (id, checklist_id, user_id, poll_date, waha_poll_id, total_count, poll_items, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'sent')`,
-      [dailyPollId, checklistId, userId, today, result.id, options.length, JSON.stringify(options)],
-    )
-
-    console.log(`[checklistDispatcher] poll enviado com sucesso: ${result.id}`)
-  } catch (err: any) {
-    if (err instanceof EnqueteIndisponivelError) throw err
-    if (err instanceof WhatsAppNumberNotFoundError) {
-      console.log(`[checklistDispatcher] número não encontrado no WAHA: ${err.message}`)
-      return
-    }
-    console.error(`[checklistDispatcher] erro ao enviar poll:`, err.message)
-    void registrarAtividade({ userId, kind: 'erro_tick', status: 'falha', ref: 'checklistDispatcher', error: err.message, meta: { checklist_id: checklistId } })
-  }
+export interface OpcoesDeEnvio {
+  /** Reenvio pedido pela pessoa: apaga o registro do dia e manda todas as metas de hoje. */
+  force?: boolean
+  /** Horário do agendador. Sem ele (retomar, enviar agora), vão as que já deveriam ter saído. */
+  hora?: number
 }
 
-export async function sendPollsForHour(hour: number): Promise<void> {
-  try {
-    // Sem gate pelo checklist: os dias padrão viram o default das metas que os
-    // herdam, e quem decide se há enquete hoje é a contagem de metas ativas.
-    const [rows]: any = await pool.query(
-      `SELECT c.id, c.user_id
+export interface ResultadoDoEnvio {
+  enviadas: number
+  /** Por que nada saiu, em uma frase que a tela pode mostrar. */
+  motivo: string | null
+}
+
+/** Envia as metas da vez. Lança quando o WhatsApp recusa ou não responde. */
+export async function sendDailyPoll(checklistId: string, userId: string, opts: OpcoesDeEnvio = {}): Promise<ResultadoDoEnvio> {
+  const ignorar = (error: string): ResultadoDoEnvio => {
+    console.log(`[checklistDispatcher] checklist ${checklistId} não enviado: ${error}`)
+    void registrarAtividade({ userId, kind: 'msg_enviada', status: 'ignorado', ref: 'checklist', error, meta: { checklist_id: checklistId } })
+    return { enviadas: 0, motivo: error }
+  }
+
+  const [checklistRows]: any = await pool.query(
+    `SELECT c.id, c.name, c.send_time, c.recurrence_type, c.recurrence_days, u.whatsapp_number
        FROM checklists c
        JOIN users u ON u.id = c.user_id
-       WHERE c.send_time = ? AND c.is_active = 1 AND u.is_active = 1 AND u.whatsapp_alerts_enabled = 1`,
+      WHERE c.id = ? AND c.is_active = 1 AND u.is_active = 1`,
+    [checklistId],
+  )
+  if (!checklistRows.length) return ignorar('O checklist está pausado')
+
+  const checklist = checklistRows[0]
+  const today = getTodaySaoPaulo()
+  const agora = relogioSP(new Date()).hora
+
+  const [itemRows]: any = await pool.query(
+    'SELECT text, recurrence_type, recurrence_days, send_hour FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order ASC',
+    [checklistId],
+  )
+  const ativos = itensAtivosNoDia<{ text: string; send_hour: number | null }>(itemRows, checklist, getDayOfWeekSaoPaulo())
+  // Sem nenhuma meta ativa hoje não há o que explicar com "já foi enviado".
+  if (ativos.length === 0) {
+    if (opts.force) throw new EnqueteIndisponivelError()
+    return ignorar('Nenhuma meta está ativa hoje')
+  }
+
+  const [[doDia]]: any = await pool.query(
+    'SELECT poll_items FROM checklist_daily_polls WHERE checklist_id = ? AND poll_date = ?',
+    [checklistId, today],
+  )
+  // Cada meta sai uma vez por dia. O texto é o que liga voto, estatística e marcação.
+  const jaEnviados = !doDia ? [] : doDia.poll_items == null ? itemRows.map((i: any) => i.text) : lerListaJson(doDia.poll_items)
+  const daVez = opts.force
+    ? ativos
+    : itensParaEnviar(ativos, jaEnviados, checklist.send_time, Number(agora.slice(0, 2)), opts.hora)
+  if (daVez.length === 0) return ignorar('As metas deste horário já foram enviadas ou marcadas')
+
+  if (opts.force) {
+    // Force é reenvio manual e explícito: apaga o registro do dia (com as
+    // enquetes dele). Duplicar aqui é decisão de quem clicou, não acidente do agendador.
+    await pool.query('DELETE FROM checklist_daily_polls WHERE checklist_id = ? AND poll_date = ?', [checklistId, today])
+  } else if (!doDia && await applyInactivityCheck(checklistId, userId, today)) {
+    // A trava de inatividade só é avaliada no primeiro envio natural do dia:
+    // com dois horários, ou um clique em "enviar agora", contaria duas vezes.
+    return { enviadas: 0, motivo: 'O checklist foi pausado depois de 3 dias sem resposta' }
+  }
+
+  const phone = checklist.whatsapp_number
+  if (!phone || phone.replace(/\D/g, '').length < 10) return ignorar('O usuário está sem um número de WhatsApp válido')
+
+  // O registro do dia só entra depois do envio, então ele protege o dado mas não
+  // a mensagem: várias instâncias passariam pela conferência acima e todas
+  // enviariam. Pedido pelo app usa a hora do clique, para uma falha indefinida
+  // da manhã não impedir a pessoa de mandar de novo.
+  const refKey = `${checklistId}:${today}:${opts.hora ?? agora.replace(':', '')}`
+  if (opts.force) await releaseMessageClaim(userId, 'checklist_poll', refKey)
+  if (!await claimMessage(userId, 'checklist_poll', refKey)) return ignorar('Este envio já está em andamento')
+
+  const metas = daVez.map((i) => i.text)
+  // Com mais de um horário, o nome diz de qual enquete se trata.
+  const variosHorarios = new Set(ativos.map((i) => horaDoItem(i, checklist.send_time))).size > 1
+  const nome = (checklist.name || 'Checklist Diário') +
+    (variosHorarios && !opts.force ? ` (${periodoDaHora(horaDoItem(daVez[0], checklist.send_time))})` : '')
+
+  let wahaPollId: string | null = null
+  try {
+    // O WhatsApp exige 2 opções para enquete: meta única vai por texto.
+    if (modoDeEnvio(metas.length) === 'texto') {
+      await sendWhatsAppText(
+        phone,
+        `📋 *${nome}*\n\nAgora é só 1 meta:\n• ${metas[0]}\n\nMarque pelo app ou responda:\n/marcar ${metas[0]}`,
+        { userId, tipo: 'checklist_texto' },
+      )
+    } else {
+      wahaPollId = (await sendWhatsAppPoll(phone, nome, metas, { userId, tipo: 'enquete' })).id
+    }
+  } catch (err) {
+    await releaseMessageClaimIfUndelivered(userId, 'checklist_poll', refKey, err)
+    throw err
+  }
+
+  await registrarEnvio(checklistId, userId, today, metas, wahaPollId)
+  console.log(`[checklistDispatcher] ${metas.length} meta(s) do checklist ${checklistId} enviada(s)`)
+  return { enviadas: metas.length, motivo: null }
+}
+
+export async function sendPollsForHour(hour: number, concorrencia = 1): Promise<void> {
+  try {
+    // Quem decide se há envio hoje são os dias de cada meta; aqui basta haver
+    // alguma com este horário, próprio ou do checklist.
+    const [rows]: any = await pool.query(
+      `SELECT c.id, c.user_id
+         FROM checklists c
+         JOIN users u ON u.id = c.user_id
+        WHERE c.is_active = 1 AND u.is_active = 1 AND u.whatsapp_alerts_enabled = 1
+          AND EXISTS (SELECT 1 FROM checklist_items i WHERE i.checklist_id = c.id AND COALESCE(i.send_hour, c.send_time) = ?)`,
       [hour],
     )
 
@@ -294,14 +259,19 @@ export async function sendPollsForHour(hour: number): Promise<void> {
 
     console.log(`[checklistDispatcher] ${rows.length} checklist(s) para avaliar às ${hour}h`)
 
-    for (const row of rows) {
-      try {
-        await sendDailyPoll(row.id, row.user_id)
-      } catch (err: any) {
-        console.error(`[checklistDispatcher] erro checklist ${row.id}:`, err.message)
-        void registrarAtividade({ userId: row.user_id, kind: 'erro_tick', status: 'falha', ref: 'checklistDispatcher', error: err.message, meta: { checklist_id: row.id } })
+    // Usuários em paralelo; os checklists de um mesmo usuário, em sequência.
+    await emParalelo(agruparPor<any>(rows, (r) => r.user_id), concorrencia, async (doUsuario) => {
+      for (const row of doUsuario) {
+        try {
+          await sendDailyPoll(row.id, row.user_id, { hora: hour })
+        } catch (err: any) {
+          console.error(`[checklistDispatcher] erro checklist ${row.id}:`, err.message)
+          // Número fora do WhatsApp já entra no log como falha de envio, todo dia.
+          if (err instanceof WhatsAppNumberNotFoundError) continue
+          void registrarAtividade({ userId: row.user_id, kind: 'erro_tick', status: 'falha', ref: 'checklistDispatcher', error: err.message, meta: { checklist_id: row.id } })
+        }
       }
-    }
+    })
   } catch (err: any) {
     console.error('[checklistDispatcher] erro no sendPollsForHour:', err.message)
   }

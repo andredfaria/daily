@@ -6,7 +6,7 @@ import { infoCategoria } from '../../../utils/categoriasGasto'
 import { useCategorias } from '../../../hooks/useCategorias'
 import { formatBRL, formatDate } from '../../../utils/format'
 import { rotuloPaga } from '../../../utils/pagamento'
-import { mesLocal, somarMeses } from '../../../utils/historicoContas'
+import { mesLocal, somarMeses } from '../../../utils/datas'
 
 const SELO: Record<ItemFechamentoContas['situacao'], string> = {
   paga: 'bg-tertiary/15 text-tertiary',
@@ -56,7 +56,7 @@ export const FechamentoContas: React.FC = () => {
             className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant cursor-pointer"
             aria-label="Mês anterior"
           >
-            <span className="material-symbols-outlined">chevron_left</span>
+            <span aria-hidden="true" className="material-symbols-outlined">chevron_left</span>
           </button>
           <span className="text-sm font-semibold text-on-surface min-w-[140px] text-center">{nomeMes}</span>
           <button
@@ -65,7 +65,7 @@ export const FechamentoContas: React.FC = () => {
             className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant disabled:opacity-30 cursor-pointer disabled:cursor-default"
             aria-label="Próximo mês"
           >
-            <span className="material-symbols-outlined">chevron_right</span>
+            <span aria-hidden="true" className="material-symbols-outlined">chevron_right</span>
           </button>
         </div>
       </div>
@@ -106,7 +106,7 @@ export const FechamentoContas: React.FC = () => {
                 <li key={c.category} className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="flex items-center gap-2 min-w-0 text-on-surface font-medium">
-                      <span className="material-symbols-outlined text-lg flex-shrink-0" style={{ color: cor }}>{info.icone}</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-lg flex-shrink-0 text-on-surface-variant">{info.icone}</span>
                       <span className="truncate">{info.nome}</span>
                     </span>
                     <span className="text-xs text-on-surface-variant flex-shrink-0 tabular-nums">

@@ -1,15 +1,16 @@
 import React from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { useOnline } from '../../hooks/useOnline'
 import Sidebar, { useNavItems } from './Sidebar'
 import Header from './Header'
 
 const BottomNav: React.FC = () => {
-  // Só os quatro destinos do dia a dia; Ativos, Avisos, Ajustes e Admin viram atalhos
-  // no cabeçalho. Com quatro células o rótulo cabe inteiro em 11px, sem abreviar.
+  // Só os quatro destinos do dia a dia; os outros viram atalhos no cabeçalho ou
+  // entram na lista do ícone Mais. Com quatro células o rótulo cabe inteiro em 11px, sem abreviar.
   // Sem botão Sair: ação destrutiva não divide barra com navegação. Sair vive em Configurações.
   const navItems = useNavItems().filter((item) => item.mobile === 'barra')
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest border-t border-outline-variant/50 flex items-stretch">
+    <nav aria-label="Principal" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest border-t border-outline-variant/50 flex items-stretch pb-[env(safe-area-inset-bottom)] px-[env(safe-area-inset-left)]">
       {navItems.map((item) => (
         <NavLink
           key={item.path}
@@ -24,6 +25,7 @@ const BottomNav: React.FC = () => {
           {({ isActive }) => (
             <>
               <span
+                aria-hidden="true"
                 className="material-symbols-outlined text-[22px]"
                 style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
               >
@@ -39,20 +41,28 @@ const BottomNav: React.FC = () => {
 }
 
 const Layout: React.FC = () => {
+  const online = useOnline()
   return (
-    <div className="min-h-dvh bg-background flex">
+    <div className="min-h-dvh bg-background flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <Sidebar />
 
       {/* Content area: no left margin on mobile, 220px on md+. min-w-0: sem ele, faixa com rolagem horizontal (filtros, índice) alarga a página inteira no mobile */}
       <div className="flex-1 min-w-0 md:ml-[220px] flex flex-col min-h-dvh">
         <Header />
 
+        {!online && (
+          <p role="status" className="flex items-center gap-2 px-4 md:px-6 py-2.5 bg-warning/15 text-sm text-warning">
+            <span className="material-symbols-outlined text-lg" aria-hidden="true">cloud_off</span>
+            Sem internet. Nada novo será salvo até a conexão voltar.
+          </p>
+        )}
+
         {/* Extra bottom padding on mobile to clear the bottom nav */}
-        <main className="flex-1 p-4 md:p-6 pb-[76px] md:pb-6">
+        <main className="flex-1 p-4 md:p-6 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-6">
           <Outlet />
         </main>
 
-        <footer className="hidden md:block text-center text-[11px] text-on-surface-variant/50 py-3 border-t border-outline-variant/20 select-none">
+        <footer className="hidden md:block text-center text-[11px] text-outline py-3 border-t border-outline-variant/20 select-none">
           Rotina v1.0.0 · Gestão do Dia a Dia
         </footer>
       </div>

@@ -1,9 +1,29 @@
-import { format, formatDistanceToNow, isToday, isTomorrow, isPast, parseISO } from 'date-fns'
+import { differenceInCalendarDays, format, isToday, isTomorrow, isPast, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import type { NotificationEnriched } from '../types'
 
 export const formatBRL = (value: number): string =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+
+/** Preço de uma unidade: cripto barata precisa das casas que o dinheiro corta. */
+export const formatPreco = (value: number): string =>
+  new Intl.NumberFormat('pt-BR', {
+    style: 'currency', currency: 'BRL', maximumFractionDigits: value > 0 && value < 1 ? 8 : 2,
+  }).format(value)
+
+/** "100", "0,005". */
+export const formatQuantidade = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 8 })
+
+/** Valor com sinal: "+R$ 10,00", "−R$ 10,00". */
+export const formatComSinal = (value: number): string =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatBRL(Math.abs(value))}`
+
+/** "+1,25%", "−0,40%". */
+export const formatPctComSinal = (value: number): string =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2).replace('.', ',')}%`
+
+/** "Rafa", "Rafa e Bia", "Rafa, Bia e Duda". */
+export const enumerar = (partes: string[]): string =>
+  partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`
 
 export const formatDate = (date: string | Date, pattern = 'dd/MM/yyyy'): string => {
   const d = typeof date === 'string' ? parseISO(date) : date
@@ -29,8 +49,7 @@ export const formatRelativeDate = (
   if (isTomorrow(d)) return { label: 'Amanhã', color: 'text-primary' }
   if (isPast(d)) return { label: 'Atrasado', color: 'text-error' }
 
-  const distance = formatDistanceToNow(d, { locale: ptBR, addSuffix: false })
-  return { label: `Em ${distance}`, color: 'text-on-surface-variant' }
+  return { label: `Em ${differenceInCalendarDays(d, new Date())} dias`, color: 'text-on-surface-variant' }
 }
 
 export const getBillIcon = (name: string): string => {
@@ -82,44 +101,4 @@ export const getRecurrenceShortLabel = (type: string): string => {
   if (type === 'semiannual') return 'SEMESTRAL'
   if (type === 'annual') return 'ANUAL'
   return 'AVULSO'
-}
-
-export const buildMessagePreview = (notif: NotificationEnriched): string => {
-  const dueDateStr = typeof notif.due_date === 'string'
-    ? notif.due_date.slice(0, 10)
-    : String(notif.due_date).slice(0, 10)
-  const [y, m, d] = dueDateStr.split('-')
-  const dueFmt = `${d}/${m}/${y}`
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const due = new Date(dueDateStr)
-  due.setHours(0, 0, 0, 0)
-  const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-
-  let relative: string
-  if (diffDays === 0) relative = 'hoje'
-  else if (diffDays === 1) relative = 'amanhã'
-  else if (diffDays > 1) relative = `em ${diffDays} dias`
-  else if (diffDays === -1) relative = 'venceu ontem'
-  else relative = `venceu há ${Math.abs(diffDays)} dias`
-
-  const amount = Number(notif.amount).toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-
-  let paymentSection = ''
-  if (notif.pm_type === 'pix') {
-    const keyTypeLabel: Record<string, string> = {
-      cpf: 'CPF', email: 'E-mail', phone: 'Telefone', random: 'Chave aleatória',
-    }
-    const label = notif.pix_key_type ? (keyTypeLabel[notif.pix_key_type] ?? notif.pix_key_type) : ''
-    const beneficiary = notif.pix_beneficiary ? `\nFavorecido: ${notif.pix_beneficiary}` : ''
-    paymentSection = `\n\n💳 *Pagamento:*\nPIX — ${label}: ${notif.pix_key}${beneficiary}`
-  } else if (notif.pm_type === 'boleto') {
-    paymentSection = `\n\n💳 *Pagamento:*\nBoleto:\n${notif.boleto_code}`
-  }
-
-  return `📅 *Lembrete de Vencimento — Rotina*\n\nConta: *${notif.bill_name}*\nValor: R$ ${amount}\nVencimento: *${relative} (${dueFmt})*${paymentSection}`
 }

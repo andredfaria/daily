@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express'
+import { z } from 'zod'
 import pool from '../db'
 import { formatDateSaoPaulo } from '../services/assetMath'
 import { parseValor } from '../services/whatsappCommands'
@@ -6,13 +7,17 @@ import {
   CATEGORIA_RESERVA,
   CategoriaDoUsuario,
   ICONES_CATEGORIA,
+  chavesOcultas,
   ehPadrao,
   inferirCategoria,
   validarNomeCategoria,
 } from '../services/expenseCategories'
-import { carregarCategorias, chavesOcultas } from '../services/expenseCategoryStore'
-import { validarCompra, type CamposCompra } from '../services/expensePurchase'
+import { carregarCategorias } from '../services/expenseCategoryStore'
+import { KINDS, MAX_NOTES, MAX_URL, validarCompra, type CamposCompra } from '../services/expensePurchase'
 import { validarIntervalo } from '../services/expenseGoals'
+import { corpoGasto, dataISO, dinheiro, texto, validarCorpo } from '../services/validacao'
+import { rota } from '../middleware/rota'
+import { situacaoDaCategoria } from '../services/orcamentoCategoriaStore'
 
 const router = Router()
 
@@ -166,6 +171,8 @@ router.delete('/categories/:key', async (req: Request, res: Response) => {
       'UPDATE bill_payments SET category = ? WHERE user_id = ? AND category = ?',
       [CATEGORIA_RESERVA, req.userId, key],
     )
+    // O limite era da categoria que sumiu; somá-lo ao de "outro" inventaria um número.
+    await conn.query('DELETE FROM category_budgets WHERE user_id = ? AND category = ?', [req.userId, key])
     await conn.commit()
     res.json({
       gastosMovidos: movidos.affectedRows,
@@ -230,7 +237,7 @@ function validarGasto(
 }
 
 // POST /api/expenses — { amount, description, category?, spent_on?, kind?, product_url?, notes? }
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', validarCorpo(corpoGasto), async (req: Request, res: Response) => {
   try {
     const v = validarGasto(req.body, false, await carregarCategorias(req.userId!))
     if ('erro' in v) return res.status(400).json({ error: v.erro })
@@ -244,7 +251,8 @@ router.post('/', async (req: Request, res: Response) => {
        VALUES (?, ?, ?, ?, ?, 'app', ?, ?, ?)`,
       [req.userId, amount, description, category, spent_on, kind ?? 'expense', product_url ?? null, notes ?? null],
     )
-    res.status(201).json({ ok: true })
+    const { orcamento } = await situacaoDaCategoria(req.userId!, category!, spent_on!.slice(0, 7))
+    res.status(201).json({ ok: true, orcamento })
   } catch (err: any) {
     console.error(err)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -252,7 +260,7 @@ router.post('/', async (req: Request, res: Response) => {
 })
 
 // PATCH /api/expenses/:id — qualquer subconjunto de { amount, description, category, spent_on, kind, product_url, notes }
-router.patch('/:id', async (req: Request, res: Response) => {
+router.patch('/:id', validarCorpo(corpoGasto), async (req: Request, res: Response) => {
   try {
     const v = validarGasto(req.body, true, await carregarCategorias(req.userId!))
     if ('erro' in v) return res.status(400).json({ error: v.erro })
@@ -273,16 +281,53 @@ router.patch('/:id', async (req: Request, res: Response) => {
   }
 })
 
-// DELETE /api/expenses/:id
-router.delete('/:id', async (req: Request, res: Response) => {
-  try {
-    const [result]: any = await pool.query('DELETE FROM expenses WHERE id = ? AND user_id = ?', [req.params.id, req.userId])
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'Gasto não encontrado' })
-    res.status(204).end()
-  } catch (err: any) {
-    console.error(err)
-    res.status(500).json({ error: 'Erro interno do servidor' })
-  }
+// DELETE /api/expenses/:id — devolve a linha apagada, que /restaurar aceita de volta
+router.delete('/:id', rota(async (req, res) => {
+  const [[apagado]]: any = await pool.query(
+    `SELECT id, amount, description, category, DATE_FORMAT(spent_on, '%Y-%m-%d') AS spent_on, source, message_ref,
+            import_ref, import_batch, kind, product_url, notes, created_at
+       FROM expenses WHERE id = ? AND user_id = ?`,
+    [req.params.id, req.userId],
+  )
+  if (!apagado) return res.status(404).json({ error: 'Gasto não encontrado' })
+  await pool.query('DELETE FROM expenses WHERE id = ? AND user_id = ?', [req.params.id, req.userId])
+  res.json({ ...apagado, amount: Number(apagado.amount) })
+}))
+
+const corpoRestaurar = z.object({
+  id: z.guid(),
+  amount: dinheiro,
+  description: texto(120, 'Descrição'),
+  category: z.string().max(36),
+  spent_on: dataISO,
+  source: z.enum(['whatsapp', 'app', 'atalho', 'importacao']),
+  message_ref: z.string().max(40).nullable().default(null),
+  import_ref: z.string().max(64).nullable().default(null),
+  import_batch: z.guid().nullable().default(null),
+  kind: z.enum(KINDS),
+  product_url: z.string().max(MAX_URL).nullable(),
+  notes: z.string().max(MAX_NOTES).nullable(),
+  created_at: z.iso.datetime(),
 })
+
+// POST /api/expenses/restaurar — desfaz a exclusão com o corpo que o DELETE devolveu
+router.post('/restaurar', validarCorpo(corpoRestaurar), rota(async (req, res) => {
+  const g = req.body
+  // O link vira <a href> na tela: passa pela mesma validação da criação.
+  const compra = validarCompra(g)
+  if ('erro' in compra) return res.status(400).json({ error: compra.erro })
+  // A categoria pode ter sido apagada nesse meio-tempo.
+  const existe = (await carregarCategorias(req.userId!)).some((c) => c.key === g.category)
+  // Dois toques no Desfazer: o segundo encontra a linha de volta e não faz nada.
+  await pool.query(
+    `INSERT IGNORE INTO expenses
+       (id, user_id, amount, description, category, spent_on, source, message_ref, import_ref, import_batch,
+        kind, product_url, notes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [g.id, req.userId, g.amount, g.description, existe ? g.category : CATEGORIA_RESERVA, g.spent_on, g.source,
+      g.message_ref, g.import_ref, g.import_batch, g.kind, g.product_url, g.notes, new Date(g.created_at)],
+  )
+  res.status(201).json({ ok: true })
+}))
 
 export default router

@@ -47,7 +47,7 @@ export const WeeklyTrendSparkline: React.FC<WeeklyTrendSparklineProps> = ({ hist
 
   return (
     <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-      <h3 className="text-base font-semibold text-on-surface mb-1">Tendência semanal</h3>
+      <h2 className="text-base font-semibold text-on-surface mb-1">Tendência semanal</h2>
       <p className="text-xs text-on-surface-variant mb-4">Conclusão média por semana (últimas 12 semanas)</p>
       {weeks.length < 2 ? (
         <p className="text-sm text-on-surface-variant">Dados insuficientes para exibir a tendência.</p>

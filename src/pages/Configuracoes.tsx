@@ -2,16 +2,25 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { notificationsApi } from '../api/notifications'
-import type { User } from '../types'
+import type { StatusWhatsapp, User } from '../types'
 import { useToast } from '../context/ToastContext'
-import { whatsappParaGravar } from '../utils/telefone'
+import { exibirTelefone } from '../utils/telefone'
 import NumberField from '../components/ui/NumberField'
 import { formatNumericInput, parseNumericInput } from '../utils/numberInput'
 import { useAuth } from '../context/AuthContext'
+import { useSair } from '../hooks/useSair'
 import { COMANDOS_WHATSAPP } from '../utils/comandosWhatsapp'
 import { WhatsAppProfileCard, WhatsAppProfile } from '../components/whatsapp/WhatsAppProfileCard'
+import WhatsappDesconectadoAviso from '../components/whatsapp/WhatsappDesconectadoAviso'
 import DispositivosCard from '../components/sessoes/DispositivosCard'
 import AtalhoIphoneCard from '../components/sessoes/AtalhoIphoneCard'
+import AssistenteCard from '../components/conta/AssistenteCard'
+import InstalarAppCard from '../components/conta/InstalarAppCard'
+import ContasCompartilhadasCard from '../components/conta/ContasCompartilhadasCard'
+import SeusDadosCard from '../components/conta/SeusDadosCard'
+import TrocarNumero from '../components/conta/TrocarNumero'
+import AvisoErro from '../components/ui/AvisoErro'
+import Interruptor from '../components/ui/Interruptor'
 import Select from '../components/ui/Select'
 
 const NOTIFICATION_HOURS = [7, 8, 9, 10, 12, 18]
@@ -23,7 +32,6 @@ const ASSET_ALERT_HOURS = Array.from({ length: 13 }, (_, i) => i + 11)
 
 interface NotificationSettings {
   whatsapp_alerts: boolean
-  weekly_summary: boolean
   days_before: number
   notification_time: number
   asset_alerts_enabled: boolean
@@ -39,23 +47,26 @@ interface SummaryBudgetSettings {
   summary_enabled: boolean
   summary_day_of_week: number
   monthly_expense_budget_limit: string
+  /** % de variação que destaca a conta; vazio desliga. */
+  bill_variation_alert_pct: string
   monthly_summary_enabled: boolean
 }
 
 const DAYS_OF_WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 const Configuracoes: React.FC = () => {
-  const { logout, refreshUser } = useAuth()
+  const { refreshUser } = useAuth()
+  const { sair, saindo } = useSair()
   const [user, setUser] = useState<User | null>(null)
   const [loadingUser, setLoadingUser] = useState(true)
+  const [falhou, setFalhou] = useState(false)
   const [editingProfile, setEditingProfile] = useState(false)
   const [profileName, setProfileName] = useState('')
-  const [profileWhatsapp, setProfileWhatsapp] = useState('')
+  const [trocandoNumero, setTrocandoNumero] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
 
   const [notifSettings, setNotifSettings] = useState<NotificationSettings>({
     whatsapp_alerts: true,
-    weekly_summary: false,
     days_before: 3,
     notification_time: 8,
     asset_alerts_enabled: true,
@@ -67,11 +78,13 @@ const Configuracoes: React.FC = () => {
     summary_enabled: false,
     summary_day_of_week: 1,
     monthly_expense_budget_limit: '',
+    bill_variation_alert_pct: '',
     monthly_summary_enabled: false,
   })
   const [savingSummary, setSavingSummary] = useState(false)
 
   const [wahaStatus, setWahaStatus] = useState<'loading' | 'connected' | 'disconnected'>('loading')
+  const [sessao, setSessao] = useState<StatusWhatsapp | null>(null)
   const [reconnecting, setReconnecting] = useState(false)
 
   const [wahaProfile, setWahaProfile] = useState<WhatsAppProfile | null>(null)
@@ -91,50 +104,32 @@ const Configuracoes: React.FC = () => {
   const fetchUser = useCallback(async () => {
     try {
       setLoadingUser(true)
+      setFalhou(false)
       const res = await client.get<UserResponse>('/users/me')
       const u = res.data
       setUser(u)
       setProfileName(u.name ?? '')
-      setProfileWhatsapp(u.whatsapp_number)
       setNotifSettings({
-        whatsapp_alerts: u.whatsapp_alerts_enabled ?? true,
-        weekly_summary: u.weekly_summary_enabled ?? false,
+        // O MySQL devolve 0/1; sem converter, `0 && <campo>` aparece como "0" na tela.
+        whatsapp_alerts: !!(u.whatsapp_alerts_enabled ?? true),
         days_before: u.default_days_before_alert ?? 3,
         notification_time: u.notification_time ?? 8,
-        asset_alerts_enabled: u.asset_alerts_enabled ?? true,
+        asset_alerts_enabled: !!(u.asset_alerts_enabled ?? true),
         asset_alert_hour: u.asset_alert_hour ?? 11,
       })
       setSummarySettings({
-        summary_enabled: u.summary_enabled ?? false,
+        summary_enabled: !!u.summary_enabled,
         summary_day_of_week: u.summary_day_of_week ?? 1,
         monthly_expense_budget_limit:
           u.monthly_expense_budget_limit != null
             ? formatNumericInput(Number(u.monthly_expense_budget_limit), 2, { padDecimals: true })
             : '',
-        monthly_summary_enabled: u.monthly_summary_enabled ?? true,
+        bill_variation_alert_pct: u.bill_variation_alert_pct != null ? String(u.bill_variation_alert_pct) : '',
+        monthly_summary_enabled: !!(u.monthly_summary_enabled ?? true),
       })
     } catch {
-      const placeholder: User = {
-        id: '1',
-        name: 'Usuário',
-        whatsapp_number: '+55 (11) 99999-9999',
-        timezone: 'America/Sao_Paulo',
-        is_active: true,
-        whatsapp_alerts_enabled: true,
-        weekly_summary_enabled: false,
-        default_days_before_alert: 3,
-        notification_time: 8,
-        summary_enabled: false,
-        summary_day_of_week: 1,
-        monthly_summary_enabled: false,
-        monthly_expense_budget_limit: null,
-        onboarding_completed: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }
-      setUser(placeholder)
-      setProfileName(placeholder.name ?? '')
-      setProfileWhatsapp(placeholder.whatsapp_number)
+      // Sem os dados de verdade a tela não abre: salvar por cima gravaria os padrões.
+      setFalhou(true)
     } finally {
       setLoadingUser(false)
     }
@@ -143,6 +138,7 @@ const Configuracoes: React.FC = () => {
   const fetchWahaStatus = useCallback(async () => {
     try {
       const res = await notificationsApi.getWahaStatus()
+      setSessao(res)
       setWahaStatus(res.connected ? 'connected' : 'disconnected')
     } catch {
       setWahaStatus('disconnected')
@@ -171,16 +167,11 @@ const Configuracoes: React.FC = () => {
 
   const handleSaveProfile = async () => {
     if (!profileName.trim()) return
-    const whatsapp = whatsappParaGravar(profileWhatsapp)
     setSavingProfile(true)
     try {
-      await client.patch('/users/me', {
-        name: profileName.trim(),
-        whatsapp_number: whatsapp,
-      })
-      setUser((prev) =>
-        prev ? { ...prev, name: profileName.trim(), whatsapp_number: whatsapp } : prev
-      )
+      await client.patch('/users/me', { name: profileName.trim() })
+      setUser((prev) => (prev ? { ...prev, name: profileName.trim() } : prev))
+      refreshUser().catch(() => {})
       setEditingProfile(false)
       success('Perfil atualizado!')
     } catch {
@@ -196,12 +187,13 @@ const Configuracoes: React.FC = () => {
     try {
       await client.patch('/users/me', {
         whatsapp_alerts_enabled: notifSettings.whatsapp_alerts,
-        weekly_summary_enabled: notifSettings.weekly_summary,
         default_days_before_alert: notifSettings.days_before,
         notification_time: notifSettings.notification_time,
         asset_alerts_enabled: notifSettings.asset_alerts_enabled,
         asset_alert_hour: notifSettings.asset_alert_hour,
       })
+      // Conta nova começa com a antecedência do usuário em sessão.
+      refreshUser().catch(() => {})
       success('Configurações salvas!')
     } catch {
       setNotifSettings(prev)
@@ -221,6 +213,7 @@ const Configuracoes: React.FC = () => {
         summary_enabled: summarySettings.summary_enabled,
         summary_day_of_week: summarySettings.summary_day_of_week,
         monthly_expense_budget_limit: expenseBudgetVal,
+        bill_variation_alert_pct: parseNumericInput(summarySettings.bill_variation_alert_pct),
         monthly_summary_enabled: summarySettings.monthly_summary_enabled,
       })
       // A página de Gastos lê o limite do usuário em sessão.
@@ -292,12 +285,19 @@ const Configuracoes: React.FC = () => {
     }
   }
 
+  if (falhou) {
+    return <AvisoErro texto="Não foi possível carregar as configurações." onTentar={fetchUser} />
+  }
+
   return (
     <div className="space-y-6 animate-fadeIn">
+      {wahaStatus === 'disconnected' && (
+        <WhatsappDesconectadoAviso sessao={sessao} reconectando={reconnecting} onReconectar={handleReconnect} />
+      )}
       {user && !user.is_active && (
         <div className="rounded-2xl border border-error/30 bg-error/10 p-5 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-start gap-3">
-            <span className="material-symbols-outlined text-error">pause_circle</span>
+            <span className="material-symbols-outlined text-error" aria-hidden="true">pause_circle</span>
             <div>
               <p className="text-sm font-semibold text-on-surface">Seus lembretes por WhatsApp estão pausados</p>
               <p className="text-xs text-on-surface-variant mt-0.5">
@@ -321,12 +321,12 @@ const Configuracoes: React.FC = () => {
           <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">person</span>
-                <h3 className="text-base font-semibold text-on-surface">Perfil</h3>
+                <span className="material-symbols-outlined text-primary" aria-hidden="true">person</span>
+                <h2 className="text-base font-semibold text-on-surface">Perfil</h2>
               </div>
               {!editingProfile && (
                 <button onClick={() => setEditingProfile(true)} className="btn-ghost text-xs">
-                  <span className="material-symbols-outlined text-base">edit</span>
+                  <span className="material-symbols-outlined text-base" aria-hidden="true">edit</span>
                   Editar Perfil
                 </button>
               )}
@@ -351,19 +351,6 @@ const Configuracoes: React.FC = () => {
                     className="input-field"
                   />
                 </div>
-                <div>
-                  <label htmlFor="perfil-whatsapp" className="label">WhatsApp</label>
-                  <input
-                    id="perfil-whatsapp"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    value={profileWhatsapp}
-                    onChange={(e) => setProfileWhatsapp(e.target.value)}
-                    className="input-field tabular-nums"
-                    placeholder="+55 (11) 99999-9999"
-                  />
-                </div>
                 <div className="flex gap-3">
                   <button onClick={handleSaveProfile} disabled={savingProfile} className="btn-primary">
                     {savingProfile && (
@@ -379,7 +366,9 @@ const Configuracoes: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 <ProfileField icon="badge" label="Nome" value={user?.name ?? 'Não definido'} />
-                <ProfileField icon="chat" label="WhatsApp" value={user?.whatsapp_number ?? '-'} />
+                <ProfileField icon="chat" label="WhatsApp" value={exibirTelefone(user?.whatsapp_number)}>
+                  <button onClick={() => setTrocandoNumero(true)} className="btn-ghost min-h-[44px] px-2 text-primary">Trocar</button>
+                </ProfileField>
                 <ProfileField icon="schedule" label="Fuso Horário" value={user?.timezone ?? 'America/Sao_Paulo'} />
               </div>
             )}
@@ -399,22 +388,22 @@ const Configuracoes: React.FC = () => {
           {/* Summary & Budget Card */}
           <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center gap-2 mb-5">
-              <span className="material-symbols-outlined text-primary">bar_chart</span>
-              <h3 className="text-base font-semibold text-on-surface">Resumo e Orcamento</h3>
+              <span className="material-symbols-outlined text-primary" aria-hidden="true">bar_chart</span>
+              <h2 className="text-base font-semibold text-on-surface">Resumo e orçamento</h2>
             </div>
 
             <div className="space-y-4">
-              <ToggleRow
-                label="Resumo semanal"
-                description="Receber resumo via WhatsApp no dia configurado"
-                checked={summarySettings.summary_enabled}
+              <Interruptor
+                rotulo="Resumo semanal"
+                descricao="Receber resumo via WhatsApp no dia configurado"
+                ligado={summarySettings.summary_enabled}
                 onChange={(v) => setSummarySettings((prev) => ({ ...prev, summary_enabled: v }))}
               />
 
-              <ToggleRow
-                label="Resumo mensal no WhatsApp"
-                description="Receba um fechamento do mês anterior no dia 1, com total por categoria e comparação com o orçamento."
-                checked={summarySettings.monthly_summary_enabled}
+              <Interruptor
+                rotulo="Resumo mensal no WhatsApp"
+                descricao="Receba um fechamento do mês anterior no dia 1, com total por categoria e comparação com o orçamento."
+                ligado={summarySettings.monthly_summary_enabled}
                 onChange={(v: boolean) => setSummarySettings((s) => ({ ...s, monthly_summary_enabled: v }))}
               />
 
@@ -445,6 +434,24 @@ const Configuracoes: React.FC = () => {
                     setSummarySettings((prev) => ({ ...prev, monthly_expense_budget_limit: v }))
                   }
                 />
+                <p className="text-xs text-on-surface-variant mt-2">
+                  Limite por categoria se define em{' '}
+                  <Link to="/gastos/metas" className="text-primary font-medium">Gastos › Metas</Link>.
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-outline-variant/30">
+                <NumberField
+                  label="Avisar quando a conta variar mais de"
+                  mode="integer"
+                  min={5}
+                  max={200}
+                  suffix="%"
+                  placeholder="Desligado"
+                  hint="Compara com a média dos últimos pagamentos ao pagar ou informar o valor. De 5 a 200; vazio desliga."
+                  value={summarySettings.bill_variation_alert_pct}
+                  onChange={(v) => setSummarySettings((prev) => ({ ...prev, bill_variation_alert_pct: v }))}
+                />
               </div>
 
               <button
@@ -455,7 +462,7 @@ const Configuracoes: React.FC = () => {
                 {savingSummary ? (
                   <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span className="material-symbols-outlined text-lg">save</span>
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">save</span>
                 )}
                 Salvar
               </button>
@@ -465,27 +472,21 @@ const Configuracoes: React.FC = () => {
           {/* Notifications Card */}
           <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center gap-2 mb-5">
-              <span className="material-symbols-outlined text-primary">notifications</span>
-              <h3 className="text-base font-semibold text-on-surface">Notificações</h3>
+              <span className="material-symbols-outlined text-primary" aria-hidden="true">notifications</span>
+              <h2 className="text-base font-semibold text-on-surface">Notificações</h2>
             </div>
 
             <div className="space-y-4">
-              <ToggleRow
-                label="Alertas WhatsApp"
-                description="Receber alertas de vencimento"
-                checked={notifSettings.whatsapp_alerts}
+              <Interruptor
+                rotulo="Alertas WhatsApp"
+                descricao="Receber alertas de vencimento"
+                ligado={notifSettings.whatsapp_alerts}
                 onChange={(v) => setNotifSettings((prev) => ({ ...prev, whatsapp_alerts: v }))}
               />
-              <ToggleRow
-                label="Resumo Semanal"
-                description="Receber resumo toda segunda"
-                checked={notifSettings.weekly_summary}
-                onChange={(v) => setNotifSettings((prev) => ({ ...prev, weekly_summary: v }))}
-              />
-              <ToggleRow
-                label="Alertas de ativos"
-                description="Receber aviso de preço-alvo e stop"
-                checked={notifSettings.asset_alerts_enabled}
+              <Interruptor
+                rotulo="Alertas de ativos"
+                descricao="Receber aviso de preço-alvo e stop"
+                ligado={notifSettings.asset_alerts_enabled}
                 onChange={(v) => setNotifSettings((prev) => ({ ...prev, asset_alerts_enabled: v }))}
               />
 
@@ -502,7 +503,7 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-base">remove</span>
+                      <span className="material-symbols-outlined text-base" aria-hidden="true">remove</span>
                     </button>
                     <span
                       aria-live="polite"
@@ -519,8 +520,9 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-base">add</span>
+                      <span className="material-symbols-outlined text-base" aria-hidden="true">add</span>
                     </button>
+                    <span className="text-sm text-on-surface-variant">nas contas novas</span>
                   </div>
                 </div>
 
@@ -561,7 +563,7 @@ const Configuracoes: React.FC = () => {
                 {savingNotif ? (
                   <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span className="material-symbols-outlined text-lg">save</span>
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">save</span>
                 )}
                 Salvar
               </button>
@@ -572,8 +574,8 @@ const Configuracoes: React.FC = () => {
           <div className="section-card mb-5 break-inside-avoid">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">send</span>
-                <h3 className="text-base font-semibold text-on-surface">WhatsApp</h3>
+                <span className="material-symbols-outlined text-primary" aria-hidden="true">send</span>
+                <h2 className="text-base font-semibold text-on-surface">WhatsApp</h2>
               </div>
               {/* Status WAHA */}
               <div className="flex items-center gap-1.5">
@@ -593,13 +595,9 @@ const Configuracoes: React.FC = () => {
                   <button
                     onClick={handleReconnect}
                     disabled={reconnecting}
-                    className="btn-ghost text-xs ml-1 py-0.5 px-2"
+                    className="btn-ghost text-xs ml-1 px-2"
                   >
-                    {reconnecting ? (
-                      <span className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      'Reconectar'
-                    )}
+                    {reconnecting ? 'Reconectando…' : 'Reconectar'}
                   </button>
                 )}
               </div>
@@ -622,7 +620,7 @@ const Configuracoes: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-lg">send</span>
+                    <span className="material-symbols-outlined text-lg" aria-hidden="true">send</span>
                     Mensagem de Teste
                   </>
                 )}
@@ -640,7 +638,7 @@ const Configuracoes: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-lg">notifications_active</span>
+                    <span className="material-symbols-outlined text-lg" aria-hidden="true">notifications_active</span>
                     Disparar Notificações de Hoje
                   </>
                 )}
@@ -655,7 +653,7 @@ const Configuracoes: React.FC = () => {
                     : 'bg-error-container/30 border border-error/30 text-error'
                 }`}
               >
-                <span className="material-symbols-outlined text-base flex-shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-base flex-shrink-0 mt-0.5" aria-hidden="true">
                   {testResult.success ? 'check_circle' : 'error'}
                 </span>
                 <p className="leading-relaxed">{testResult.message}</p>
@@ -667,15 +665,15 @@ const Configuracoes: React.FC = () => {
                 <p className="text-on-surface font-medium mb-2">Resultado do disparo:</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   <span className="flex items-center gap-1 text-tertiary">
-                    <span className="material-symbols-outlined text-base">check_circle</span>
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>
                     {dispatchResult.sent} enviadas
                   </span>
                   <span className="flex items-center gap-1 text-error">
-                    <span className="material-symbols-outlined text-base">cancel</span>
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">cancel</span>
                     {dispatchResult.failed} falhas
                   </span>
                   <span className="flex items-center gap-1 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-base">skip_next</span>
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">skip_next</span>
                     {dispatchResult.skipped} ignoradas
                   </span>
                 </div>
@@ -686,16 +684,24 @@ const Configuracoes: React.FC = () => {
         </div>
       </div>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5" aria-label="Atalho e dispositivos">
-        <AtalhoIphoneCard />
-        <DispositivosCard />
-      </section>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div className="space-y-5">
+          <AssistenteCard />
+          <ContasCompartilhadasCard />
+          <AtalhoIphoneCard />
+          <InstalarAppCard />
+        </div>
+        <div className="space-y-5">
+          <DispositivosCard />
+          <SeusDadosCard />
+        </div>
+      </div>
 
       {/* Comandos por WhatsApp — lista em utils/comandosWhatsapp.ts */}
       <section className="section-card" aria-labelledby="comandos-whatsapp-titulo">
         <div className="flex items-center gap-2 mb-2">
-          <span className="material-symbols-outlined text-primary">terminal</span>
-          <h3 id="comandos-whatsapp-titulo" className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h3>
+          <span className="material-symbols-outlined text-primary" aria-hidden="true">terminal</span>
+          <h2 id="comandos-whatsapp-titulo" className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h2>
         </div>
         <p className="text-sm text-on-surface-variant mb-4 leading-relaxed">
           Mande uma destas mensagens para o número do Rotina e receba a resposta na hora.
@@ -717,7 +723,7 @@ const Configuracoes: React.FC = () => {
               <span className="block font-semibold">Ver exemplos e guia completo</span>
               <span className="mt-0.5 block text-xs text-on-surface-variant">Confira respostas e detalhes de uso.</span>
             </span>
-            <span className="material-symbols-outlined text-base">arrow_forward</span>
+            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
           </Link>
         </div>
       </section>
@@ -725,13 +731,24 @@ const Configuracoes: React.FC = () => {
       {/* Sair — saiu do bottom nav mobile: ação destrutiva não divide barra com navegação */}
       <div className="section-card">
         <button
-          onClick={logout}
+          onClick={sair}
+          disabled={saindo}
           className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
         >
-          <span className="material-symbols-outlined text-lg">logout</span>
-          Sair da conta
+          <span className="material-symbols-outlined text-lg" aria-hidden="true">logout</span>
+          {saindo ? 'Saindo...' : 'Sair da conta'}
         </button>
       </div>
+
+      {trocandoNumero && (
+        <TrocarNumero
+          onFechar={() => setTrocandoNumero(false)}
+          onTrocado={(numero) => {
+            setUser((prev) => (prev ? { ...prev, whatsapp_number: numero } : prev))
+            fetchWahaProfile()
+          }}
+        />
+      )}
 
     </div>
   )
@@ -742,44 +759,18 @@ interface ProfileFieldProps {
   icon: string
   label: string
   value: string
+  /** Ação à direita (ex.: Trocar). */
+  children?: React.ReactNode
 }
 
-const ProfileField: React.FC<ProfileFieldProps> = ({ icon, label, value }) => (
+const ProfileField: React.FC<ProfileFieldProps> = ({ icon, label, value, children }) => (
   <div className="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
-    <span className="material-symbols-outlined text-on-surface-variant text-lg">{icon}</span>
-    <div>
+    <span className="material-symbols-outlined text-on-surface-variant text-lg" aria-hidden="true">{icon}</span>
+    <div className="flex-1 min-w-0">
       <p className="text-xs text-on-surface-variant mb-0.5">{label}</p>
-      <p className="text-sm font-medium text-on-surface">{value}</p>
+      <p className="text-sm font-medium text-on-surface tabular-nums break-words">{value}</p>
     </div>
-  </div>
-)
-
-interface ToggleRowProps {
-  label: string
-  description: string
-  checked: boolean
-  onChange: (v: boolean) => void
-}
-
-const ToggleRow: React.FC<ToggleRowProps> = ({ label, description, checked, onChange }) => (
-  <div className="flex items-center justify-between">
-    <div>
-      <p className="text-sm font-medium text-on-surface">{label}</p>
-      <p className="text-xs text-on-surface-variant">{description}</p>
-    </div>
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      className={`relative w-10 h-5 rounded-full transition-all duration-300 flex-shrink-0 ${
-        checked ? 'bg-tertiary shadow-[0_0_6px_rgba(74,225,118,0.3)]' : 'bg-outline/30'
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${
-          checked ? 'left-5' : 'left-0.5'
-        }`}
-      />
-    </button>
+    {children}
   </div>
 )
 

@@ -15,6 +15,7 @@ const AdminShell: React.FC = () => {
           { to: 'usuarios', label: 'Usuários', icon: 'group' },
           { to: 'mensagens', label: 'Mensagens', icon: 'chat' },
           { to: 'erros', label: 'Erros', icon: 'error' },
+          { to: 'saude', label: 'Saúde', icon: 'monitor_heart' },
         ]}
       />
       <Outlet />

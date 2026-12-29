@@ -4,7 +4,8 @@ import { ptBR } from 'date-fns/locale'
 import { notificationsApi } from '../api/notifications'
 import { checklistsApi } from '../api/checklists'
 import type { NotificationEnriched, NotificationStatus, ChecklistPollNotif } from '../types'
-import { formatBRL, formatDate, getBillIcon, buildMessagePreview } from '../utils/format'
+import { formatBRL, formatDate, getBillIcon } from '../utils/format'
+import { horaCurta } from '../utils/atividade'
 import { useToast } from '../context/ToastContext'
 import { SkeletonRow } from '../components/ui/Skeleton'
 
@@ -35,7 +36,7 @@ const statusConfig: Record<NotificationStatus, { icon: string; label: string; co
 const MessageBubble: React.FC<{ text: string }> = ({ text }) => {
   const parts = text.split(/(\*[^*]+\*)/g)
   return (
-    <div className="bg-[#1f7e4a] rounded-xl rounded-bl-sm px-3 py-2.5 max-w-[85%] text-white text-xs leading-relaxed">
+    <div className="bg-tertiary/15 rounded-xl rounded-bl-sm px-3 py-2.5 max-w-[85%] text-on-surface text-xs leading-relaxed">
       {parts.map((part, i) => {
         if (part.startsWith('*') && part.endsWith('*')) {
           return <strong key={i}>{part.slice(1, -1)}</strong>
@@ -73,6 +74,7 @@ const PollResult: React.FC<{ poll: ChecklistPollNotif }> = ({ poll }) => (
             className={`flex items-center gap-2 text-xs ${done ? 'text-on-surface' : 'text-on-surface-variant line-through'}`}
           >
             <span
+              aria-hidden="true"
               className={`material-symbols-outlined text-base flex-shrink-0 ${done ? 'text-tertiary' : 'text-outline'}`}
               style={done ? { fontVariationSettings: "'FILL' 1" } : undefined}
             >
@@ -121,7 +123,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
     ? 'bg-primary'
     : 'bg-outline/30'
 
-  const messageText = notif.message_body || buildMessagePreview(notif)
+  const messageText = notif.message_body || notif.preview || ''
 
   return (
     <div className={`rounded-xl border transition-all duration-200 overflow-hidden ${
@@ -129,11 +131,12 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
     } bg-surface-container/40 hover:bg-surface-container`}>
       <button
         onClick={onToggle}
+        aria-expanded={isExpanded}
         className="w-full flex items-center gap-3 p-3 sm:p-4 text-left min-h-[44px]"
       >
         <div className={`w-1 h-10 rounded-full flex-shrink-0 ${leftBarColor}`} />
         <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-          <span className="material-symbols-outlined text-primary text-lg">{icon}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-primary text-lg">{icon}</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -146,19 +149,20 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
             Vence: {formatDate(notif.due_date)}
             {notif.status === 'scheduled' && ` · Envio: ${formatDate(notif.scheduled_for)}`}
             {notif.sent_at && ` · Enviado: ${format(parseISO(notif.sent_at), 'dd/MM HH:mm')}`}
+            {isFailed && notif.next_attempt_at && ` · Nova tentativa às ${horaCurta(notif.next_attempt_at)}`}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <p className="text-sm font-bold text-on-surface hidden sm:block tabular-nums">{formatBRL(notif.amount)}</p>
           {notif.status !== 'scheduled' && (
             <span className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${cfg.bg} ${cfg.color}`}>
-              <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
                 {cfg.icon}
               </span>
-              <span className="hidden sm:inline">{cfg.label}</span>
+              <span className="sr-only sm:not-sr-only">{cfg.label}</span>
             </span>
           )}
-          <span className={`material-symbols-outlined text-base text-on-surface-variant transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
+          <span aria-hidden="true" className={`material-symbols-outlined text-base text-on-surface-variant transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
             expand_more
           </span>
         </div>
@@ -181,7 +185,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
                 >
                   {isResending
                     ? <span className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                    : <span className="material-symbols-outlined text-base">send</span>
+                    : <span aria-hidden="true" className="material-symbols-outlined text-base">send</span>
                   }
                   Enviar agora
                 </button>
@@ -189,7 +193,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
                   onClick={onCancelRequest}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold min-h-[44px] bg-error/10 text-error border border-error/30 hover:bg-error/20 transition-all duration-200"
                 >
-                  <span className="material-symbols-outlined text-base">delete</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
                   Cancelar envio
                 </button>
               </>
@@ -197,21 +201,18 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
 
             {isScheduled && confirmingCancel && (
               <div className="flex items-center gap-2 w-full p-2.5 rounded-lg bg-error/10 border border-error/30">
-                <span className="material-symbols-outlined text-error text-base">warning</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-error text-base">warning</span>
                 <span className="text-xs text-error flex-1">Remover lembrete agendado?</span>
                 <button
                   onClick={onCancelConfirm}
                   disabled={isCancelling}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-error text-white min-h-[36px] disabled:opacity-50"
+                  className="px-3 rounded-lg text-xs font-bold bg-error-container text-on-error-container min-h-[44px] disabled:opacity-50"
                 >
-                  {isCancelling
-                    ? <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin inline-block" />
-                    : 'Remover'
-                  }
+                  {isCancelling ? 'Removendo…' : 'Remover'}
                 </button>
                 <button
                   onClick={onCancelAbort}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant min-h-[36px]"
+                  className="px-3 rounded-lg text-xs font-semibold text-on-surface-variant min-h-[44px]"
                 >
                   Manter
                 </button>
@@ -226,7 +227,7 @@ const BillFeedRow: React.FC<BillFeedRowProps> = ({
               >
                 {isResending
                   ? <span className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                  : <span className="material-symbols-outlined text-base">refresh</span>
+                  : <span aria-hidden="true" className="material-symbols-outlined text-base">refresh</span>
                 }
                 Reenviar
               </button>
@@ -265,11 +266,12 @@ const ChecklistFeedRow: React.FC<ChecklistFeedRowProps> = ({ poll, isExpanded, o
     } bg-surface-container/40 hover:bg-surface-container`}>
       <button
         onClick={onToggle}
+        aria-expanded={isExpanded}
         className="w-full flex items-center gap-3 p-3 sm:p-4 text-left min-h-[44px]"
       >
         <div className={`w-1 h-10 rounded-full flex-shrink-0 ${leftBarColor}`} />
         <div className="w-10 h-10 rounded-xl bg-tertiary/10 flex items-center justify-center flex-shrink-0">
-          <span className="material-symbols-outlined text-tertiary text-lg">checklist</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-tertiary text-lg">checklist</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -291,7 +293,7 @@ const ChecklistFeedRow: React.FC<ChecklistFeedRowProps> = ({ poll, isExpanded, o
           ) : (
             <span className="text-sm font-bold text-tertiary">{poll.completion_pct}%</span>
           )}
-          <span className={`material-symbols-outlined text-base text-on-surface-variant transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
+          <span aria-hidden="true" className={`material-symbols-outlined text-base text-on-surface-variant transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
             expand_more
           </span>
         </div>
@@ -306,7 +308,7 @@ const ChecklistFeedRow: React.FC<ChecklistFeedRowProps> = ({ poll, isExpanded, o
               </p>
               {poll.items.map((item, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs text-on-surface-variant">
-                  <span className="material-symbols-outlined text-base text-outline">radio_button_unchecked</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base text-outline">radio_button_unchecked</span>
                   {item}
                 </div>
               ))}
@@ -343,10 +345,10 @@ const TabButton: React.FC<{
   <button
     onClick={onClick}
     className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 min-h-[44px] ${
-      active ? 'bg-surface-container-high text-on-surface shadow-sm' : 'text-on-surface-variant hover:text-on-surface'
+      active ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant hover:text-on-surface'
     }`}
   >
-    <span className="material-symbols-outlined text-base">{icon}</span>
+    <span aria-hidden="true" className="material-symbols-outlined text-base">{icon}</span>
     {label}
     {count !== undefined && (
       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${countColor}`}>{count}</span>
@@ -358,7 +360,7 @@ const TabButton: React.FC<{
 
 const EmptyState: React.FC<{ icon: string; title: string; description: string }> = ({ icon, title, description }) => (
   <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-    <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">{icon}</span>
+    <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">{icon}</span>
     <h3 className="text-base font-semibold text-on-surface mb-2">{title}</h3>
     <p className="text-sm text-on-surface-variant">{description}</p>
   </div>
@@ -436,8 +438,8 @@ const Notificacoes: React.FC = () => {
   }, [showError])
 
   useEffect(() => {
-    notificationsApi.materialize(30).catch(() => {})
-    fetchUpcoming()
+    // A lista só sai completa depois de criar os lembretes dos próximos 30 dias.
+    notificationsApi.materialize(30).catch(() => {}).then(fetchUpcoming)
     fetchHistory()
   }, [fetchUpcoming, fetchHistory])
 
@@ -565,7 +567,7 @@ const Notificacoes: React.FC = () => {
           icon="history"
           label="Histórico"
           count={failedCount > 0 ? failedCount : undefined}
-          countColor="bg-error text-white"
+          countColor="bg-error text-on-error"
         />
       </div>
 
@@ -573,10 +575,9 @@ const Notificacoes: React.FC = () => {
         <div className="space-y-2">
           {/* Janela de 30 dias */}
           <div className="flex items-center gap-2 px-1">
-            <span className="material-symbols-outlined text-base text-on-surface-variant">calendar_month</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-base text-on-surface-variant">calendar_month</span>
             <span className="text-xs text-on-surface-variant">
-              Próximos <strong className="text-on-surface">30 dias</strong> · Alerta configurado por conta em{' '}
-              <strong className="text-on-surface">Configurações → Antecedência</strong>
+              Próximos <strong className="text-on-surface">30 dias</strong> · A antecedência fica no cadastro de cada conta
             </span>
           </div>
 
@@ -584,7 +585,7 @@ const Notificacoes: React.FC = () => {
             Array.from({ length: 4 }).map((_, i) => <SkeletonRow key={i} />)
           ) : upcoming.length === 0 ? (
             <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
-              <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">
+              <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">
                 notifications_off
               </span>
               <h3 className="text-base font-semibold text-on-surface mb-2">Nenhum envio nos próximos 30 dias</h3>
@@ -594,11 +595,11 @@ const Notificacoes: React.FC = () => {
               </p>
               <div className="inline-flex flex-col gap-1.5 text-left bg-surface-container rounded-xl px-4 py-3 text-xs text-on-surface-variant">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base text-primary">info</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base text-primary">info</span>
                   <span>Sem contas ativas com vencimento nos próximos 30 dias</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base text-primary">info</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base text-primary">info</span>
                   <span>Ou todas as contas próximas já foram pagas</span>
                 </div>
               </div>
@@ -627,14 +628,14 @@ const Notificacoes: React.FC = () => {
                   onClick={() => setHistoryFilter(f.value)}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-200 min-h-[44px] ${
                     historyFilter === f.value
-                      ? 'bg-primary text-on-primary-fixed shadow-sm'
+                      ? 'bg-primary text-on-primary-fixed'
                       : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   {f.label}
                   {count > 0 && (
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                      historyFilter === f.value ? 'bg-white/20 text-white' : 'bg-outline/15 text-on-surface-variant'
+                      historyFilter === f.value ? 'bg-on-primary-fixed/15 text-on-primary-fixed' : 'bg-outline/15 text-on-surface-variant'
                     }`}>
                       {count}
                     </span>

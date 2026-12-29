@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { useNavItems } from './Sidebar'
+import MenuMais from './MenuMais'
+import { useNavItems, type NavItem } from './Sidebar'
 
 // Resolvido por prefixo porque as páginas com aba têm sub-rota (/contas/lista).
 // A aba corrente não entra no título — a TabNav logo abaixo já a mostra.
@@ -8,14 +9,20 @@ import { useNavItems } from './Sidebar'
 const pageTitles: { prefix: string; title: string }[] = [
   { prefix: '/contas/nova', title: 'Nova Conta' },
   { prefix: '/contas', title: 'Minhas Contas' },
+  { prefix: '/gastos/importar', title: 'Importar extrato' },
   { prefix: '/gastos', title: 'Meus Gastos' },
+  { prefix: '/planejamento', title: 'Planejamento' },
   { prefix: '/ativos', title: 'Meus Ativos' },
   { prefix: '/checklists', title: 'Checklists' },
+  { prefix: '/lembretes', title: 'Lembretes' },
+  { prefix: '/diario', title: 'Diário' },
   { prefix: '/notificacoes', title: 'Notificações' },
   { prefix: '/configuracoes', title: 'Configurações' },
   { prefix: '/como-usar', title: 'Como usar' },
   { prefix: '/admin', title: 'Admin' },
 ]
+
+const ITEM_AJUDA: NavItem = { path: '/como-usar', label: 'Como usar', icon: 'help', mobile: 'mais' }
 
 // Botão de ícone 44×44 do cabeçalho; o atalho da tela aberta fica em primary sobre
 // surface-container-high com o ícone preenchido, como o item ativo da Sidebar.
@@ -28,6 +35,7 @@ const classeAtalho = ({ isActive }: { isActive: boolean }) =>
 
 const IconeAtalho: React.FC<{ icon: string; ativo: boolean }> = ({ icon, ativo }) => (
   <span
+    aria-hidden="true"
     className="material-symbols-outlined text-[22px]"
     style={ativo ? { fontVariationSettings: "'FILL' 1" } : undefined}
   >
@@ -37,9 +45,14 @@ const IconeAtalho: React.FC<{ icon: string; ativo: boolean }> = ({ icon, ativo }
 
 const Header: React.FC = () => {
   const location = useLocation()
-  // No celular, Ativos, Avisos, Ajustes e Admin saem da barra inferior e ficam aqui.
-  // No desktop a Sidebar já mostra todos, então só o help aparece.
-  const atalhos = useNavItems().filter((item) => item.mobile === 'topo')
+  const [maisAberto, setMaisAberto] = useState(false)
+  // No celular, Ativos, Avisos, Ajustes e Admin saem da barra inferior e ficam aqui,
+  // e o resto (com a ajuda) abre pelo ícone Mais. No desktop a Sidebar já mostra
+  // todos, então só o help aparece.
+  const itens = useNavItems()
+  const atalhos = itens.filter((item) => item.mobile === 'topo')
+  const noMais = [...itens.filter((item) => item.mobile === 'mais'), ITEM_AJUDA]
+  const maisAtivo = noMais.some((item) => location.pathname.startsWith(item.path))
 
   const title =
     location.pathname === '/'
@@ -48,9 +61,15 @@ const Header: React.FC = () => {
         ? 'Editar Conta'
         : pageTitles.find((p) => location.pathname.startsWith(p.prefix))?.title ?? 'Rotina'
 
+  // A aba do navegador e o leitor de tela dizem em que tela a pessoa está.
+  useEffect(() => {
+    document.title = title === 'Home' || title === 'Rotina' ? 'Rotina' : `${title} · Rotina`
+    return () => { document.title = 'Rotina' }
+  }, [title])
+
   return (
     <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/30 pl-4 pr-1.5 md:px-6 h-14 md:h-16 flex items-center gap-2 md:gap-3">
-      <h2 className="flex-1 min-w-0 truncate text-sm md:text-base font-semibold text-on-surface">{title}</h2>
+      <h1 className="flex-1 min-w-0 truncate text-sm md:text-base font-semibold text-on-surface">{title}</h1>
       <nav aria-label="Atalhos" className="flex items-center shrink-0 md:-mr-2">
         {atalhos.map((item) => (
           <NavLink
@@ -64,10 +83,26 @@ const Header: React.FC = () => {
             {({ isActive }) => <IconeAtalho icon={item.icon} ativo={isActive} />}
           </NavLink>
         ))}
-        <NavLink to="/como-usar" className={classeAtalho} title="Como usar" aria-label="Como usar o Rotina">
-          {({ isActive }) => <IconeAtalho icon="help" ativo={isActive} />}
+        <button
+          type="button"
+          onClick={() => setMaisAberto(true)}
+          aria-label="Mais opções"
+          aria-haspopup="dialog"
+          aria-expanded={maisAberto}
+          className={`md:hidden ${classeAtalho({ isActive: maisAtivo })}`}
+        >
+          <IconeAtalho icon="apps" ativo={maisAtivo} />
+        </button>
+        <NavLink
+          to={ITEM_AJUDA.path}
+          className={(estado) => `max-md:hidden ${classeAtalho(estado)}`}
+          title={ITEM_AJUDA.label}
+          aria-label="Como usar o Rotina"
+        >
+          {({ isActive }) => <IconeAtalho icon={ITEM_AJUDA.icon} ativo={isActive} />}
         </NavLink>
       </nav>
+      <MenuMais aberto={maisAberto} onFechar={() => setMaisAberto(false)} itens={noMais} />
     </header>
   )
 }

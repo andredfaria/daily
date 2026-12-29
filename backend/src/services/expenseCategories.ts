@@ -95,6 +95,9 @@ export function montarCategorias(linhas: LinhaCategoria[]): CategoriaDoUsuario[]
   return [...padrao, ...proprias]
 }
 
+export const chavesOcultas = (categorias: CategoriaDoUsuario[]): Set<string> =>
+  new Set(categorias.filter((c) => c.oculta).map((c) => c.key))
+
 const semAcento = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const chaveDeBusca = (s: string): string => semAcento(s).replace(/[^a-z0-9]/g, '')
 

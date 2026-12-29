@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
+import { contaVisivel } from './contaVisivel'
 
 function toDateString(d: Date): string {
   const y = d.getFullYear()
@@ -19,6 +20,7 @@ function getTodaySaoPaulo(): string {
   return `${p.year}-${p.month}-${p.day}`
 }
 
+/** Cria os lembretes do dia para a pessoa: das contas dela e das compartilhadas no grupo. */
 export async function materializeForUser(userId: string, targetDate?: string): Promise<number> {
   const date = targetDate ?? getTodaySaoPaulo()
 
@@ -27,8 +29,8 @@ export async function materializeForUser(userId: string, targetDate?: string): P
             CASE WHEN o.due_date = ? THEN 'on_due_date' ELSE 'before_due' END AS notif_type
      FROM bill_occurrences o
      JOIN bills b ON b.id = o.bill_id
-     JOIN users u ON u.id = b.user_id
-     WHERE u.id = ?
+     JOIN users u ON u.id = ?
+     WHERE ${contaVisivel('u.id')}
        AND b.is_active = 1
        AND o.paid_at IS NULL
        AND (
@@ -37,7 +39,7 @@ export async function materializeForUser(userId: string, targetDate?: string): P
        )
        AND NOT EXISTS (
          SELECT 1 FROM notifications n2
-         WHERE n2.bill_occurrence_id = o.id AND n2.scheduled_for = ?
+         WHERE n2.bill_occurrence_id = o.id AND n2.scheduled_for = ? AND n2.user_id = u.id
        )`,
     [date, userId, date, date, date]
   )
@@ -46,11 +48,11 @@ export async function materializeForUser(userId: string, targetDate?: string): P
 
   const now = new Date()
   const values = candidates.map((c: any) => [
-    uuidv4(), c.occurrence_id, c.notif_type, date, 'scheduled', now, now,
+    uuidv4(), userId, c.occurrence_id, c.notif_type, date, 'scheduled', now, now,
   ])
 
   await pool.query(
-    `INSERT INTO notifications (id, bill_occurrence_id, type, scheduled_for, status, created_at, updated_at) VALUES ?`,
+    `INSERT INTO notifications (id, user_id, bill_occurrence_id, type, scheduled_for, status, created_at, updated_at) VALUES ?`,
     [values]
   )
 

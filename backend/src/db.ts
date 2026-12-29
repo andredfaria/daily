@@ -9,6 +9,9 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  // DATE sai como 'AAAA-MM-DD'. Como objeto Date, virava meia-noite UTC no JSON
+  // e o navegador em São Paulo mostrava o dia anterior.
+  dateStrings: ['DATE'],
 })
 
 export default pool

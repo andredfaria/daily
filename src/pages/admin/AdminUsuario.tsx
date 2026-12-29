@@ -65,7 +65,7 @@ const AdminUsuario: React.FC = () => {
 
   const voltar = (
     <Link to="/admin/usuarios" className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface min-h-[44px]">
-      <span className="material-symbols-outlined text-lg">arrow_back</span>Usuários
+      <span aria-hidden="true" className="material-symbols-outlined text-lg">arrow_back</span>Usuários
     </Link>
   )
 
@@ -76,9 +76,9 @@ const AdminUsuario: React.FC = () => {
     <div className="space-y-5">
       {voltar}
       <div>
-        <h1 className="text-lg font-semibold text-on-surface flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-on-surface flex items-center gap-2">
           {u.name ?? 'Sem nome'} {!!u.is_admin && <SeloVoce />}
-        </h1>
+        </h2>
         <p className="text-sm text-on-surface-variant">{u.whatsapp_number}</p>
         <p className="text-xs text-on-surface-variant mt-1">
           Último acesso: {u.ultimo_acesso ? tempoRelativo(u.ultimo_acesso) : 'nunca'} · aviso às {u.notification_time}h ·
@@ -139,7 +139,7 @@ const AdminUsuario: React.FC = () => {
             sessões e o histórico de atividade. Não dá para desfazer.
           </p>
           <button onClick={() => setConfirmando(true)} className="btn-danger">
-            <span className="material-symbols-outlined text-lg">delete_forever</span>Apagar usuário
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">delete_forever</span>Apagar usuário
           </button>
         </section>
       )}

@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
-  diasDaRecorrencia,
-  diasEfetivosDoItem,
-  itensAtivosNoDia,
+  descreverEnvios,
   diasComEnquete,
   diasComEnvio,
+  diasDaRecorrencia,
+  diasEfetivosDoItem,
+  enviosDoDia,
+  itensAtivosNoDia,
   rotuloDias,
-  rotuloModoDoItem,
   rotuloEfetivoDoItem,
+  rotuloHorarios,
+  rotuloModoDoItem,
 } from '../checklistDias'
 
 describe('diasDaRecorrencia', () => {
@@ -78,5 +81,20 @@ describe('rótulos', () => {
   it('rotuloEfetivoDoItem expande o padrão para os herdeiros', () => {
     expect(rotuloEfetivoDoItem({ recurrence_type: 'inherit' }, { recurrence_type: 'weekdays' }))
       .toBe('Padrão · Dias úteis')
+  })
+})
+
+describe('horário próprio por meta', () => {
+  const itens = [{ send_hour: null }, { send_hour: null }, { send_hour: 20, recurrence_type: 'weekdays' as const }]
+
+  it('conta as metas de cada horário no dia', () => {
+    expect(enviosDoDia(itens, { recurrence_type: 'daily' }, 8, 3)).toEqual([{ hora: 8, qtd: 2 }, { hora: 20, qtd: 1 }])
+    expect(enviosDoDia(itens, { recurrence_type: 'daily' }, 8, 0)).toEqual([{ hora: 8, qtd: 2 }])
+  })
+
+  it('escreve os horários', () => {
+    expect(rotuloHorarios(itens, 8)).toBe('08h e 20h')
+    expect(rotuloHorarios([], 7)).toBe('07h')
+    expect(descreverEnvios([{ hora: 8, itens: ['a', 'b'] }, { hora: 20, itens: ['c'] }])).toBe('às 08h com 2 metas e às 20h com 1 meta')
   })
 })

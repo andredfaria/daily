@@ -10,13 +10,13 @@ interface Props {
 
 export const EvolucaoPatrimonio: React.FC<Props> = ({ pontos, desde }) => (
   <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-    <h3 className="text-base font-semibold text-on-surface mb-4">Evolução do patrimônio</h3>
+    <h2 className="text-base font-semibold text-on-surface mb-4">Evolução do patrimônio</h2>
 
     {/* Um ponto só não é uma linha. Até acumular dias, dizer isso é mais útil
         que desenhar um gráfico degenerado. */}
     {pontos.length < 2 ? (
       <div className="py-10 text-center">
-        <span className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">timeline</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">timeline</span>
         <p className="text-sm text-on-surface-variant">
           {desde
             ? `Coletando desde ${formatDate(desde)} · volte em alguns dias`
@@ -33,17 +33,17 @@ export const EvolucaoPatrimonio: React.FC<Props> = ({ pontos, desde }) => (
                 <stop offset="100%" stopColor="#c0c1ff" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#35343a" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#464554" strokeOpacity={0.3} vertical={false} />
             <XAxis
               dataKey="date"
               tickFormatter={(d: string) => formatDate(d, 'dd/MM')}
-              tick={{ fontSize: 11, fill: '#a9a8b3' }}
+              tick={{ fontSize: 11, fill: '#c7c4d7' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
-              tick={{ fontSize: 11, fill: '#a9a8b3' }}
+              tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : String(Math.round(v)))}
+              tick={{ fontSize: 11, fill: '#c7c4d7' }}
               axisLine={false}
               tickLine={false}
               width={38}
@@ -56,7 +56,7 @@ export const EvolucaoPatrimonio: React.FC<Props> = ({ pontos, desde }) => (
               labelFormatter={(d: any) => formatDate(String(d))}
               contentStyle={{ background: '#1f1f25', border: 'none', borderRadius: 12, fontSize: 12 }}
             />
-            <Area type="monotone" dataKey="invested_value" stroke="#7a7986" fill="none" strokeDasharray="4 4" strokeWidth={1.5} />
+            <Area type="monotone" dataKey="invested_value" stroke="#908fa0" fill="none" strokeDasharray="4 4" strokeWidth={1.5} />
             <Area type="monotone" dataKey="current_value" stroke="#c0c1ff" fill="url(#gradPatrimonio)" strokeWidth={2} />
           </AreaChart>
         </ResponsiveContainer>

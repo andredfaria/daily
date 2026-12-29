@@ -10,7 +10,7 @@
 **Categoria:** Gerenciador de Finanças Pessoais  
 **Tema:** Dark Mode OLED — Material Design 3 adaptado  
 **Stack:** React + Vite + TypeScript + Tailwind CSS  
-**Última atualização:** 2026-12-16
+**Última atualização:** 2026-12-28
 
 ---
 
@@ -70,6 +70,7 @@ Tema escuro único, sem tema claro. Os hex abaixo vêm do próprio código e nã
   - `src/components/checklist/analise/ConstanciaCard.tsx` — ícone da sequência no cabeçalho;
   - `src/components/checklist/LinhaItemHoje.tsx` — ícone de dias seguidos na linha do item;
   - `src/components/checklist/analise/ChecklistItemRanking.tsx` — ícone de dias seguidos no ranking.
+- **Classe de ativo nos gráficos** (`CORES_CLASSE` em `src/utils/assetAnalytics.ts`): ação `#c0c1ff`, FII `#7fd8a0`, cripto `#facc15`, renda fixa `#4aa8d8`. O azul foi escolhido pela distância para os outros três, inclusive em daltonismo.
 - **Opacidades permitidas:** `/5`, `/10`, `/15`, `/20`, `/30`, `/40`, `/50`, `/60`, `/80`, sempre sobre `primary`, `tertiary`, `error`, `warning` ou `outline-variant`.
 
 ---
@@ -77,6 +78,8 @@ Tema escuro único, sem tema claro. Os hex abaixo vêm do próprio código e nã
 ## Cores de categoria
 
 Valores fixos em `src/utils/categoryColors.ts` (não mudar).
+
+Várias destas cores ficam abaixo de 3:1 sobre o card. Por isso a cor nunca aparece sozinha nem pinta texto ou ícone: ela é ponto, barra ou fatia, sempre ao lado do nome e do valor.
 
 ### Categorias padrão
 
@@ -123,7 +126,9 @@ Valores fixos em `src/utils/categoryColors.ts` (não mudar).
 | Uso                                   | Classe Tailwind                                  | Tamanho / peso                  |
 |---------------------------------------|--------------------------------------------------|---------------------------------|
 | Valor de destaque (saldo, total)      | `text-3xl font-bold tracking-tight`              | 30px / 700                      |
-| Título `h1` de página e valores de card | `text-2xl font-bold`                            | 24px / 700                      |
+| Título da página (`h1`, no header)    | `text-sm md:text-base font-semibold`             | 14px e 16px / 600               |
+| `h1` fora do Layout (login, boas-vindas, convite) | `text-2xl font-semibold`             | 24px / 600                      |
+| Valores de card                       | `text-2xl font-bold`                             | 24px / 700                      |
 | Título de modal                       | `text-lg font-semibold`                          | 18px / 600                      |
 | Título de card                        | `text-base font-semibold`                        | 16px / 600                      |
 | Corpo, botões, navegação              | `text-sm`                                        | 14px / 500                      |
@@ -237,12 +242,10 @@ background: linear-gradient(45deg, #c0c1ff1a, #8083ff1a);
 
 ```
 .btn-primary  → bg-primary text-on-primary-fixed rounded-xl px-4 py-2.5 font-semibold text-sm
-             Tamanho mínimo mobile: min-h-[44px]
-             
 .btn-ghost    → text-on-surface-variant hover:bg-surface-container-high rounded-xl px-4 py-2.5 text-sm
-             Tamanho mínimo mobile: min-h-[44px]
-             
 .btn-danger   → bg-error-container text-on-error-container rounded-xl px-4 py-2.5 font-semibold text-sm
+
+As três classes já trazem min-h-[44px].
 ```
 
 ### Inputs
@@ -253,12 +256,34 @@ background: linear-gradient(45deg, #c0c1ff1a, #8083ff1a);
              Em mobile, sempre usar input-field padrão (nunca < 44px)
 ```
 
+### Componentes compartilhados (`src/components/ui`)
+
+Antes de criar um elemento novo, veja se um destes serve:
+
+| Componente       | Para quê                                                                                  |
+|------------------|-------------------------------------------------------------------------------------------|
+| `Modal`          | Pergunta de sim ou não                                                                    |
+| `Painel`         | Janela com conteúdo livre: folha que sobe do rodapé no celular, centralizada no computador |
+| `Segmentado`     | Escolha única entre poucas opções curtas, lado a lado                                     |
+| `Interruptor`    | Liga e desliga; a linha inteira é a área de toque                                         |
+| `BotaoIcone`     | Botão só de ícone, 44×44, com `rotulo` obrigatório                                        |
+| `Select`         | Lista de opções com ícone                                                                 |
+| `TabNav`         | Abas que são rotas                                                                        |
+| `SeletorMes`, `SeletorAno` | Navegar entre meses ou anos                                                     |
+| `StatCard`       | Número de destaque com ícone e legenda                                                    |
+| `BarraProgresso` | Progresso com rótulo para leitor de tela                                                  |
+| `EstadoVazio`    | Tela ou lista sem nada ainda, com o próximo passo                                         |
+| `AvisoErro`      | Falha ao carregar, com "Tentar de novo"                                                   |
+
+`Modal`, `Painel` e `MenuMais` usam `hooks/useDialogo.ts` (foco preso, Esc, volta do foco e página parada). Janela nova também usa.
+
 ### Navigation
 
 - **Desktop** (`md+`): Sidebar fixa à esquerda, `w-[220px]`, `bg-surface-container-lowest`
 - **Mobile** (`< md`): Bottom nav fixa na base, `min-h-[56px]`, com ícone 22px + label 11px inteiro (sem abreviar)
 - **Bottom nav:** no máximo 4 itens — Home, Contas, Gastos, Checklists (`mobile: 'barra'` em `navItems`)
-- **Atalhos no header (mobile):** Ativos, Notificações, Configurações e Admin (só admin) viram ícones 44×44 no canto direito, antes do help (`mobile: 'topo'`). Ativo: `text-primary` sobre `bg-surface-container-high`, ícone `FILL: 1`
+- **Atalhos no header (mobile):** Ativos, Notificações, Configurações e Admin (só admin) viram ícones 44×44 no canto direito (`mobile: 'topo'`). Ativo: `text-primary` sobre `bg-surface-container-high`, ícone `FILL: 1`
+- **Mais (mobile):** Planejamento, Lembretes, Diário e Como usar abrem pelo ícone `apps`, o último do header (`mobile: 'mais'`, folha `MenuMais`). Destino novo entra aqui; a barra e o topo já estão cheios
 - **Active state:** `text-primary` + ícone com `FILL: 1`
 
 ---
@@ -328,7 +353,7 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 | Pendente  | `bg-warning/15`       | `text-warning`         |
 | Atrasado  | `bg-error/15`         | `text-error`           |
 | Ativo     | `bg-tertiary/15`      | `text-tertiary`        |
-| Inativo   | `bg-outline/15`       | `text-outline`         |
+| Inativo   | `bg-outline/15`       | `text-on-surface-variant` |
 | Mensal    | (via format.ts)       | (via format.ts)        |
 
 ---
@@ -336,7 +361,8 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 ## Sistema de Ícones
 
 - **Biblioteca:** Material Symbols Outlined por ligature
-- **Tag:** `<span className="material-symbols-outlined">`
+- **Tag:** `<span aria-hidden="true" className="material-symbols-outlined">`. A fonte é por ligature: sem o `aria-hidden`, o leitor de tela lê o nome do ícone em inglês
+- **Ícone que diz algo sozinho** (ex.: gasto anotado pelo WhatsApp): `role="img"` + `aria-label` + `title`, sem `aria-hidden`
 - **Peso:** `400`; `FILL 0` por padrão
 - **Filled:** somente no estado ativo (barra inferior, atalhos do header, logo), via `style={{ fontVariationSettings: "'FILL' 1" }}`
 - **Atenção às classes do Tailwind:** `text-sm` = 14px, `text-base` = 16px, `text-lg` = 18px, `text-xl` = 20px, `text-2xl` = 24px.
@@ -360,6 +386,20 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 
 - **❌ NUNCA** usar emojis como ícones estruturais (ícones de navegação, status, ações)
 - **❌ NUNCA** misturar filled/outline no mesmo nível hierárquico
+
+---
+
+## Acessibilidade
+
+Auditada em 2026-12-28 em todas as telas, no celular e no computador (`docs/stories/2026-12-28-acessibilidade.md`).
+
+- **Títulos:** o `h1` é o título do header, que também vai para a aba do navegador; página nova entra em `pageTitles` (`Header.tsx`). Título de card é `h2`; `h3` só dentro de um bloco que já tem `h2`. Tela fora do Layout traz o próprio `<main>` e o próprio `h1`.
+- **Foco:** o anel de 2px em `primary` vale para tudo e vem do `index.css`. Não usar `focus:outline-none` sem pôr outro sinal no lugar.
+- **Toque:** 44×44 também em link de texto fora de parágrafo: `inline-flex items-center min-h-[44px]`, com margem negativa se empurrar o layout. Sete dias da semana não cabem numa linha de 375px: `grid-cols-4 sm:grid-cols-7`.
+- **Contraste:** texto secundário é `text-on-surface-variant` sem opacidade; `outline` só em placeholder e ícone inativo. Item apagado (inativo, fora do filtro) fica em `opacity-75`, ou `opacity-85` se tiver selo.
+- **Nome acessível:** botão com texto não leva `aria-label`; o que faltar entra em `sr-only`. O rótulo tem de conter o texto que aparece.
+- **Cor nunca sozinha:** estado, categoria e alta ou baixa sempre trazem texto, sinal ou ícone.
+- **Movimento:** o `index.css` desliga animações para quem pede menos movimento no sistema.
 
 ---
 
@@ -389,6 +429,8 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 - [ ] Números com `tabular-nums`
 - [ ] Ícones na escala única (sem `text-xs`, `text-[18px]`, `text-[20px]` ou `text-2xl`)
 - [ ] Focus states visíveis para navegação por teclado
+- [ ] Ícone decorativo com `aria-hidden="true"`
+- [ ] Um `h1` por página (o do header) e cards em `h2`
 - [ ] Tokens semânticos usados (não hex hardcoded nos componentes)
 - [ ] Transições suaves (150–300ms) em todos os estados interativos
 - [ ] `cursor-pointer` em todos os elementos clicáveis

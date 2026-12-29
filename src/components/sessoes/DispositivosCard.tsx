@@ -52,8 +52,8 @@ const DispositivosCard: React.FC = () => {
   return (
     <div className="section-card">
       <div className="flex items-center gap-2 mb-2">
-        <span className="material-symbols-outlined text-primary">devices</span>
-        <h3 className="text-base font-semibold text-on-surface">Dispositivos conectados</h3>
+        <span aria-hidden="true" className="material-symbols-outlined text-primary">devices</span>
+        <h2 className="text-base font-semibold text-on-surface">Dispositivos conectados</h2>
       </div>
       <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
         Cada dispositivo continua conectado enquanto for usado. Depois de 90 dias sem uso, pede o código de novo.
@@ -67,7 +67,7 @@ const DispositivosCard: React.FC = () => {
             const { nome, icone } = descreverDispositivo(s.user_agent)
             return (
               <li key={s.id} className="flex items-center gap-3 py-2.5">
-                <span className="material-symbols-outlined text-on-surface-variant">{icone}</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">{icone}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-on-surface truncate">{nome}</p>
                   <p className="text-xs text-on-surface-variant">
@@ -97,7 +97,7 @@ const DispositivosCard: React.FC = () => {
           disabled={encerrando !== null}
           className="btn-ghost w-full justify-center mt-3"
         >
-          <span className="material-symbols-outlined text-lg">logout</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg">logout</span>
           {encerrando === 'outros' ? 'Desconectando...' : 'Desconectar todos os outros'}
         </button>
       )}

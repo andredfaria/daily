@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto'
 import { CategoriaDoUsuario, acharCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
+import type { OrcamentoCategoria } from './orcamentoCategoria'
 import { GastoDigitado, parseGasto, parseValor } from './whatsappCommands'
 
 /**
@@ -81,6 +82,9 @@ const formatBRL = (v: number): string =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/ /g, ' ')
 
 /** Uma linha só: é o que o Atalhos mostra na notificação depois de lançar. */
-export function textoGastoLancado(g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string): string {
-  return `Anotado: ${g.descricao} — ${formatBRL(g.valor)} (${nomeDaCategoria}). Gastos do mês: ${formatBRL(totalDoMes)}`
+export function textoGastoLancado(
+  g: GastoDigitado, totalDoMes: number, nomeDaCategoria: string, orcamento: OrcamentoCategoria | null = null,
+): string {
+  const limite = orcamento ? ` ${nomeDaCategoria}: ${orcamento.pct}% de ${formatBRL(orcamento.limite)}.` : ''
+  return `Anotado: ${g.descricao} — ${formatBRL(g.valor)} (${nomeDaCategoria}).${limite} Gastos do mês: ${formatBRL(totalDoMes)}`
 }

@@ -1,32 +1,25 @@
 import { Router, Request, Response } from 'express'
 import pool from '../db'
 import { wahaClient, sendWhatsAppText, WhatsAppNumberNotFoundError, fetchWhatsAppProfile, configureWahaWebhook, getWahaWebhookStatus } from '../services/waha'
-
-// Extrai a mensagem de erro mais descritiva de uma resposta WAHA/Axios
-function extractWahaError(err: any): string {
-  return (
-    err.response?.data?.exception?.message ??
-    err.response?.data?.message ??
-    err.response?.data?.error ??
-    err.message ??
-    'Erro desconhecido'
-  )
-}
+import { mensagemErroWaha } from '../services/erroPublico'
+import { contarReenviosPendentes } from '../services/filaReenvio'
+import { verificarSessaoWaha } from '../services/wahaMonitor'
 
 const router = Router()
 
 // GET /api/waha/status
-router.get('/status', async (_req: Request, res: Response) => {
+// Consulta o WAHA na hora e devolve também desde quando está assim e quantas
+// mensagens deste usuário esperam reenvio.
+router.get('/status', async (req: Request, res: Response) => {
   try {
-    const session = process.env.WAHA_SESSION || 'default'
-    const { data } = await wahaClient().get(`/api/sessions/${session}`)
-    res.json({
-      connected: data.status === 'WORKING',
-      session: data.name,
-      status: data.status,
-    })
+    const [estado, pendentes] = await Promise.all([
+      verificarSessaoWaha(),
+      contarReenviosPendentes(req.userId),
+    ])
+    res.json({ ...estado, session: process.env.WAHA_SESSION || 'default', pending_retries: pendentes })
   } catch (err: any) {
-    res.json({ connected: false, error: err.message })
+    console.error('[waha] status:', err)
+    res.json({ connected: false, status: 'INDISPONIVEL', since: null, checked_at: null, pending_retries: 0 })
   }
 })
 
@@ -94,7 +87,7 @@ router.post('/test-message', async (req: Request, res: Response) => {
     } catch (sessionErr: any) {
       return res.status(503).json({
         success: false,
-        error: `Não foi possível verificar a sessão WAHA: ${sessionErr.message}`,
+        error: `Não foi possível verificar a sessão WAHA: ${mensagemErroWaha(sessionErr)}`,
       })
     }
 
@@ -115,7 +108,7 @@ router.post('/test-message', async (req: Request, res: Response) => {
       throw sendErr
     }
   } catch (err: any) {
-    const detail = extractWahaError(err)
+    const detail = mensagemErroWaha(err)
     console.error('[waha] test-message falhou:', JSON.stringify(err.response?.data ?? err.message, null, 2))
     return res.status(500).json({
       success: false,
@@ -146,7 +139,7 @@ router.get('/profile', async (req: Request, res: Response) => {
     const profile = await fetchWhatsAppProfile(rows[0].whatsapp_number)
     return res.json(profile)
   } catch (err: any) {
-    const detail = extractWahaError(err)
+    const detail = mensagemErroWaha(err)
     return res.status(503).json({ error: detail })
   }
 })
@@ -168,7 +161,7 @@ router.post('/register-webhook', async (_req: Request, res: Response) => {
     const status = await getWahaWebhookStatus(backendPublicUrl)
     return res.json({ ok: true, ...status })
   } catch (err: any) {
-    const detail = extractWahaError(err)
+    const detail = mensagemErroWaha(err)
     return res.status(500).json({ ok: false, error: detail })
   }
 })
@@ -181,7 +174,7 @@ router.get('/webhook-status', async (_req: Request, res: Response) => {
     const status = await getWahaWebhookStatus(backendPublicUrl)
     return res.json(status)
   } catch (err: any) {
-    const detail = extractWahaError(err)
+    const detail = mensagemErroWaha(err)
     return res.status(503).json({ registered: false, error: detail })
   }
 })

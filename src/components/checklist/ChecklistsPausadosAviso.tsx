@@ -19,7 +19,7 @@ export const ChecklistsPausadosAviso: React.FC<Props> = ({ checklists, retomando
       aria-label="Checklists pausados por falta de resposta"
     >
       <div className="flex items-start gap-3">
-        <span className="material-symbols-outlined text-warning flex-shrink-0">pause_circle</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-warning flex-shrink-0">pause_circle</span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-on-surface">
             {pausados.length === 1 ? 'Checklist pausado' : `${pausados.length} checklists pausados`} por falta de resposta
@@ -45,7 +45,7 @@ export const ChecklistsPausadosAviso: React.FC<Props> = ({ checklists, retomando
                   {retomando ? (
                     <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <span className="material-symbols-outlined text-lg">play_circle</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-lg">play_circle</span>
                   )}
                   Retomar e enviar agora
                 </button>

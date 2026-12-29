@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { contarRequisicao } from './cotaApi'
 import type { Quote } from './quotes'
 
 /**
@@ -16,7 +17,7 @@ export interface BrapiToken {
 }
 
 // Status em que trocar de token resolve: credencial recusada (401/403) e cota
-// estourada (402/429), que é o que acontece quando os 15.000 req/mês do plano
+// estourada (402/429), que é o que acontece quando as requisições do mês do plano
 // gratuito acabam. Timeout, 404 e 5xx não são problema de token — repetir a
 // chamada com o segundo só gastaria a cota dele também.
 const TOKEN_FAILURE_STATUSES = [401, 402, 403, 429]
@@ -29,6 +30,29 @@ const tokenCooldown = new Map<string, number>()
 
 export function limparMolhoDeTokens(): void {
   tokenCooldown.clear()
+  semRespostaAte = 0
+}
+
+// O plano gratuito aceita uma requisição por vez: em paralelo a brapi responde
+// 429 mesmo com cota sobrando, e o token iria de molho à toa. A fila cobra o
+// preço de esperar, então, sem resposta, quem está atrás desiste na hora em vez
+// de somar 10s de timeout por ticker.
+const PAUSA_SEM_RESPOSTA_MS = 60 * 1000
+let semRespostaAte = 0
+let fila: Promise<unknown> = Promise.resolve()
+
+function naFila<T>(pedir: () => Promise<T>): Promise<T> {
+  const vez = fila.then(async () => {
+    if (Date.now() < semRespostaAte) throw new Error('brapi sem resposta há menos de um minuto')
+    try {
+      return await pedir()
+    } catch (err: any) {
+      if (err?.isAxiosError && !err.response) semRespostaAte = Date.now() + PAUSA_SEM_RESPOSTA_MS
+      throw err
+    }
+  })
+  fila = vez.catch(() => undefined)
+  return vez
 }
 
 export function marcarTokenRecusado(token: BrapiToken): void {
@@ -89,8 +113,12 @@ export function tokensParaTentar(): BrapiToken[] {
 }
 
 function brapiClient(token?: string) {
+  // Conta a tentativa, não o sucesso: a brapi desconta da cota do mesmo jeito.
+  contarRequisicao(
+    !token ? 'brapi_sem_token' : token === (process.env.BRAPI_TOKEN ?? '').trim() ? 'BRAPI_TOKEN' : 'BRAPI_TOKEN_2',
+  )
   return axios.create({
-    baseURL: 'https://brapi.dev/api',
+    baseURL: process.env.BRAPI_URL || 'https://brapi.dev/api',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     timeout: 10000,
   })
@@ -108,7 +136,7 @@ function parseQuotedAt(raw: unknown): Date {
 
 /** Cotação de um ticker da B3. Erros de rede e HTTP sobem para o chamador. */
 export async function fetchBrapiQuote(symbol: string, token?: string): Promise<Quote | null> {
-  const { data } = await brapiClient(token).get(`/quote/${symbol}`)
+  const { data } = await naFila(() => brapiClient(token).get(`/quote/${symbol}`))
   const result = data?.results?.[0]
   if (!result) return null
   return {
@@ -128,9 +156,9 @@ export async function fetchBrapiHistorico(
   range: string,
   token?: string,
 ): Promise<{ date: Date; close: number }[]> {
-  const { data } = await brapiClient(token).get(`/quote/${encodeURIComponent(symbol)}`, {
+  const { data } = await naFila(() => brapiClient(token).get(`/quote/${encodeURIComponent(symbol)}`, {
     params: { range, interval: '1d' },
-  })
+  }))
   const historico = data?.results?.[0]?.historicalDataPrice
   if (!Array.isArray(historico)) return []
   return historico

@@ -102,8 +102,8 @@ const AtalhoIphoneCard: React.FC = () => {
   return (
     <div className="section-card">
       <div className="flex items-center gap-2 mb-2">
-        <span className="material-symbols-outlined text-primary">widgets</span>
-        <h3 className="text-base font-semibold text-on-surface">Atalho do iPhone</h3>
+        <span aria-hidden="true" className="material-symbols-outlined text-primary">widgets</span>
+        <h2 className="text-base font-semibold text-on-surface">Atalho do iPhone</h2>
       </div>
       <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
         Anote um gasto direto da tela de início: um widget do app Atalhos pergunta o valor e o que foi, e o gasto entra aqui
@@ -118,7 +118,7 @@ const AtalhoIphoneCard: React.FC = () => {
           </p>
           <code className="block break-all text-xs bg-surface-container rounded-lg p-2 mb-2 select-all">{novo}</code>
           <button onClick={() => copiar(`Bearer ${novo}`, 'Cabeçalho')} className="btn-primary w-full justify-center">
-            <span className="material-symbols-outlined text-lg">content_copy</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">content_copy</span>
             Copiar "Bearer + token"
           </button>
         </div>
@@ -133,13 +133,13 @@ const AtalhoIphoneCard: React.FC = () => {
             className="shrink-0 min-h-[44px] min-w-[44px] rounded-xl hover:bg-surface-container flex items-center justify-center"
             aria-label="Copiar endereço"
           >
-            <span className="material-symbols-outlined text-lg">content_copy</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">content_copy</span>
           </button>
         </div>
       </div>
 
       <button onClick={() => setVerPassos((v) => !v)} className="btn-ghost w-full justify-center mb-2">
-        <span className="material-symbols-outlined text-lg">{verPassos ? 'expand_less' : 'expand_more'}</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-lg">{verPassos ? 'expand_less' : 'expand_more'}</span>
         {verPassos ? 'Esconder o passo a passo' : 'Como montar o atalho'}
       </button>
       {verPassos && (
@@ -169,7 +169,7 @@ const AtalhoIphoneCard: React.FC = () => {
           <ul className="divide-y divide-outline-variant/30 mb-2">
             {tokens.map((t) => (
               <li key={t.id} className="flex items-center gap-3 py-2.5">
-                <span className="material-symbols-outlined text-on-surface-variant">smartphone</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">smartphone</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-on-surface truncate">
                     {t.name} <span className="text-on-surface-variant font-mono text-xs">{t.token_inicio}…</span>
@@ -194,7 +194,7 @@ const AtalhoIphoneCard: React.FC = () => {
       )}
 
       <button onClick={criar} disabled={ocupado !== null} className="btn-ghost w-full justify-center">
-        <span className="material-symbols-outlined text-lg">key</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-lg">key</span>
         {ocupado === 'criar' ? 'Gerando...' : tokens?.length ? 'Gerar token para outro aparelho' : 'Gerar token do atalho'}
       </button>
     </div>

@@ -35,16 +35,20 @@ describe('buildMessage', () => {
 
 describe('lembreteDevePular', () => {
   it('pula ocorrência paga', () => {
-    expect(lembreteDevePular({ bill_is_active: 1, paid_at: new Date() })).toBe(true)
-    expect(lembreteDevePular({ bill_is_active: 1, paid_at: '2026-10-05 10:00:00' })).toBe(true)
+    expect(lembreteDevePular({ bill_is_active: 1, paid_at: new Date(), visivel: 1 })).toBe(true)
+    expect(lembreteDevePular({ bill_is_active: 1, paid_at: '2026-10-05 10:00:00', visivel: 1 })).toBe(true)
   })
 
   it('pula conta inativa', () => {
-    expect(lembreteDevePular({ bill_is_active: 0, paid_at: null })).toBe(true)
+    expect(lembreteDevePular({ bill_is_active: 0, paid_at: null, visivel: 1 })).toBe(true)
+  })
+
+  it('pula conta que deixou de ser compartilhada', () => {
+    expect(lembreteDevePular({ bill_is_active: 1, paid_at: null, visivel: 0 })).toBe(true)
   })
 
   it('envia conta ativa em aberto', () => {
-    expect(lembreteDevePular({ bill_is_active: 1, paid_at: null })).toBe(false)
-    expect(lembreteDevePular({ bill_is_active: true, paid_at: undefined })).toBe(false)
+    expect(lembreteDevePular({ bill_is_active: 1, paid_at: null, visivel: 1 })).toBe(false)
+    expect(lembreteDevePular({ bill_is_active: true, paid_at: undefined, visivel: 1 })).toBe(false)
   })
 })

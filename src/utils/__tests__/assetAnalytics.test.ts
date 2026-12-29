@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import type { AssetWithQuote } from '../../types'
+import type { AssetWithQuote, TituloRendaFixa } from '../../types'
 import {
   agregarPosicao,
   alocacaoPorTipo,
   resultadoPorAtivo,
+  retornoTotal,
+  valorPorClasse,
   progressoAlvoStop,
   rotuloTipo,
 } from '../assetAnalytics'
@@ -33,6 +35,11 @@ function ativo(over: Partial<AssetWithQuote> = {}): AssetWithQuote {
     current_value: 330,
     profit_loss: 30,
     profit_loss_pct: 10,
+    dividends: 0,
+    realized: 0,
+    applied: 300,
+    total_return: 30,
+    total_return_pct: 10,
     ...over,
   }
 }
@@ -73,7 +80,7 @@ describe('agregarPosicao', () => {
   it('devolve zeros sem estourar quando não há ativo algum', () => {
     const r = agregarPosicao([])
     expect(r).toEqual({
-      patrimonio: 0, investido: 0, resultado: 0, resultadoPct: 0,
+      patrimonio: 0, investido: 0, resultado: 0, resultadoPct: 0, proventos: 0, realizado: 0,
       comPosicao: 0, watchlist: 0, semCotacao: 0,
     })
   })
@@ -106,25 +113,56 @@ describe('alocacaoPorTipo', () => {
   it('devolve lista vazia quando só há watchlist', () => {
     expect(alocacaoPorTipo([ativo({ quantity: 0, current_value: 0 })])).toEqual([])
   })
+
+  it('a renda fixa entra como mais uma classe', () => {
+    expect(alocacaoPorTipo([ativo({ current_value: 300 })], 100)).toEqual([
+      { kind: 'stock', valor: 300, pct: 75 },
+      { kind: 'renda_fixa', valor: 100, pct: 25 },
+    ])
+    expect(valorPorClasse([], 50)).toEqual({ stock: 0, fii: 0, crypto: 0, renda_fixa: 50 })
+  })
+})
+
+describe('retornoTotal', () => {
+  const titulo = (over: Partial<TituloRendaFixa>): TituloRendaFixa => ({
+    id: 't', nome: 'CDB', tipo: 'cdb', indexador: 'cdi', taxa: 100, valor: 1000, inicio: '2026-01-02', vencimento: null,
+    isento: false, encerrado_em: null, dias: 30, vencido: false,
+    hoje: { bruto: 1050, rendimento: 50, aliquota: 22.5, iof: 0, ir: 11.25, liquido: 1038.75 }, ...over,
+  })
+
+  it('soma valorização, vendas, proventos e juros sobre tudo o que foi aplicado', () => {
+    const r = retornoTotal([ativo({ total_return: 150, applied: 1000 })], [titulo({})])
+    expect(r).toEqual({ valor: 200, pct: 10 })
+  })
+
+  it('deixa de fora o ativo sem cotação e conta zero no título sem índice', () => {
+    const r = retornoTotal([ativo({ total_return: null, applied: 5000 })], [titulo({ hoje: null })])
+    expect(r).toEqual({ valor: 0, pct: 0 })
+  })
+
+  it('sem nada aplicado não há percentual', () => {
+    expect(retornoTotal([])).toEqual({ valor: 0, pct: null })
+  })
 })
 
 describe('resultadoPorAtivo', () => {
   it('ordena do maior para o menor percentual', () => {
     const r = resultadoPorAtivo([
-      ativo({ ticker: 'A', profit_loss: 10, profit_loss_pct: 2 }),
-      ativo({ id: 'a2', ticker: 'B', profit_loss: 50, profit_loss_pct: 12 }),
-      ativo({ id: 'a3', ticker: 'C', profit_loss: -20, profit_loss_pct: -5 }),
+      ativo({ ticker: 'A', total_return: 10, total_return_pct: 2 }),
+      ativo({ id: 'a2', ticker: 'B', total_return: 50, total_return_pct: 12 }),
+      ativo({ id: 'a3', ticker: 'C', total_return: -20, total_return_pct: -5 }),
     ])
     expect(r.map((x) => x.ticker)).toEqual(['B', 'A', 'C'])
   })
 
-  it('ignora watchlist e ativo sem cotação', () => {
+  it('ignora ativo só observado e sem cotação, mas mantém o que já foi todo vendido', () => {
     const r = resultadoPorAtivo([
       ativo({ ticker: 'A' }),
-      ativo({ id: 'a2', ticker: 'W', quantity: 0 }),
-      ativo({ id: 'a3', ticker: 'S', current_price: null, current_value: null, profit_loss: null, profit_loss_pct: null }),
+      ativo({ id: 'a2', ticker: 'W', quantity: 0, applied: 0, total_return: 0, total_return_pct: null }),
+      ativo({ id: 'a3', ticker: 'S', current_price: null, current_value: null, total_return: null, total_return_pct: null }),
+      ativo({ id: 'a4', ticker: 'V', quantity: 0, current_value: 0, realized: 90, total_return: 90, total_return_pct: 30 }),
     ])
-    expect(r.map((x) => x.ticker)).toEqual(['A'])
+    expect(r.map((x) => x.ticker)).toEqual(['V', 'A'])
   })
 })
 
@@ -152,8 +190,9 @@ describe('progressoAlvoStop', () => {
 
 describe('rotuloTipo', () => {
   it('traduz o tipo para o rótulo em português', () => {
-    expect(rotuloTipo('stock')).toBe('Ação')
-    expect(rotuloTipo('fii')).toBe('FII')
+    expect(rotuloTipo('stock')).toBe('Ações')
+    expect(rotuloTipo('fii')).toBe('FIIs')
     expect(rotuloTipo('crypto')).toBe('Cripto')
+    expect(rotuloTipo('renda_fixa')).toBe('Renda fixa')
   })
 })

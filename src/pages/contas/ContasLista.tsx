@@ -19,7 +19,9 @@ import { SkeletonCard } from '../../components/ui/Skeleton'
 import { useToast } from '../../context/ToastContext'
 import { useCategorias } from '../../hooks/useCategorias'
 import { infoCategoria } from '../../utils/categoriasGasto'
-import { passaNoFiltroPagamento, rotuloPaga, type FiltroPagamento } from '../../utils/pagamento'
+import { textoVariacao } from '../../utils/planejamento'
+import { passaNoFiltroPagamento, podeMudarPagamento, rotuloPaga, type FiltroPagamento } from '../../utils/pagamento'
+import { erroDaApi } from '../../utils/erros'
 import Select from '../../components/ui/Select'
 import { ordenarContas, type OrdemContas } from '../../utils/ordemContas'
 import {
@@ -42,9 +44,6 @@ type CategoryFilter = 'all' | BillCategory
 const valorDoMes = (bill: Bill): number =>
   Number(!bill.is_fixed && bill.ocorrencia_atual ? bill.ocorrencia_atual.amount : bill.amount)
 
-const erroDaApi = (err: unknown, padrao: string): string =>
-  (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? padrao
-
 // --- Pagamento do vencimento corrente ---
 interface PagamentoDoMesProps {
   bill: Bill
@@ -59,7 +58,7 @@ interface PagamentoDoMesProps {
  */
 const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtualizada, onPagou }) => {
   const [enviando, setEnviando] = useState(false)
-  const { success, error: showError } = useToast()
+  const { success, info, warning, error: showError } = useToast()
   const vencimento = formatDate(ocorrencia.due_date, 'dd/MM')
 
   const pagar = async (evento: React.MouseEvent<HTMLButtonElement>) => {
@@ -72,8 +71,11 @@ const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtu
 
     setEnviando(true)
     try {
-      onAtualizada(bill.id, await occurrencesApi.pagar(ocorrencia.id))
-      success(`${bill.name} marcada como paga.`)
+      const paga = await occurrencesApi.pagar(ocorrencia.id)
+      onAtualizada(bill.id, paga)
+      if (paga.paid_by_name) return info(`${paga.paid_by_name} já tinha pago ${bill.name}.`)
+      if (paga.variacao) warning(`${bill.name} paga: ${textoVariacao(paga.variacao)}.`)
+      else success(`${bill.name} marcada como paga.`)
       onPagou?.(x, y)
     } catch (err) {
       showError(erroDaApi(err, 'Erro ao marcar a conta como paga.'))
@@ -102,23 +104,25 @@ const PagamentoDoMes: React.FC<PagamentoDoMesProps> = ({ bill, ocorrencia, onAtu
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-tertiary/15 text-tertiary">
             <span className="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>
-            {rotuloPaga(ocorrencia.paid_at)}
+            {rotuloPaga(ocorrencia.paid_at, ocorrencia.paid_by_name)}
           </span>
           <p className="text-[11px] text-on-surface-variant mt-1">
             Venc. {vencimento}{ocorrencia.paid_source === 'whatsapp' ? ' · pelo WhatsApp' : ''}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={desfazer}
-          disabled={enviando}
-          aria-busy={enviando}
-          aria-label={`Desfazer pagamento de ${bill.name}`}
-          className="flex-shrink-0 flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors disabled:opacity-50 cursor-pointer"
-        >
-          {enviando ? spinner : <span className="material-symbols-outlined text-base" aria-hidden="true">undo</span>}
-          {enviando ? 'Desfazendo…' : 'Desfazer'}
-        </button>
+        {podeMudarPagamento(bill, ocorrencia) && (
+          <button
+            type="button"
+            onClick={desfazer}
+            disabled={enviando}
+            aria-busy={enviando}
+            aria-label={`Desfazer pagamento de ${bill.name}`}
+            className="flex-shrink-0 flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {enviando ? spinner : <span className="material-symbols-outlined text-base" aria-hidden="true">undo</span>}
+            {enviando ? 'Desfazendo…' : 'Desfazer'}
+          </button>
+        )}
       </div>
     )
   }
@@ -156,7 +160,7 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
   const [editando, setEditando] = useState(false)
   const [valor, setValor] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const { success, error: showError } = useToast()
+  const { success, warning, error: showError } = useToast()
   const real = !!Number(ocorrencia.amount_is_actual)
 
   const abrir = () => {
@@ -167,11 +171,13 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
   const salvar = async (amount: number | null) => {
     setSalvando(true)
     try {
-      onAtualizada(bill.id, await occurrencesApi.setAmount(ocorrencia.id, amount))
-      success(amount === null ? 'Voltou para o valor estimado.' : 'Valor do mês salvo!')
+      const atual = await occurrencesApi.setAmount(ocorrencia.id, amount)
+      onAtualizada(bill.id, atual)
+      if (atual.variacao) warning(`Valor salvo: ${textoVariacao(atual.variacao)}.`)
+      else success(amount === null ? 'Voltou para o valor estimado.' : 'Valor do mês salvo!')
       setEditando(false)
-    } catch {
-      showError('Erro ao salvar o valor do mês.')
+    } catch (err) {
+      showError(erroDaApi(err, 'Erro ao salvar o valor do mês.'))
     } finally {
       setSalvando(false)
     }
@@ -227,13 +233,15 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
           {real ? 'Valor real' : 'Estimado'} · vence {formatDate(ocorrencia.due_date, 'dd/MM')}
         </p>
       </div>
-      <button
-        onClick={abrir}
-        className="flex-shrink-0 flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-      >
-        <span className="material-symbols-outlined text-base">{real ? 'edit' : 'edit_note'}</span>
-        {real ? 'Corrigir' : 'Informar valor'}
-      </button>
+      {podeMudarPagamento(bill, ocorrencia) && (
+        <button
+          onClick={abrir}
+          className="flex-shrink-0 flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-base" aria-hidden="true">{real ? 'edit' : 'edit_note'}</span>
+          {real ? 'Corrigir' : 'Informar valor'}
+        </button>
+      )}
     </div>
   )
 }
@@ -269,7 +277,7 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
         glass-card rounded-2xl border p-5 transition-all duration-200 group
         ${bill.is_active
           ? 'border-outline-variant/50 hover:border-primary/30'
-          : 'border-outline-variant/20 opacity-60'
+          : 'border-outline-variant/20 opacity-85'
         }
       `}
     >
@@ -279,47 +287,50 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
           w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0
           ${bill.is_active ? 'bg-primary/15' : 'bg-outline/15'}
         `}>
-          <span className={`material-symbols-outlined text-lg ${bill.is_active ? 'text-primary' : 'text-outline'}`}>
+          <span aria-hidden="true" className={`material-symbols-outlined text-lg ${bill.is_active ? 'text-primary' : 'text-outline'}`}>
             {icon}
           </span>
         </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2">{bill.name}</h3>
-            <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
-              <button
-                onClick={() => onEdit(bill.id)}
-                className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-primary cursor-pointer"
-                title="Editar"
-                aria-label="Editar conta"
-              >
-                <span className="material-symbols-outlined text-base">edit</span>
-              </button>
-              <button
-                onClick={() => onToggle(bill.id, !bill.is_active)}
-                disabled={toggling === bill.id}
-                className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-tertiary disabled:opacity-40 cursor-pointer"
-                title={bill.is_active ? 'Desativar' : 'Ativar'}
-                aria-label={bill.is_active ? 'Desativar conta' : 'Ativar conta'}
-              >
-                {toggling === bill.id ? (
-                  <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <span className="material-symbols-outlined text-base">
-                    {bill.is_active ? 'toggle_on' : 'toggle_off'}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => onDelete(bill)}
-                className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-error cursor-pointer"
-                title="Excluir"
-                aria-label="Excluir conta"
-              >
-                <span className="material-symbols-outlined text-base">delete</span>
-              </button>
-            </div>
+            <h2 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2">{bill.name}</h2>
+            {/* Editar, desativar e excluir são de quem cadastrou. */}
+            {!bill.owner_name && (
+              <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
+                <button
+                  onClick={() => onEdit(bill.id)}
+                  className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-primary cursor-pointer"
+                  title="Editar"
+                  aria-label="Editar conta"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+                </button>
+                <button
+                  onClick={() => onToggle(bill.id, !bill.is_active)}
+                  disabled={toggling === bill.id}
+                  className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-tertiary disabled:opacity-40 cursor-pointer"
+                  title={bill.is_active ? 'Desativar' : 'Ativar'}
+                  aria-label={bill.is_active ? 'Desativar conta' : 'Ativar conta'}
+                >
+                  {toggling === bill.id ? (
+                    <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <span aria-hidden="true" className="material-symbols-outlined text-base">
+                      {bill.is_active ? 'toggle_on' : 'toggle_off'}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => onDelete(bill)}
+                  className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-error cursor-pointer"
+                  title="Excluir"
+                  aria-label="Excluir conta"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+                </button>
+              </div>
+            )}
           </div>
           <p className="text-xs text-on-surface-variant mt-0.5">{recurrenceDetail}</p>
         </div>
@@ -327,6 +338,13 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
 
       {/* Badges */}
       <div className="flex flex-wrap items-center gap-1.5 mt-3">
+        {bill.shared && (
+          <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">group</span>
+            {bill.owner_name ? `De ${bill.owner_name}` : 'Compartilhada'}
+          </span>
+        )}
+
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${recurrenceColor}`}>
           {recurrenceLabel}
         </span>
@@ -355,7 +373,7 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
           bill.is_active
             ? 'bg-tertiary/15 text-tertiary'
-            : 'bg-outline/15 text-outline'
+            : 'bg-outline/15 text-on-surface-variant'
         }`}>
           <span className={`w-1.5 h-1.5 rounded-full ${bill.is_active ? 'bg-tertiary' : 'bg-outline'}`} />
           {bill.is_active ? 'Ativa' : 'Inativa'}
@@ -370,20 +388,20 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
 
         {hasPix && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-            <span className="material-symbols-outlined text-sm">qr_code</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-sm">qr_code</span>
             PIX
           </span>
         )}
         {hasBoleto && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary-container/50 text-on-secondary-container border border-outline-variant/20">
-            <span className="material-symbols-outlined text-sm">barcode</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-sm">barcode</span>
             BOLETO
           </span>
         )}
       </div>
 
       {bill.description && (
-        <p className="text-xs text-on-surface-variant/70 mt-2 line-clamp-1">{bill.description}</p>
+        <p className="text-xs text-on-surface-variant mt-2 line-clamp-1">{bill.description}</p>
       )}
 
       {/* Valor do mês da conta variável */}
@@ -405,14 +423,14 @@ const BillCard: React.FC<BillCardProps> = ({ bill, onEdit, onToggle, onDelete, o
             </p>
           )}
         </div>
-        <p className="flex items-center gap-1 text-[11px] text-on-surface-variant/60">
-          <span className="material-symbols-outlined text-base">notifications</span>
+        <p className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+          <span aria-hidden="true" className="material-symbols-outlined text-base">notifications</span>
           {bill.days_before_alert} {bill.days_before_alert === 1 ? 'dia' : 'dias'} antes
         </p>
       </div>
 
       {/* Pagamento do vencimento corrente (fixa e variável) */}
-      {bill.is_active && bill.ocorrencia_atual && (
+      {!!bill.is_active && bill.ocorrencia_atual && (
         <PagamentoDoMes
           bill={bill}
           ocorrencia={bill.ocorrencia_atual}
@@ -565,7 +583,7 @@ const ContasLista: React.FC = () => {
           TOTAL {formatBRL(totalAmount)}
         </span>
         <button onClick={() => navigate('/contas/nova')} className="btn-primary justify-center w-full md:w-auto">
-          <span className="material-symbols-outlined text-lg">add</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
           Nova Conta
         </button>
       </div>
@@ -581,7 +599,7 @@ const ContasLista: React.FC = () => {
               className={`
                 min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer
                 ${activeFilter === f.value
-                  ? 'bg-surface-container-high text-on-surface shadow-sm'
+                  ? 'bg-surface-container-high text-on-surface'
                   : 'text-on-surface-variant hover:text-on-surface'
                 }
               `}
@@ -645,12 +663,12 @@ const ContasLista: React.FC = () => {
         </div>
       ) : filtered.length === 0 ? (
         <div className="glass-card rounded-2xl border border-outline-variant/50 p-16 text-center">
-          <span className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">
+          <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">
             receipt_long
           </span>
-          <h3 className="text-base font-semibold text-on-surface mb-2">
+          <h2 className="text-base font-semibold text-on-surface mb-2">
             {bills.length === 0 ? 'Nenhuma conta cadastrada' : 'Nenhuma conta encontrada'}
-          </h3>
+          </h2>
           <p className="text-sm text-on-surface-variant mb-6">
             {bills.length === 0
               ? 'Adicione sua primeira conta para começar a gerenciar seus pagamentos.'
@@ -658,7 +676,7 @@ const ContasLista: React.FC = () => {
           </p>
           {bills.length === 0 && (
             <button onClick={() => navigate('/contas/nova')} className="btn-primary mx-auto">
-              <span className="material-symbols-outlined text-lg">add</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
               Adicionar Primeira Conta
             </button>
           )}

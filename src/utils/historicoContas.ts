@@ -3,19 +3,6 @@
  */
 import type { FechamentoContasResponse, ItemFechamentoContas } from '../types'
 
-/** Mês corrente (YYYY-MM) no relógio do aparelho. */
-export const mesLocal = (): string => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
-/** Soma (ou subtrai) meses de um YYYY-MM. */
-export const somarMeses = (mes: string, n: number): string => {
-  const [a, m] = mes.split('-').map(Number)
-  const d = new Date(a, m - 1 + n, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
 export interface ContaDoMes extends ItemFechamentoContas {
   category: string
 }

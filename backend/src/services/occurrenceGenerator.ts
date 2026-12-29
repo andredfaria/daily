@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import pool from '../db'
 import { limitarParcelas, parcelamentoEncerrado } from './contaParcelada'
+import { hojeSP } from './datas'
 import { mesDaData, permiteVariasNoMes } from './recorrenciaContas'
 import type { TipoRecorrencia } from './recorrenciaContas'
 
@@ -17,7 +18,7 @@ function toDateString(d: Date): string {
 
 function generateMonthlyDates(dayOfMonth: number, count = 12): string[] {
   const dates: string[] = []
-  const now = new Date()
+  const now = hojeSP()
   for (let i = 0; i < count; i++) {
     const year = now.getFullYear() + Math.floor((now.getMonth() + i) / 12)
     const month = (now.getMonth() + i) % 12
@@ -29,8 +30,7 @@ function generateMonthlyDates(dayOfMonth: number, count = 12): string[] {
 
 function generateWeeklyDates(dayOfWeek: number, count = 12): string[] {
   const dates: string[] = []
-  const now = new Date()
-  now.setHours(0, 0, 0, 0)
+  const now = hojeSP()
   const daysUntilTarget = (dayOfWeek - now.getDay() + 7) % 7 || 7
   const first = new Date(now)
   first.setDate(now.getDate() + daysUntilTarget)
@@ -44,8 +44,7 @@ function generateWeeklyDates(dayOfWeek: number, count = 12): string[] {
 
 function generateBiweeklyDates(dayOfWeek: number, count = 12): string[] {
   const dates: string[] = []
-  const now = new Date()
-  now.setHours(0, 0, 0, 0)
+  const now = hojeSP()
   const daysUntilTarget = (dayOfWeek - now.getDay() + 7) % 7 || 14
   const first = new Date(now)
   first.setDate(now.getDate() + daysUntilTarget)
@@ -59,7 +58,7 @@ function generateBiweeklyDates(dayOfWeek: number, count = 12): string[] {
 
 function generateNMonthlyDates(dayOfMonth: number, monthStep: number, count = 6): string[] {
   const dates: string[] = []
-  const now = new Date()
+  const now = hojeSP()
   for (let i = 0; i < count; i++) {
     const totalMonths = now.getMonth() + i * monthStep
     const year = now.getFullYear() + Math.floor(totalMonths / 12)
@@ -74,7 +73,8 @@ interface ContaParaGerar {
   recurrence_type: TipoRecorrencia
   recurrence_day_of_month?: number | null
   recurrence_day_of_week?: number | null
-  due_date?: string | null
+  /** 'YYYY-MM-DD', ou o Date que o mysql2 devolve num SELECT * da conta. */
+  due_date?: string | Date | null
   amount: number
   /** Conta parcelada: total de vencimentos. null/undefined = sem fim. */
   installments?: number | null
@@ -83,7 +83,10 @@ interface ContaParaGerar {
 // Datas que o gerador produz hoje, partindo do mês/semana corrente.
 function datasDoGerador(bill: ContaParaGerar): string[] {
   if (bill.recurrence_type === 'once') {
-    return bill.due_date ? [String(bill.due_date).slice(0, 10)] : []
+    if (!bill.due_date) return []
+    // String(Date) vira "Sat Dec 26 2026...": o INSERT recusava e o vencimento
+    // só nascia no tick da meia-noite, sem lembrete no próprio dia.
+    return [bill.due_date instanceof Date ? toDateString(bill.due_date) : bill.due_date.slice(0, 10)]
   }
   if (bill.recurrence_type === 'weekly' || bill.recurrence_type === 'biweekly') {
     if (bill.recurrence_day_of_week == null) return []
@@ -142,7 +145,7 @@ async function inserirDatasQueFaltam(
   const novas = datasNovasPermitidas(targetDates, existingDates, variasNoMes)
   const toInsert = limitarParcelas(
     novas,
-    installments, existingDates.length, toDateString(new Date()),
+    installments, existingDates.length, toDateString(hojeSP()),
   )
   if (!toInsert.length) return 0
 
@@ -342,12 +345,12 @@ export async function regenerateOccurrencesForBill(
     recurrence_type: TipoRecorrencia
     recurrence_day_of_month?: number | null
     recurrence_day_of_week?: number | null
-    due_date?: string | null
+    due_date?: string | Date | null
     amount: number
     installments?: number | null
   }
 ): Promise<void> {
-  const today = toDateString(new Date())
+  const today = toDateString(hojeSP())
   const [rows]: any = await pool.query(
     `SELECT o.id, DATE_FORMAT(o.due_date, '%Y-%m-%d') AS due_date, o.paid_at
        FROM bill_occurrences o
@@ -405,7 +408,7 @@ export async function regenerateOccurrencesForBill(
  * tudo volta para o valor da conta (é o que acontece ao trocar de variável para fixa).
  */
 export async function aplicarValorDaConta(billId: string, amount: number, isFixed: boolean): Promise<void> {
-  const today = toDateString(new Date())
+  const today = toDateString(hojeSP())
   await pool.query(
     `UPDATE bill_occurrences SET amount = ?, amount_is_actual = 0
       WHERE bill_id = ? AND due_date >= ? AND (amount_is_actual = 0 OR ?)`,
@@ -432,7 +435,7 @@ export async function encerrarParceladas(billId?: string): Promise<number> {
     billId ? [billId] : [],
   )
 
-  const hoje = toDateString(new Date())
+  const hoje = toDateString(hojeSP())
   const encerrar = (contas as any[])
     .filter((c) => parcelamentoEncerrado({
       total: Number(c.installments),

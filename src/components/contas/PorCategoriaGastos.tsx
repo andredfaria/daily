@@ -64,7 +64,7 @@ const PorCategoriaGastos: React.FC<Props> = ({
           onClick={onGerenciar}
           className="shrink-0 flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-base">tune</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-base">tune</span>
           Categorias
         </button>
       </div>
@@ -84,7 +84,7 @@ const PorCategoriaGastos: React.FC<Props> = ({
         ))}
       </div>
 
-      <ul className="space-y-1" role="group" aria-label="Filtrar por categoria">
+      <ul className="space-y-1" aria-label="Filtrar por categoria">
         {mostradas.map((c) => {
           const { nome, icone } = info(c.key)
           const ativo = filtro === c.key
@@ -96,13 +96,13 @@ const PorCategoriaGastos: React.FC<Props> = ({
                 aria-pressed={ativo}
                 className={`w-full flex items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors cursor-pointer ${
                   ativo ? 'bg-primary/15' : 'hover:bg-surface-container-high'
-                } ${apagado ? 'opacity-50' : ''}`}
+                } ${apagado ? 'opacity-75' : ''}`}
               >
                 <span
                   className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center"
                   style={{ backgroundColor: `${cor(c.key)}26`, color: cor(c.key) }}
                 >
-                  <span className="material-symbols-outlined text-lg">{icone}</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg">{icone}</span>
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="flex items-baseline justify-between gap-3">

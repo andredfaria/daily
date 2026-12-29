@@ -7,14 +7,12 @@ import {
   validarNomeToken,
 } from '../atalhoIphone'
 import { montarCategorias } from '../expenseCategories'
-import { ehTokenLegado } from '../sessionToken'
 
 describe('gerarTokenAtalho', () => {
   it('tem prefixo rtn_ e 256 bits em base64url', () => {
     const t = gerarTokenAtalho()
     expect(t).toMatch(/^rtn_[A-Za-z0-9_-]{43}$/)
     expect(ehTokenAtalho(t)).toBe(true)
-    expect(ehTokenLegado(t)).toBe(false)
   })
 
   it('não repete', () => {

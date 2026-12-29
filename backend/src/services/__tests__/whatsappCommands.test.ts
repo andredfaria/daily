@@ -4,7 +4,6 @@ import {
   idDaMensagem,
   ehGrupo,
   candidatosDoRemetente,
-  somarDias,
   textoContas,
   textoCarteira,
   textoHoje,
@@ -13,6 +12,7 @@ import {
   blocoChecklistsSemana,
   blocoGastosSemana,
 } from '../whatsappCommands'
+import { somarDias } from '../datas'
 
 describe('parseComando', () => {
   it('reconhece os comandos com barra, sem ligar para caixa e acento', () => {
@@ -27,6 +27,13 @@ describe('parseComando', () => {
     expect(parseComando('obrigado')).toBeNull()
     expect(parseComando('')).toBeNull()
     expect(parseComando(undefined)).toBeNull()
+  })
+
+  it('aceita o singular e o plural de lembrar e nota', () => {
+    expect(parseComando('/lembrar pão amanhã')).toBe('lembrar')
+    expect(parseComando('/lembrete pão amanhã')).toBe('lembrar')
+    expect(parseComando('/lembretes')).toBe('lembretes')
+    expect(parseComando('/notas dormi bem')).toBe('nota')
   })
 
   it('barra com palavra desconhecida vira desconhecido', () => {
@@ -185,6 +192,14 @@ describe('blocos do resumo semanal', () => {
       { checklistId: 'a', nome: 'Água', marcados: ['Beber água'], itens: ['Beber água'] },
     ])
     expect(b).toBe('*Checklists:*\n*Água:*\n• Beber água: 1/1 dia\n*Treino:*\n• Academia: 2/2 dias\n• Alongamento: 1/2 dias')
+  })
+
+  it('item com meta por semana mostra a meta, e o denominador é só dos dias em que foi enviado', () => {
+    const b = blocoChecklistsSemana([
+      { checklistId: 't', nome: 'Treino', marcados: ['Academia', 'Ler'], itens: ['Academia', 'Ler'], metas: new Map([['Academia', 2]]) },
+      { checklistId: 't', nome: 'Treino', marcados: ['Academia'], itens: ['Academia'], metas: new Map([['Academia', 2]]) },
+    ])
+    expect(b).toBe('*Checklists:*\n*Treino:*\n• Academia: 2/2 da meta ✅\n• Ler: 1/1 dia')
   })
 
   it('sem polls na semana, bloco some', () => {

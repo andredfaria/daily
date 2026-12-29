@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { separarContasDoMes, somarMeses } from '../historicoContas'
+import { somarMeses } from '../datas'
+import { separarContasDoMes } from '../historicoContas'
 import type { FechamentoContasResponse, ItemFechamentoContas } from '../../types'
 
 const item = (bill_name: string, situacao: ItemFechamentoContas['situacao'], due_date: string, paid_at: string | null = null): ItemFechamentoContas => ({

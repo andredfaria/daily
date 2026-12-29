@@ -102,6 +102,7 @@ describe('textos do /paguei', () => {
     expect(textoContaJaPaga('Luz', '2026-10-05T15:00:00.000Z')).toBe('Luz já estava paga em 05/10.')
     // 01h UTC do dia 6 ainda é dia 5 em São Paulo.
     expect(textoContaJaPaga('Luz', '2026-10-06T01:00:00.000Z')).toBe('Luz já estava paga em 05/10.')
+    expect(textoContaJaPaga('Luz', '2026-10-05T15:00:00.000Z', 'Rafa')).toBe('Luz já estava paga em 05/10 por Rafa.')
   })
 
   it('uso, ambígua, não encontrada e sem vencimento', () => {

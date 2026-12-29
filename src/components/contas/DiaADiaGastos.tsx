@@ -130,7 +130,7 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
               key={v}
               onClick={() => setVisao(v)}
               aria-pressed={visao === v}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 visao === v ? 'bg-primary text-on-primary-fixed' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >

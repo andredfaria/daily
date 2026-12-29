@@ -19,12 +19,6 @@ export function hashTokenSessao(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
-// JWT de 30 dias emitido antes das sessões: três partes separadas por ponto.
-// O token opaco é base64url, que não tem ponto.
-export function ehTokenLegado(token: string): boolean {
-  return token.split('.').length === 3
-}
-
 export function limitarUserAgent(ua: unknown): string | null {
   if (typeof ua !== 'string' || !ua.trim()) return null
   return ua.trim().slice(0, 255)

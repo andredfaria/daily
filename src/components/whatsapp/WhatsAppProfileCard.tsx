@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { exibirTelefone } from '../../utils/telefone'
 import { nomeExibicao, mostrarNomeSalvo } from '../../utils/whatsappProfile'
 
 export interface WhatsAppProfile {
@@ -32,7 +33,7 @@ const Avatar: React.FC<{ url: string | null; tamanho: string }> = ({ url, tamanh
   if (!url || quebrou) {
     return (
       <div className={`${base} bg-surface-container-high flex items-center justify-center`} aria-hidden="true">
-        <span className="material-symbols-outlined text-on-surface-variant">account_circle</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">account_circle</span>
       </div>
     )
   }
@@ -70,12 +71,12 @@ const SeloNumero: React.FC<{ existe: boolean | null }> = ({ existe }) => {
   if (existe === null) return null
   return existe ? (
     <span className="flex items-center gap-1 text-xs text-tertiary">
-      <span className="material-symbols-outlined text-base">verified</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-base">verified</span>
       Número ativo no WhatsApp
     </span>
   ) : (
     <span className="flex items-center gap-1 text-xs text-error">
-      <span className="material-symbols-outlined text-base">error</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
       Número não encontrado no WhatsApp
     </span>
   )
@@ -84,15 +85,16 @@ const SeloNumero: React.FC<{ existe: boolean | null }> = ({ existe }) => {
 export const WhatsAppProfileCard: React.FC<Props> = ({
   profile, whatsappNumber, loading, error, connected, compact, onRefresh,
 }) => {
-  const exibido = nomeExibicao(profile?.pushName ?? null, profile?.savedName ?? null, whatsappNumber)
+  const numero = exibirTelefone(whatsappNumber)
+  const exibido = nomeExibicao(profile?.pushName ?? null, profile?.savedName ?? null, numero)
   const salvo = mostrarNomeSalvo(exibido, profile?.savedName ?? null)
 
   return (
     <div className={compact ? 'glass-card rounded-2xl border border-outline-variant/50 p-4' : 'section-card'}>
       <div className="flex items-center justify-between mb-4 gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="material-symbols-outlined text-primary">account_circle</span>
-          <h3 className="text-base font-semibold text-on-surface truncate">Perfil WhatsApp</h3>
+          <span className="material-symbols-outlined text-primary" aria-hidden="true">account_circle</span>
+          <h2 className="text-base font-semibold text-on-surface truncate">Perfil WhatsApp</h2>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {connected !== undefined && <StatusConexao connected={connected ?? null} />}
@@ -103,7 +105,7 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
               className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-50"
               aria-label="Atualizar perfil do WhatsApp"
             >
-              <span className={`material-symbols-outlined text-base ${loading ? 'animate-spin' : ''}`}>refresh</span>
+              <span className={`material-symbols-outlined text-base ${loading ? 'animate-spin' : ''}`} aria-hidden="true">refresh</span>
             </button>
           )}
         </div>
@@ -120,7 +122,7 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
         </div>
       ) : error ? (
         <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant">wifi_off</span>
+          <span className="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">wifi_off</span>
           <p className="text-sm text-on-surface-variant leading-relaxed">{error}</p>
         </div>
       ) : (
@@ -129,10 +131,10 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
 
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-sm font-semibold text-on-surface truncate">{exibido}</p>
-            <p className="text-xs text-on-surface-variant tabular-nums">{whatsappNumber ?? '—'}</p>
+            <p className="text-xs text-on-surface-variant tabular-nums">{numero}</p>
             <SeloNumero existe={profile?.numberExists ?? null} />
             {!compact && salvo && (
-              <p className="text-xs text-on-surface-variant/70 truncate">
+              <p className="text-xs text-on-surface-variant truncate">
                 Salvo como "{salvo}"
               </p>
             )}

@@ -1,4 +1,5 @@
-import type { ChecklistItemRecurrenceType, ChecklistRecurrenceType } from '../types'
+import type { ChecklistItemRecurrenceType, ChecklistRecurrenceType, GrupoDoDia } from '../types'
+import { enumerar } from './format'
 
 // Mesma regra do backend (`backend/src/services/checklistRecurrence.ts`), aqui
 // para o editor conseguir mostrar a prévia da semana antes de salvar.
@@ -94,3 +95,30 @@ export function rotuloEfetivoDoItem(item: RecorrenciaConfig, checklist: Recorren
   if (tipo === 'inherit') return `Padrão · ${rotuloDias(diasEfetivosDoItem(item, checklist))}`
   return rotuloDias(diasEfetivosDoItem(item, checklist))
 }
+
+// --- Horário próprio por meta ---
+
+export interface ItemComHorario extends RecorrenciaConfig {
+  send_hour?: number | null
+}
+
+/** 8 → "08h". */
+export const horaCurta = (hora: number): string => `${String(hora).padStart(2, '0')}h`
+
+/** Quantas metas saem em cada horário de um dia da semana. */
+export function enviosDoDia(itens: ItemComHorario[], checklist: RecorrenciaConfig, horaPadrao: number, dia: number): Array<{ hora: number; qtd: number }> {
+  const porHora = new Map<number, number>()
+  for (const item of itensAtivosNoDia(itens, checklist, dia)) {
+    const hora = item.send_hour ?? horaPadrao
+    porHora.set(hora, (porHora.get(hora) ?? 0) + 1)
+  }
+  return [...porHora.entries()].sort(([a], [b]) => a - b).map(([hora, qtd]) => ({ hora, qtd }))
+}
+
+/** "08h", "08h e 20h": todo horário em que o checklist manda alguma coisa. */
+export const rotuloHorarios = (itens: ItemComHorario[], horaPadrao: number): string =>
+  enumerar([...new Set(itens.length > 0 ? itens.map((i) => i.send_hour ?? horaPadrao) : [horaPadrao])].sort((a, b) => a - b).map(horaCurta))
+
+/** "às 08h com 3 metas e às 20h com 1 meta". */
+export const descreverEnvios = (grupos: GrupoDoDia[]): string =>
+  enumerar(grupos.map((g) => `às ${horaCurta(g.hora)} com ${g.itens.length} ${g.itens.length === 1 ? 'meta' : 'metas'}`))

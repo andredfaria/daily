@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "icons": "node scripts/subset-icons.mjs",
     "preview": "vite preview",
     "test": "vitest run"
@@ -26,6 +27,7 @@
     "yaml": "^2.8.3"
   },
   "devDependencies": {
+    "@types/node": "^20.19.43",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@vitejs/plugin-react": "^4.2.1",

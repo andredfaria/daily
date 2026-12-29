@@ -194,7 +194,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
               className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
               aria-label="Editar dias e meta do fim de semana"
             >
-              <span className="material-symbols-outlined text-base">tune</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">tune</span>
             </button>
           )}
         </div>
@@ -207,7 +207,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
           {meta === null && (
             <button
               onClick={() => setEditando(true)}
-              className="text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
+              className="min-h-[44px] -my-3 text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
             >
               Definir meta →
             </button>
@@ -244,7 +244,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
                     className={`rounded-xl px-2 py-2 text-center ${d.futuro ? 'border border-dashed border-outline-variant/60' : 'bg-surface-container/60'}`}
                   >
                     <span className="block text-[11px] text-on-surface-variant">{NOMES_DIA[diaDaSemana(d.dia)]} {formatDate(d.dia, 'dd')}</span>
-                    <span className={`block text-xs font-semibold tabular-nums ${d.futuro ? 'text-on-surface-variant/60' : d.total > 0 && d.total === maiorDia ? 'text-primary' : 'text-on-surface'}`}>
+                    <span className={`block text-xs font-semibold tabular-nums ${d.futuro ? 'text-on-surface-variant' : d.total > 0 && d.total === maiorDia ? 'text-primary' : 'text-on-surface'}`}>
                       {d.futuro ? '—' : formatBRL(d.total)}
                     </span>
                   </li>

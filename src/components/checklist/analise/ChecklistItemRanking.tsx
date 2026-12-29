@@ -17,7 +17,7 @@ export const ChecklistItemRanking: React.FC<ChecklistItemRankingProps> = ({ item
 
   return (
     <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h3 className="text-base font-semibold text-on-surface mb-1">Ranking de Itens</h3>
+      <h2 className="text-base font-semibold text-on-surface mb-1">Ranking de Itens</h2>
       <p className="text-xs text-on-surface-variant mb-4">Taxa de conclusão de cada item nos últimos 30 dias</p>
       <div className="space-y-3">
         {sorted.map((stat, i) => (
@@ -39,9 +39,17 @@ export const ChecklistItemRanking: React.FC<ChecklistItemRankingProps> = ({ item
                 </>
               )}
             </div>
+            {!!stat.weekly_goal && (
+              <p className="text-[11px] text-on-surface-variant pl-[1.75rem] sm:pl-[8.75rem] tabular-nums">
+                Meta de {stat.weekly_goal}x por semana:{' '}
+                <span className={stat.week_done >= stat.weekly_goal ? 'text-tertiary' : 'text-on-surface'}>{stat.week_done} nesta semana</span>
+                {stat.weeks_streak > 1 && ` · ${stat.weeks_streak} semanas seguidas`}
+              </p>
+            )}
             {(stat.streak_current > 0 || stat.streak_best > 0) && (
               <p className="text-[11px] text-on-surface-variant pl-[8.75rem] flex items-center gap-1">
                 <span
+                  aria-hidden="true"
                   className="material-symbols-outlined text-orange-400 text-base"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                 >

@@ -1,18 +1,9 @@
 import React, { useState } from 'react'
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
-import type { AssetKind } from '../../../types'
+import type { ClasseAtivo } from '../../../types'
 import type { FatiaAlocacao } from '../../../utils/assetAnalytics'
-import { rotuloTipo } from '../../../utils/assetAnalytics'
+import { CORES_CLASSE as CORES, rotuloTipo } from '../../../utils/assetAnalytics'
 import { formatBRL } from '../../../utils/format'
-
-// Cores dos tokens do design system: primary (lavanda), tertiary suavizado
-// (menta) e o amarelo de destaque já usado nos StatCards de vencimento.
-// Recharts precisa de hex literal, por isso o mapa fica aqui em vez de classe.
-const CORES: Record<AssetKind, string> = {
-  stock: '#c0c1ff',
-  fii: '#7fd8a0',
-  crypto: '#facc15',
-}
 
 // Fundo da página (surface). Serve de traço entre as fatias, para que duas
 // cores vizinhas não encostem uma na outra.
@@ -29,14 +20,14 @@ const semMovimento = (): boolean =>
 export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias }) => {
   // Dois estados de propósito: o clique fixa a fatia (único caminho no toque,
   // onde não há hover) e o hover só pré-visualiza, sem apagar o que foi fixado.
-  const [fixado, setFixado] = useState<AssetKind | null>(null)
-  const [sobre, setSobre] = useState<AssetKind | null>(null)
+  const [fixado, setFixado] = useState<ClasseAtivo | null>(null)
+  const [sobre, setSobre] = useState<ClasseAtivo | null>(null)
   const selecionado = fixado ?? sobre
 
   if (fatias.length === 0) {
     return (
       <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-        <h3 className="text-base font-semibold text-on-surface mb-2">Alocação por tipo</h3>
+        <h2 className="text-base font-semibold text-on-surface mb-2">Alocação por tipo</h2>
         <p className="text-sm text-on-surface-variant">Nenhuma posição com cotação para alocar.</p>
       </div>
     )
@@ -50,7 +41,7 @@ export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias 
 
   return (
     <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h3 className="text-base font-semibold text-on-surface mb-4">Alocação por tipo</h3>
+      <h2 className="text-base font-semibold text-on-surface mb-4">Alocação por tipo</h2>
 
       <div className="relative w-full max-w-[200px] mx-auto aspect-square mb-5">
         <div role="img" aria-label={`Alocação por tipo: ${resumo}.`} className="w-full h-full">

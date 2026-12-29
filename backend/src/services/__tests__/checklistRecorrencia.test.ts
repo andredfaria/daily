@@ -1,4 +1,7 @@
 import {
+  aindaHoje,
+  itensParaEnviar,
+  periodoDaHora,
   shouldSendToday,
   getDayOfWeekSaoPaulo,
   diasDaRecorrencia,
@@ -202,5 +205,42 @@ describe('contarDiasComEnvioNaJanela', () => {
 
   it('sem metas ativas não conta nenhum dia', () => {
     expect(contarDiasComEnvioNaJanela([], checklist, terça, 7)).toBe(0)
+  })
+})
+
+describe('horário próprio por meta', () => {
+  const metas = [
+    { text: 'Academia', send_hour: null },
+    { text: 'Água', send_hour: null },
+    { text: 'Ler', send_hour: 20 },
+    { text: 'Alongar', send_hour: 22 },
+  ]
+  const textos = (itens: Array<{ text: string }>) => itens.map((i) => i.text)
+
+  it('no agendador, só as do horário e que ainda não saíram', () => {
+    expect(textos(itensParaEnviar(metas, [], 8, 8, 8))).toEqual(['Academia', 'Água'])
+    expect(textos(itensParaEnviar(metas, ['Academia', 'Água'], 8, 20, 20))).toEqual(['Ler'])
+    expect(textos(itensParaEnviar(metas, ['Ler'], 8, 20, 20))).toEqual([])
+  })
+
+  it('a pedido, vão as atrasadas; sem atraso, as do próximo horário', () => {
+    expect(textos(itensParaEnviar(metas, ['Academia'], 8, 21))).toEqual(['Água', 'Ler'])
+    expect(textos(itensParaEnviar(metas, [], 8, 6))).toEqual(['Academia', 'Água'])
+    expect(textos(itensParaEnviar(metas, ['Academia', 'Água'], 8, 10))).toEqual(['Ler'])
+    expect(itensParaEnviar(metas, textos(metas), 8, 10)).toEqual([])
+  })
+
+  it('aindaHoje agrupa por hora o que falta sair e respeita os dias da meta', () => {
+    const comDias = [
+      ...metas.map((m) => ({ ...m, recurrence_type: 'inherit' })),
+      { text: 'Feira', send_hour: 7, recurrence_type: 'custom', recurrence_days: [6] },
+    ]
+    const checklist = { send_time: 8, recurrence_type: 'daily' }
+    expect(aindaHoje(comDias, checklist, ['Academia', 'Água'], 3)).toEqual([{ hora: 20, itens: ['Ler'] }, { hora: 22, itens: ['Alongar'] }])
+    expect(aindaHoje(comDias, checklist, [], 6)[0]).toEqual({ hora: 7, itens: ['Feira'] })
+  })
+
+  it('dá nome ao período', () => {
+    expect([5, 11, 12, 17, 18, 23, 0, 4].map(periodoDaHora)).toEqual(['manhã', 'manhã', 'tarde', 'tarde', 'noite', 'noite', 'noite', 'noite'])
   })
 })

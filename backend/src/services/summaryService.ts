@@ -2,13 +2,15 @@ import pool from '../db'
 import { sendWhatsAppText } from './waha'
 import { registrarAtividade } from './activityLog'
 import { fechamentoMensal } from './financialAnalytics'
+import { COM_PAGADOR, DESPESA_DE } from './contaVisivel'
 import { claimMessage, releaseMessageClaimIfUndelivered, claimKeyDia, claimKeyMesAnterior } from './messageClaim'
 import { formatDateSaoPaulo } from './assetMath'
 import { variacaoPeriodo } from './benchmarkMath'
-import { contasDaSemana } from './whatsappCommandHandler'
+import { contasDaSemana } from './acoesWhatsapp'
 import { carregarCategorias } from './expenseCategoryStore'
 import { nomeCategoria } from './expenseCategories'
-import { blocoCarteiraSemana, blocoChecklistsSemana, blocoGastosSemana, linhasContas, somarDias } from './whatsappCommands'
+import { blocoCarteiraSemana, blocoChecklistsSemana, blocoGastosSemana, linhasContas } from './whatsappCommands'
+import { doisDigitos, nomeDoMes, somarDias } from './datas'
 
 function formatBRL(v: number): string {
   return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -30,8 +32,8 @@ export async function sendWeeklySummary(userId: string): Promise<void> {
 
   const [[stats]]: any = await pool.query(
     `SELECT SUM(o.amount) AS total
-       FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id
-      WHERE b.user_id = ? AND b.is_active = 1 AND o.due_date BETWEEN ? AND ?`,
+       FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id ${COM_PAGADOR}
+      WHERE ${DESPESA_DE} AND b.is_active = 1 AND o.due_date BETWEEN ? AND ?`,
     [userId, inicioDoMes, fimDoMes]
   )
   const proximas = await contasDaSemana(userId, hoje)
@@ -100,17 +102,21 @@ async function blocoChecklists(userId: string, hoje: string): Promise<string | n
       [userId, somarDias(hoje, -7), somarDias(hoje, -1)]
     ),
     pool.query(
-      `SELECT i.checklist_id, i.text
+      `SELECT i.checklist_id, i.text, i.weekly_goal
          FROM checklist_items i JOIN checklists c ON c.id = i.checklist_id
         WHERE c.user_id = ?`,
       [userId]
     ),
   ])
   const itensPorChecklist = new Map<string, string[]>()
+  const metasPorChecklist = new Map<string, Map<string, number>>()
   for (const item of itemRows) {
     const itens = itensPorChecklist.get(item.checklist_id) ?? []
     itens.push(item.text)
     itensPorChecklist.set(item.checklist_id, itens)
+    if (!item.weekly_goal) continue
+    const metas = metasPorChecklist.get(item.checklist_id) ?? new Map<string, number>()
+    metasPorChecklist.set(item.checklist_id, metas.set(item.text, Number(item.weekly_goal)))
   }
   const lerOpcoes = (valor: unknown): string[] => {
     if (Array.isArray(valor)) return valor.filter((v): v is string => typeof v === 'string')
@@ -127,6 +133,7 @@ async function blocoChecklists(userId: string, hoje: string): Promise<string | n
     // NULL = enquete antiga (todas as metas). Nas novas, só as do dia — senão
     // uma meta de seg/qua/sex apareceria como não marcada no fim de semana.
     itens: r.poll_items == null ? (itensPorChecklist.get(r.checklist_id) ?? []) : lerOpcoes(r.poll_items),
+    metas: metasPorChecklist.get(r.checklist_id),
   })))
 }
 
@@ -155,10 +162,9 @@ export async function sendMonthlySummary(userId: string): Promise<void> {
   const fechamento = await fechamentoMensal(userId, ano, mes)
   if (fechamento.qtdContas === 0 && fechamento.qtdGastos === 0) return // nada a reportar
 
-  const nomesMes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
   const firstName = userRows[0].name ? `, ${userRows[0].name.split(' ')[0]}` : ''
 
-  let msg = `📅 *Fechamento de ${nomesMes[mes - 1]}${firstName}*\n\n`
+  let msg = `📅 *Fechamento de ${nomeDoMes(`${ano}-${doisDigitos(mes)}`)}${firstName}*\n\n`
   msg += `*Contas:* R$ ${formatBRL(fechamento.total)} em ${fechamento.qtdContas} conta(s)\n`
   if (fechamento.qtdGastos > 0) {
     msg += `*Gastos avulsos:* R$ ${formatBRL(fechamento.gastosAvulsos)} em ${fechamento.qtdGastos} lançamento(s)\n`

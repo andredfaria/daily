@@ -30,7 +30,7 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <span
           className={`material-symbols-outlined text-base flex-shrink-0 ${
-            marcado ? 'text-tertiary' : 'text-on-surface-variant/60'
+            marcado ? 'text-tertiary' : 'text-outline'
           }`}
           style={marcado ? { fontVariationSettings: "'FILL' 1" } : undefined}
           aria-hidden="true"
@@ -48,6 +48,11 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
       </div>
 
       <div className="flex items-center gap-2 pl-6 sm:pl-0 flex-shrink-0 text-[11px] text-on-surface-variant">
+        {!!stat?.weekly_goal && (
+          <span className={`tabular-nums ${stat.week_done >= stat.weekly_goal ? 'text-tertiary' : ''}`}>
+            {stat.week_done}/{stat.weekly_goal} na semana
+          </span>
+        )}
         {classificacao === 'sem_dados' || !stat ? (
           <span className="italic">sem dados ainda</span>
         ) : (
