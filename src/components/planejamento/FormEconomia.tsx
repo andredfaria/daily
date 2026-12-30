@@ -39,7 +39,7 @@ const FormEconomia: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="glass-card rounded-2xl border border-primary/30 p-5 space-y-4"
+      className="glass-card rounded-2xl border border-primary/30 p-4 md:p-6 space-y-4"
       aria-label={inicial ? `Editar meta ${inicial.name}` : 'Nova meta de economia'}
     >
       <div>
@@ -54,7 +54,7 @@ const FormEconomia: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
           className="input-field"
         />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <NumberField label="Quanto juntar" mode="currency" min={0} prefix="R$" placeholder="0,00" value={valor} onChange={setValor} />
         <div>
           <label className="label" htmlFor={`economia-data-${id}`}>Até quando (opcional)</label>
@@ -63,7 +63,7 @@ const FormEconomia: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
       </div>
       <fieldset>
         <legend className="label">Ícone</legend>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {ICONES.map((i) => (
             <label
               key={i}
@@ -72,7 +72,7 @@ const FormEconomia: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
               }`}
             >
               <input type="radio" name={`economia-icone-${id}`} value={i} checked={i === icone} onChange={() => setIcone(i)} className="sr-only" />
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">{i}</span>
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{i}</span>
               <span className="sr-only">{i.replace(/_/g, ' ')}</span>
             </label>
           ))}

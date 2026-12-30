@@ -15,22 +15,22 @@ export const ChecklistsPausadosAviso: React.FC<Props> = ({ checklists, retomando
 
   return (
     <section
-      className="glass-card rounded-2xl border border-warning/40 bg-warning/5 p-4"
+      className="glass-card rounded-2xl border border-warning/40 bg-warning/5 p-4 md:p-6"
       aria-label="Checklists pausados por falta de resposta"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         <span aria-hidden="true" className="material-symbols-outlined text-warning flex-shrink-0">pause_circle</span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-on-surface">
             {pausados.length === 1 ? 'Checklist pausado' : `${pausados.length} checklists pausados`} por falta de resposta
           </p>
-          <p className="mt-0.5 text-xs text-on-surface-variant">
+          <p className="mt-1 text-xs text-on-surface-variant">
             Depois de 3 dias seguidos sem resposta, o envio para. Retome para voltar a receber a enquete.
           </p>
         </div>
       </div>
 
-      <ul className="mt-3 divide-y divide-outline-variant/30">
+      <ul className="mt-4 divide-y divide-outline-variant/30">
         {pausados.map((c) => {
           const retomando = retomandoId === c.id
           return (
@@ -45,7 +45,7 @@ export const ChecklistsPausadosAviso: React.FC<Props> = ({ checklists, retomando
                   {retomando ? (
                     <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <span aria-hidden="true" className="material-symbols-outlined text-lg">play_circle</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-icone-md">play_circle</span>
                   )}
                   Retomar e enviar agora
                 </button>

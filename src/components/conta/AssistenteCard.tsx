@@ -44,7 +44,7 @@ const AssistenteCard: React.FC = () => {
     <section className="section-card" aria-labelledby="assistente-titulo">
       <div className="flex items-center gap-2 mb-2">
         <span className="material-symbols-outlined text-primary" aria-hidden="true">forum</span>
-        <h2 id="assistente-titulo" className="text-base font-semibold text-on-surface">Assistente no WhatsApp</h2>
+        <h2 id="assistente-titulo" className="text-xl font-semibold text-on-surface">Assistente no WhatsApp</h2>
       </div>
       <p className="text-sm text-on-surface-variant mb-4">
         Escreva do seu jeito ou mande a foto do cupom, sem decorar comando.
@@ -54,7 +54,7 @@ const AssistenteCard: React.FC = () => {
 
       {situacao && !situacao.disponivel && (
         <p className="text-sm text-on-surface-variant">
-          Desativado neste servidor. Para usar, defina <code className="font-mono text-on-surface">ANTHROPIC_API_KEY</code> no backend. Só administradores veem este aviso.
+          Desativado neste servidor. Para usar, defina <code className="text-on-surface">ANTHROPIC_API_KEY</code> no backend. Só administradores veem este aviso.
         </p>
       )}
 
@@ -64,7 +64,7 @@ const AssistenteCard: React.FC = () => {
 
           <ul className="mt-4 space-y-2">
             {EXEMPLOS_ASSISTENTE.map((e) => (
-              <li key={e} className="w-fit max-w-full rounded-xl rounded-tr-sm bg-surface-container px-3 py-2 text-sm text-on-surface">{e}</li>
+              <li key={e} className="w-fit max-w-full rounded-xl rounded-tr-sm bg-surface-container px-4 py-2 text-sm text-on-surface">{e}</li>
             ))}
           </ul>
 

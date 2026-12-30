@@ -8,7 +8,7 @@ const AdminShell: React.FC = () => {
   const { user } = useAuth()
   if (!user?.is_admin) return <Navigate to="/" replace />
   return (
-    <div className="space-y-5 animate-fadeIn">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn">
       <TabNav
         tabs={[
           { to: 'geral', label: 'Visão geral', icon: 'dashboard' },

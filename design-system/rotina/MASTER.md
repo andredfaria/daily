@@ -117,47 +117,49 @@ Várias destas cores ficam abaixo de 3:1 sobre o card. Por isso a cor nunca apar
 
 ## Tipografia
 
-- **Fonte:** Inter Variable self-hosted (`@fontsource-variable/inter`, já importada em `src/main.tsx`) → `Inter` → `system-ui`. Não usar `@import` do Google Fonts.
+- **Família:** só Inter Variable, self-hosted (`@fontsource-variable/inter`, importada em `src/main.tsx`) → `Inter` → `system-ui`. Comando e código também saem em Inter; `font-mono` não é usado. Não usar `@import` do Google Fonts.
 - **Números:** sempre com `tabular-nums`.
-- **Pesos:** `400`, `500`, `600` (o mais usado) e `700`. Não usar `300`.
-- **Line-height:** padrão 1.5 (Tailwind default) — não sobrescrever.
-- **Mínimo de corpo no celular:** 14px (`text-sm`) para evitar auto-zoom no iOS.
+- **Pesos:** `400`, `500` e `600`. `font-bold` não existe na configuração.
+- **Contraste:** todo texto passa em WCAG AA (4,5:1). `outline` (`#908fa0`) dá 4,17:1 sobre o glass: serve para borda e ícone, nunca para texto. Texto de apoio e placeholder usam `on-surface-variant`.
 
-| Uso                                   | Classe Tailwind                                  | Tamanho / peso                  |
-|---------------------------------------|--------------------------------------------------|---------------------------------|
-| Valor de destaque (saldo, total)      | `text-3xl font-bold tracking-tight`              | 30px / 700                      |
-| Título da página (`h1`, no header)    | `text-sm md:text-base font-semibold`             | 14px e 16px / 600               |
-| `h1` fora do Layout (login, boas-vindas, convite) | `text-2xl font-semibold`             | 24px / 600                      |
-| Valores de card                       | `text-2xl font-bold`                             | 24px / 700                      |
-| Título de modal                       | `text-lg font-semibold`                          | 18px / 600                      |
-| Título de card                        | `text-base font-semibold`                        | 16px / 600                      |
-| Corpo, botões, navegação              | `text-sm`                                        | 14px / 500                      |
-| Rótulo de campo (`.label`)            | `text-xs font-medium uppercase tracking-wide`    | 12px / 500                      |
-| Eyebrow                               | `text-xs font-semibold uppercase text-primary`   | 12px / 600                      |
-| Chips, legendas, rodapé, rótulo da barra inferior | `text-[11px]`                         | 11px / 400                      |
-| Selos                                 | `text-[10px]`                                    | 10px / 600                      |
+A escala é fechada em cinco tamanhos. O `tailwind.config.ts` só tem estes, e `src/utils/__tests__/escala.test.ts` acusa classe de fora:
 
-Não existe mais rótulo de 9px: a barra inferior usa 11px.
+| Classe      | Tamanho / linha | Uso                                                                    |
+|-------------|-----------------|------------------------------------------------------------------------|
+| `text-3xl`  | 32 / 40px       | O elemento dominante da tela, um por tela; `h1` do login e das boas-vindas |
+| `text-xl`   | 20 / 28px       | Título da página (`h1` do header), título de seção (`h2`), valor de card |
+| `text-base` | 16 / 24px       | Nome e valor do item em cards repetidos (conta, ativo, checklist); campo no celular |
+| `text-sm`   | 14 / 21px       | Corpo, botões, navegação, rótulo de campo                              |
+| `text-xs`   | 12 / 18px       | Apoio: legenda, selo, chip, eixo de gráfico, barra inferior            |
+
+---
+
+## Hierarquia
+
+- **Um dominante por tela.** É o número que a pessoa veio ver, em 32px: `Destaque` (solto na página) ou `StatCard` com `destaque` (primeiro da grade, linha inteira). Tela sem número (formulário, lista de notas) tem o botão primário como dominante.
+- **Uma ação primária por tela:** `.btn-primary` é o único fundo `primary` cheio. Ação de card é `.btn-secondary` (Configurações, Medidas) ou `.btn-ghost`; a destrutiva fora do modal é `.btn-ghost` com `text-error`.
+- **Selecionado não é primário:** aba, filtro e segmento ativos usam `bg-primary/15 text-primary`.
+- **Cor só quando informa.** Ícone de `StatCard` e selo de card são neutros; verde e vermelho ficam para resultado, situação e alerta (`alerta` no `StatCard`).
+- **O normal não ganha selo.** Conta fixa e ativa, checklist ativo: sem selo. Só aparece o que foge disso (Variável, Inativa, Pausado, Compartilhada).
 
 ---
 
 ## Espaçamento
 
-Escala baseada em 4px (Tailwind spacing scale):
+Cinco valores, para `padding`, `margin`, `gap` e `space-*`. Classe fora da lista não gera CSS:
 
-| Token       | Valor | Uso típico                                          |
-|-------------|-------|-----------------------------------------------------|
-| `p-1`       | 4px   | Gaps mínimos entre badges                           |
-| `p-1.5`     | 6px   | Margem do label                                     |
-| `p-2`       | 8px   | Gap entre ícone e texto                             |
-| `p-3`       | 12px  | Padding de chips; gap de grid                       |
-| `p-4`       | 16px  | Padding padrão de cards e do main no celular        |
-| `p-5`       | 20px  | Padding de cards médios                             |
-| `p-6`       | 24px  | `.section-card`; padding do main em `md+`           |
-| `gap-3`     | 12px  | Gap entre itens de lista e de grid                  |
-| `gap-4`     | 16px  | Gap padrão entre cards                              |
-| `gap-6`     | 24px  | Gap entre seções                                    |
-| `space-y-6` | 24px  | Espaço vertical entre blocos                        |
+| Classe | Valor | Uso                                                                   |
+|--------|-------|-----------------------------------------------------------------------|
+| `1`    | 4px   | Entre título e legenda, dentro de selo                                |
+| `2`    | 8px   | Ícone e texto, itens de lista, chips lado a lado                      |
+| `4`    | 16px  | Entre cards da mesma grade, dentro do card e margem da página no celular |
+| `6`    | 24px  | Dentro do card em `md+`; entre seções no celular                      |
+| `8`    | 32px  | Margem da página e entre seções em `md+`; estado vazio                |
+
+- **Página:** `space-y-6 md:space-y-8`. **Card:** `p-4 md:p-6`. **Grade:** `gap-4`.
+- **Bordas:** o `main` dá 16px no celular e 32px em `md+`, a mesma margem do título no header. Nada encosta na borda; faixa que rola na horizontal (abas) vai até ela de propósito.
+- **Alinhamento:** tudo parte da esquerda, inclusive o seletor de mês.
+- **Exceções que não são respiro:** `pl-afixo`/`pr-afixo` (44px) e `pr-afixo-duplo` (84px) guardam o lugar do R$, do % e do botão limpar no campo; áreas seguras do iPhone; a folga da barra inferior; o recuo que alinha o texto ao rótulo em `ChecklistItemRanking` e `AlocacaoPorTipo`.
 
 ---
 
@@ -180,10 +182,10 @@ Escala baseada em 4px (Tailwind spacing scale):
 |--------------------------|-----------------------------------------------------------------|
 | Sidebar                  | `220px` em `md+`                                                |
 | Header                   | `56px`; `64px` em `md+`                                         |
-| Barra inferior           | altura mínima `56px`, ícone `22px`, rótulo `11px`               |
+| Barra inferior           | altura mínima `56px`, ícone `20px`, rótulo `12px`               |
 | Campo                    | altura mínima `48px`                                            |
 | Alvo de toque            | mínimo `44×44px`                                                |
-| Conteúdo da Home         | `max-w-[1600px]`                                                |
+| Conteúdo da página       | `max-w-[1440px]`, no `Layout`                                   |
 | Modal                    | `max-w-md` (`448px`)                                            |
 | Login                    | `max-w-sm` (`384px`)                                            |
 | Toast                    | largura entre `280px` e `384px`                                 |
@@ -235,24 +237,25 @@ background: linear-gradient(45deg, #c0c1ff1a, #8083ff1a);
 }
 
 /* Seção principal */
-.section-card → .glass-card rounded-2xl border border-outline-variant/50 p-6
+.section-card → .glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6
 ```
 
 ### Botões
 
 ```
-.btn-primary  → bg-primary text-on-primary-fixed rounded-xl px-4 py-2.5 font-semibold text-sm
-.btn-ghost    → text-on-surface-variant hover:bg-surface-container-high rounded-xl px-4 py-2.5 text-sm
-.btn-danger   → bg-error-container text-on-error-container rounded-xl px-4 py-2.5 font-semibold text-sm
+.btn-primary  → bg-primary text-on-primary-fixed rounded-xl px-4 py-2 font-semibold text-sm
+.btn-secondary → bg-primary/15 text-primary rounded-xl px-4 py-2 font-semibold text-sm (ação de card)
+.btn-ghost    → text-on-surface-variant hover:bg-surface-container-high rounded-xl px-4 py-2 text-sm
+.btn-danger   → bg-error-container text-on-error-container rounded-xl px-4 py-2 font-semibold text-sm
 
-As três classes já trazem min-h-[44px].
+As quatro classes já trazem min-h-[44px].
 ```
 
 ### Inputs
 
 ```
-.input-field → bg-surface-container border border-outline-variant rounded-xl px-4 py-3 text-sm
-             Altura mínima: 48px (py-3 = 12px * 2 + 24px line-height)
+.input-field → bg-surface-container border border-outline-variant rounded-xl px-4 py-2 text-base sm:text-sm
+             Altura mínima: 48px (`min-h`)
              Em mobile, sempre usar input-field padrão (nunca < 44px)
 ```
 
@@ -270,7 +273,8 @@ Antes de criar um elemento novo, veja se um destes serve:
 | `Select`         | Lista de opções com ícone                                                                 |
 | `TabNav`         | Abas que são rotas                                                                        |
 | `SeletorMes`, `SeletorAno` | Navegar entre meses ou anos                                                     |
-| `StatCard`       | Número de destaque com ícone e legenda                                                    |
+| `Destaque`       | O número dominante da tela, 32px, com rótulo e apoio                                      |
+| `StatCard`       | Número com ícone e legenda; `destaque` no dominante, `alerta` no que pede atenção          |
 | `BarraProgresso` | Progresso com rótulo para leitor de tela                                                  |
 | `EstadoVazio`    | Tela ou lista sem nada ainda, com o próximo passo                                         |
 | `AvisoErro`      | Falha ao carregar, com "Tentar de novo"                                                   |
@@ -280,10 +284,10 @@ Antes de criar um elemento novo, veja se um destes serve:
 ### Navigation
 
 - **Desktop** (`md+`): Sidebar fixa à esquerda, `w-[220px]`, `bg-surface-container-lowest`
-- **Mobile** (`< md`): Bottom nav fixa na base, `min-h-[56px]`, com ícone 22px + label 11px inteiro (sem abreviar)
+- **Mobile** (`< md`): Bottom nav fixa na base, `min-h-[56px]`, com ícone 20px + label 12px inteiro (sem abreviar)
 - **Bottom nav:** no máximo 4 itens — Home, Contas, Gastos, Checklists (`mobile: 'barra'` em `navItems`)
-- **Atalhos no header (mobile):** Ativos, Notificações, Configurações e Admin (só admin) viram ícones 44×44 no canto direito (`mobile: 'topo'`). Ativo: `text-primary` sobre `bg-surface-container-high`, ícone `FILL: 1`
-- **Mais (mobile):** Planejamento, Lembretes, Diário e Como usar abrem pelo ícone `apps`, o último do header (`mobile: 'mais'`, folha `MenuMais`). Destino novo entra aqui; a barra e o topo já estão cheios
+- **Atalhos no header (mobile):** Ativos, Notificações e Configurações viram ícones 44×44 no canto direito (`mobile: 'topo'`). Ativo: `text-primary` sobre `bg-surface-container-high`, ícone `FILL: 1`
+- **Mais (mobile):** Planejamento, Diário, Admin (só admin) e Como usar abrem pelo ícone `apps`, o último do header (`mobile: 'mais'`, folha `MenuMais`). Destino novo entra aqui; a barra e o topo já estão cheios
 - **Active state:** `text-primary` + ícone com `FILL: 1`
 
 ---
@@ -303,7 +307,7 @@ Antes de criar um elemento novo, veja se um destes serve:
 
 1. **Todos os layouts começam em coluna única** (`grid-cols-1`, `flex flex-col`)
 2. **Touch targets mínimos:** `min-h-[44px] min-w-[44px]` em todos os elementos interativos
-3. **Bottom nav** consome 56px + safe area na base — todo scroll content precisa de `pb-[76px] md:pb-6`
+3. **Bottom nav** consome 56px + safe area na base — todo scroll content precisa de `pb-[88px] md:pb-8` (já no `Layout`)
 4. **Header sticky** consome 56px no topo — usar `pt-0` pois o Layout já gerencia
 5. **Nunca usar `min-h-screen`** — sempre `min-h-dvh` para compatibilidade com iOS Safari
 6. **Viewport:** `width=device-width, initial-scale=1` no index.html (já configurado)
@@ -312,7 +316,7 @@ Antes de criar um elemento novo, veja se um destes serve:
 ### Grid padrão por contexto
 
 ```
-Dashboard stats:    grid-cols-2 lg:grid-cols-4
+Dashboard stats:    grid-cols-2 md:grid-cols-3 (ou 4), com o destaque em col-span-full
 Card grid:          grid-cols-1 md:grid-cols-2
 Form split:         col-span-12 lg:col-span-7 / lg:col-span-5
 Config split:       col-span-12 lg:col-span-8 / lg:col-span-4
@@ -322,10 +326,10 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 
 > **Por que a carteira foge do `Card grid` padrão.** O `md:grid-cols-2` acima não
 > desconta a sidebar de 220px. Em `md` (768px) a largura útil é
-> `768 − 220 − 48 = 500px`, então duas colunas dão 244px de card — mais estreito
+> `768 − 220 − 64 = 484px`, então duas colunas dão 234px de card — mais estreito
 > que os 343px que o mesmo card tem num telefone de 375px. Onde o card precisa de
-> três colunas, o corte é em `xl`: 1280px rende 329px por card, e 1366px rende
-> 358px. Antes de escolher breakpoint, faça a conta `viewport − 220 − 48`.
+> três colunas, o corte é em `xl`: 1280px rende 321px por card, e 1366px rende
+> 350px. Antes de escolher breakpoint, faça a conta `viewport − 220 − 64`.
 
 ---
 
@@ -352,9 +356,8 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 | Pago      | `bg-tertiary/15`      | `text-tertiary`        |
 | Pendente  | `bg-warning/15`       | `text-warning`         |
 | Atrasado  | `bg-error/15`         | `text-error`           |
-| Ativo     | `bg-tertiary/15`      | `text-tertiary`        |
-| Inativo   | `bg-outline/15`       | `text-on-surface-variant` |
-| Mensal    | (via format.ts)       | (via format.ts)        |
+| Inativo   | `bg-surface-variant`  | `text-on-surface`      |
+| Categoria, forma de pagamento, parcelas | `bg-surface-variant` | `text-on-surface-variant` |
 
 ---
 
@@ -365,20 +368,16 @@ Card grid 3-up:     grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 (carteira de ativo
 - **Ícone que diz algo sozinho** (ex.: gasto anotado pelo WhatsApp): `role="img"` + `aria-label` + `title`, sem `aria-hidden`
 - **Peso:** `400`; `FILL 0` por padrão
 - **Filled:** somente no estado ativo (barra inferior, atalhos do header, logo), via `style={{ fontVariationSettings: "'FILL' 1" }}`
-- **Atenção às classes do Tailwind:** `text-sm` = 14px, `text-base` = 16px, `text-lg` = 18px, `text-xl` = 20px, `text-2xl` = 24px.
+- **Tamanho:** classes `text-icone-*`, separadas das de texto
 
 ### Escala única de tamanhos
 
 | Classe          | Tamanho | Uso                                                         |
 |-----------------|---------|-------------------------------------------------------------|
-| `text-sm`       | 14px    | Só dentro de chips e selos com texto de 10–11px             |
-| `text-base`     | 16px    | Ícone inline em texto de 12–14px, links de ação             |
-| `text-lg`       | 18px    | Dentro de botões (`.btn-*`)                                 |
-| `text-xl`       | 20px    | Itens da sidebar, linhas de lista                           |
-| `text-[22px]`   | 22px    | Barra inferior e atalhos do header                          |
-| (sem classe)    | 24px    | Padrão: botões de ícone 44×44, cabeçalhos de card           |
-| `text-3xl`      | 30px    | Estados vazios e ilustrações de status                      |
-| `text-4xl`      | 36px    | Estados vazios e ilustrações de status                      |
+| `text-icone-sm` | 16px    | Junto de texto de 12–14px, dentro de selos                  |
+| `text-icone-md` | 20px    | Botões, linhas de lista, sidebar, barra inferior e header   |
+| (sem classe)    | 24px    | Padrão: cabeçalhos de card                                  |
+| `text-icone-xl` | 40px    | Estados vazios e ilustrações de status                      |
 
 ### Ícones de referência
 
@@ -408,7 +407,8 @@ Auditada em 2026-12-28 em todas as telas, no celular e no computador (`docs/stor
 - ❌ `min-h-screen` — usar `min-h-dvh`
 - ❌ Emojis como ícones estruturais (navegação, status, ação)
 - ❌ Touch targets < 44×44px
-- ❌ Texto body < 14px (`text-sm`) no mobile
+- ❌ Texto corrido < 14px (`text-sm`); 12px é só apoio
+- ❌ Dois elementos em `text-3xl` na mesma tela
 - ❌ Scroll horizontal no mobile (verificar em 375px)
 - ❌ Layout-shifting em hover (evitar `scale` que desloca outros elementos)
 - ❌ Contraste de texto < 4.5:1
@@ -424,10 +424,10 @@ Auditada em 2026-12-28 em todas as telas, no celular e no computador (`docs/stor
 - [ ] Todos os botões interativos com `min-h-[44px]`
 - [ ] Verificado em 375px (iPhone SE) sem scroll horizontal
 - [ ] `min-h-dvh` em vez de `min-h-screen`
-- [ ] Conteúdo não escondido atrás do bottom nav (`pb-[76px] md:pb-6` no main)
+- [ ] Conteúdo não escondido atrás do bottom nav (`pb-[88px] md:pb-8` (já no `Layout`) no main)
 - [ ] Texto body mínimo `text-sm` (14px)
 - [ ] Números com `tabular-nums`
-- [ ] Ícones na escala única (sem `text-xs`, `text-[18px]`, `text-[20px]` ou `text-2xl`)
+- [ ] Ícones na escala única (`text-icone-*`)
 - [ ] Focus states visíveis para navegação por teclado
 - [ ] Ícone decorativo com `aria-hidden="true"`
 - [ ] Um `h1` por página (o do header) e cards em `h2`

@@ -34,7 +34,7 @@ const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, lim
   }
 
   return (
-    <form onSubmit={salvar} onKeyDown={(e) => e.key === 'Escape' && onCancelar()} className="space-y-3 p-4 bg-surface-container/40">
+    <form onSubmit={salvar} onKeyDown={(e) => e.key === 'Escape' && onCancelar()} className="space-y-4 p-4 bg-surface-container/40">
       <div>
         <label className="label" htmlFor="categoria-nome">Nome</label>
         <input
@@ -49,7 +49,7 @@ const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, lim
       </div>
       <fieldset>
         <legend className="label">Ícone</legend>
-        <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+        <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
           {ICONES_CATEGORIA.map((i) => (
             <button
               key={i}
@@ -58,10 +58,10 @@ const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, lim
               aria-pressed={icone === i}
               aria-label={`Ícone ${i}`}
               className={`h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                icone === i ? 'bg-primary text-on-primary-fixed' : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
+                icone === i ? 'bg-primary/15 text-primary' : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">{i}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{i}</span>
             </button>
           ))}
         </div>
@@ -161,8 +161,8 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
 
   return (
     <section className="glass-card rounded-2xl border border-outline-variant/50" aria-label="Gerenciar categorias">
-      <div className="flex items-center justify-between gap-3 pl-5 pr-2 py-2 border-b border-outline-variant/30">
-        <h2 className="text-sm font-semibold text-on-surface">Categorias</h2>
+      <div className="flex items-center justify-between gap-4 pl-6 pr-2 py-2 border-b border-outline-variant/30">
+        <h2 className="text-xl font-semibold text-on-surface">Categorias</h2>
         <button
           onClick={onFechar}
           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant cursor-pointer"
@@ -186,13 +186,13 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
               />
             </li>
           ) : (
-            <li key={c.key} className={`flex items-center gap-3 pl-4 pr-1.5 py-1.5 ${c.oculta ? 'opacity-75' : ''}`}>
+            <li key={c.key} className={`flex items-center gap-4 pl-4 pr-2 py-1 ${c.oculta ? 'opacity-75' : ''}`}>
               <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                <span aria-hidden="true" className="material-symbols-outlined text-lg">{c.icone}</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{c.icone}</span>
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm text-on-surface truncate">{c.nome}</span>
-                <span className="block text-[11px] text-on-surface-variant">
+                <span className="block text-xs text-on-surface-variant">
                   {c.oculta ? 'Oculta' : c.padrao ? 'Padrão' : 'Criada por você'}
                   {c.limite ? ` · limite de ${formatBRL(c.limite)}` : ''}
                 </span>
@@ -202,7 +202,7 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
                 className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
                 aria-label={`Editar categoria ${c.nome}`}
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
               </button>
               {c.key !== 'outro' && (
                 <button
@@ -212,7 +212,7 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
                   aria-label={c.oculta ? `Mostrar categoria ${c.nome}` : `Ocultar categoria ${c.nome}`}
                   title={c.oculta ? 'Mostrar' : 'Ocultar'}
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-base">{c.oculta ? 'visibility' : 'visibility_off'}</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">{c.oculta ? 'visibility' : 'visibility_off'}</span>
                 </button>
               )}
               {!c.padrao && (
@@ -221,7 +221,7 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
                   className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
                   aria-label={`Apagar categoria ${c.nome}`}
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
                 </button>
               )}
             </li>
@@ -240,17 +240,17 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
           />
         </div>
       ) : (
-        <div className="p-3 border-t border-outline-variant/30">
+        <div className="p-4 border-t border-outline-variant/30">
           <button onClick={() => setEditando('nova')} className="btn-ghost w-full justify-center min-h-[44px]">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
             Nova categoria
           </button>
         </div>
       )}
 
-      <p className="px-5 pb-4 text-[11px] text-on-surface-variant leading-relaxed">
+      <p className="px-6 pb-4 text-xs text-on-surface-variant">
         Vale para gastos e contas. Categoria oculta some das opções e da escolha automática, mas o que já estava nela continua.
-        No WhatsApp, use o nome com <code className="font-mono text-primary">#</code>: <code className="font-mono text-primary">/gasto 50 ração #pet</code>.
+        No WhatsApp, use o nome com <code className="text-primary">#</code>: <code className="text-primary">/gasto 50 ração #pet</code>.
       </p>
 
       <Modal

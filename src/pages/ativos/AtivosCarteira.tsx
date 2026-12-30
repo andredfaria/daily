@@ -11,6 +11,7 @@ import OperacoesAtivo from '../../components/ativos/OperacoesAtivo'
 import { totalCarteira } from '../../utils/carteira'
 import { hojeLocal } from '../../utils/datas'
 import Select from '../../components/ui/Select'
+import { Destaque } from '../../components/ui/Destaque'
 
 // O formato do código muda por tipo — o campo precisa dizer isso antes de o
 // usuário errar: ação/FII usam o ticker da B3, cripto usa o símbolo da moeda.
@@ -219,23 +220,16 @@ const AtivosCarteira: React.FC = () => {
   const temHistorico = !!deleteTarget && (deleteTarget.dividends > 0 || deleteTarget.realized !== 0)
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-1 self-start">
-          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold self-start tabular-nums">
-            TOTAL R$ {brl(total)}
-          </span>
-          {semCotacao > 0 && (
-            <span className="text-[11px] text-on-surface-variant">
-              {semCotacao} {semCotacao === 1 ? 'ativo sem cotação ficou' : 'ativos sem cotação ficaram'} fora da soma
-            </span>
-          )}
-        </div>
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <Destaque rotulo="Total em ativos" valor={`R$ ${brl(total)}`}>
+          {semCotacao > 0 && `${semCotacao} ${semCotacao === 1 ? 'ativo sem cotação ficou' : 'ativos sem cotação ficaram'} fora da soma`}
+        </Destaque>
         <button
           onClick={() => (formAberto ? fecharForm() : setFormAberto(true))}
-          className="flex items-center justify-center gap-1.5 px-4 min-h-[48px] rounded-xl bg-primary text-on-primary text-sm font-medium w-full md:w-auto"
+          className="btn-primary justify-center w-full md:w-auto"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-xl">{formAberto ? 'close' : 'add'}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{formAberto ? 'close' : 'add'}</span>
           {formAberto ? 'Cancelar' : 'Novo ativo'}
         </button>
       </div>
@@ -248,7 +242,7 @@ const AtivosCarteira: React.FC = () => {
           onSubmit={salvar}
           // scroll-mt compensa o header sticky (h-14 no mobile, h-16 no md+),
           // senão o topo do formulário para escondido atrás dele.
-          className="scroll-mt-20 md:scroll-mt-24 focus:outline-none rounded-2xl bg-surface-container-lowest border border-outline-variant/50 p-4 space-y-3"
+          className="scroll-mt-20 md:scroll-mt-24 focus:outline-none rounded-2xl bg-surface-container-lowest border border-outline-variant/50 p-4 space-y-4"
         >
           {editingId && (
             <p className="text-xs text-on-surface-variant">
@@ -257,7 +251,7 @@ const AtivosCarteira: React.FC = () => {
               Comprou ou vendeu? Registre em “Comprar ou vender”, no card.
             </p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="ativo-ticker" className="label">Ticker <span className="text-error">*</span></label>
               <input
@@ -276,7 +270,7 @@ const AtivosCarteira: React.FC = () => {
               />
               {erros.ticker ? (
                 <p id="ativo-ticker-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">error</span>
                   {erros.ticker}
                 </p>
               ) : (
@@ -360,7 +354,7 @@ const AtivosCarteira: React.FC = () => {
           <button
             type="submit"
             disabled={salvando}
-            className="w-full min-h-[48px] rounded-xl bg-primary text-on-primary text-sm font-medium disabled:opacity-50"
+            className="btn-primary w-full justify-center disabled:opacity-50"
           >
             {salvando ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Adicionar à carteira'}
           </button>
@@ -368,14 +362,14 @@ const AtivosCarteira: React.FC = () => {
       )}
 
       {ativos.length === 0 && !formAberto && (
-        <div className="glass-card rounded-2xl border border-outline-variant/50 p-16 text-center">
-          <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">trending_up</span>
-          <h2 className="text-base font-semibold text-on-surface mb-2">Sua carteira está vazia</h2>
+        <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">trending_up</span>
+          <h2 className="text-xl font-semibold text-on-surface mb-2">Sua carteira está vazia</h2>
           <p className="text-sm text-on-surface-variant mb-6">
             Cadastre um ativo com preço-alvo e receba um aviso no WhatsApp quando a cotação chegar lá.
           </p>
           <button onClick={() => setFormAberto(true)} className="btn-primary mx-auto">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
             Adicionar primeiro ativo
           </button>
         </div>
@@ -406,7 +400,7 @@ const AtivosCarteira: React.FC = () => {
         loading={excluindo}
       >
         {temHistorico && (
-          <label className="flex items-center gap-3 min-h-[44px] text-sm text-on-surface cursor-pointer">
+          <label className="flex items-center gap-2 min-h-[44px] text-sm text-on-surface cursor-pointer">
             <input
               type="checkbox"
               checked={apagarHistorico}

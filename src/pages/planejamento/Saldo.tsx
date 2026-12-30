@@ -19,7 +19,7 @@ const LinhaDoSaldo: React.FC<{ rotulo: string; valor: number; escala: number; co
   rotulo, valor, escala, cor, detalhe,
 }) => (
   <li className="space-y-1">
-    <div className="flex items-baseline justify-between gap-3 text-sm">
+    <div className="flex items-baseline justify-between gap-4 text-sm">
       <span className="text-on-surface">{rotulo}</span>
       <span className="font-semibold text-on-surface tabular-nums">{formatBRL(valor)}</span>
     </div>
@@ -80,8 +80,8 @@ const Saldo: React.FC = () => {
   const maiorDoHistorico = Math.max(...(dados?.historico.flatMap((h) => [h.receitas, h.saidas]) ?? []), 0)
 
   return (
-    <div className="space-y-5">
-      <div className="flex justify-center">
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex -ml-2">
         <SeletorMes mes={mes} onChange={setMes} ate={somarMeses(mesLocal(), MESES_A_FRENTE)} />
       </div>
 
@@ -89,12 +89,12 @@ const Saldo: React.FC = () => {
         <><SkeletonCard /><SkeletonCard /></>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-5">
+          <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-6">
             <div>
-              <h2 className="text-xs font-medium text-on-surface-variant">
+              <h2 className="text-sm font-medium text-on-surface-variant">
                 {mes > hoje.slice(0, 7) ? 'Saldo previsto' : 'Saldo do mês'}
               </h2>
-              <p className={`text-3xl font-bold tracking-tight tabular-nums ${dados.saldo < 0 ? 'text-error' : 'text-on-surface'}`}>
+              <p className={`text-3xl font-semibold tracking-tight tabular-nums ${dados.saldo < 0 ? 'text-error' : 'text-on-surface'}`}>
                 {formatBRL(dados.saldo)}
               </p>
               <p className="text-xs text-on-surface-variant mt-1">
@@ -115,7 +115,7 @@ const Saldo: React.FC = () => {
               <LinhaDoSaldo rotulo="Gastos do dia a dia" valor={dados.gastos} escala={escala} cor="bg-secondary" />
             </ul>
             {dados.guardado !== 0 && (
-              <p className="text-xs text-on-surface-variant border-t border-outline-variant/30 pt-3 tabular-nums">
+              <p className="text-xs text-on-surface-variant border-t border-outline-variant/30 pt-4 tabular-nums">
                 {dados.guardado > 0
                   ? `${formatBRL(dados.guardado)} guardados nas metas de economia neste mês (não descontados do saldo).`
                   : `${formatBRL(-dados.guardado)} retirados das metas de economia neste mês (não somados ao saldo).`}
@@ -123,9 +123,9 @@ const Saldo: React.FC = () => {
             )}
           </section>
 
-          <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-on-surface">Receitas</h2>
+          <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-on-surface">Receitas</h2>
               {form === null && <BotaoIcone icone="add" rotulo="Nova receita" onClick={() => setForm('nova')} />}
             </div>
             {form === 'nova' && (
@@ -142,7 +142,7 @@ const Saldo: React.FC = () => {
             )}
             <ul className="divide-y divide-outline-variant/30">
               {dados.receitas.itens.map((r) => form === r.id ? (
-                <li key={r.id} className="py-3">
+                <li key={r.id} className="py-4">
                   <FormReceita
                     inicial={r}
                     dia={r.data}
@@ -151,10 +151,10 @@ const Saldo: React.FC = () => {
                   />
                 </li>
               ) : (
-                <li key={r.id} className="flex items-center gap-2 py-1.5">
+                <li key={r.id} className="flex items-center gap-2 py-1">
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm text-on-surface truncate">{r.name}</span>
-                    <span className="block text-[11px] text-on-surface-variant">
+                    <span className="block text-xs text-on-surface-variant">
                       {r.kind === 'monthly' ? `Todo mês, dia ${Number(r.received_on.slice(8, 10))}` : formatDate(r.data, 'dd/MM')}
                       {r.data > hoje && ' · a receber'}
                     </span>
@@ -167,11 +167,11 @@ const Saldo: React.FC = () => {
             </ul>
           </section>
 
-          <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 lg:col-span-2">
-            <h2 className="text-base font-semibold text-on-surface">Últimos meses</h2>
+          <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 lg:col-span-2">
+            <h2 className="text-xl font-semibold text-on-surface">Últimos meses</h2>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-on-surface-variant mb-4">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-tertiary" aria-hidden="true" />Receitas</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true" />Contas e gastos</span>
+              <span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-tertiary" aria-hidden="true" />Receitas</span>
+              <span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true" />Contas e gastos</span>
             </p>
             <ul className="space-y-1">
               {[...dados.historico].reverse().map((h) => (
@@ -179,7 +179,7 @@ const Saldo: React.FC = () => {
                   <button
                     onClick={() => setMes(h.mes)}
                     aria-current={h.mes === mes ? 'date' : undefined}
-                    className={`w-full min-h-[44px] px-2 py-2 rounded-lg text-left space-y-1.5 cursor-pointer transition-colors ${
+                    className={`w-full min-h-[44px] px-2 py-2 rounded-lg text-left space-y-2 cursor-pointer transition-colors ${
                       h.mes === mes ? 'bg-primary/10' : 'hover:bg-surface-container-high'
                     }`}
                   >
@@ -192,7 +192,7 @@ const Saldo: React.FC = () => {
                         <span className="flex-1 h-1.5 rounded-full overflow-hidden" aria-hidden="true">
                           <span className={`block h-full rounded-full ${cor}`} style={{ width: `${maiorDoHistorico > 0 ? (valor / maiorDoHistorico) * 100 : 0}%` }} />
                         </span>
-                        <span className="w-24 text-right text-[11px] text-on-surface-variant tabular-nums">
+                        <span className="w-24 text-right text-xs text-on-surface-variant tabular-nums">
                           <span className="sr-only">{nome}: </span>{formatBRL(valor)}
                         </span>
                       </span>

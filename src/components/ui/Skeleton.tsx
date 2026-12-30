@@ -9,9 +9,9 @@ export const Skeleton: React.FC<SkeletonProps> = ({ className = '' }) => (
 )
 
 export const SkeletonCard: React.FC = () => (
-  <div className="glass-card rounded-2xl border border-outline-variant/50 p-5">
+  <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
     <div className="flex items-start justify-between mb-4">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <Skeleton className="w-10 h-10 rounded-xl" />
         <div>
           <Skeleton className="w-32 h-4 mb-2" />
@@ -42,8 +42,8 @@ export const SkeletonRow: React.FC = () => (
 )
 
 export const SkeletonStatCard: React.FC = () => (
-  <div className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-    <div className="flex items-center justify-between mb-3">
+  <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+    <div className="flex items-center justify-between mb-4">
       <Skeleton className="w-8 h-8 rounded-lg" />
       <Skeleton className="w-12 h-5 rounded-full" />
     </div>

@@ -23,9 +23,9 @@ const SECOES: Secao[] = [
 ]
 
 const Titulo: React.FC<{ secao: Secao }> = ({ secao }) => (
-  <div className="flex items-center gap-2 mb-3">
+  <div className="flex items-center gap-2 mb-4">
     <span aria-hidden="true" className="material-symbols-outlined text-primary">{secao.icone}</span>
-    <h2 className="text-base font-semibold text-on-surface">{secao.titulo}</h2>
+    <h2 className="text-xl font-semibold text-on-surface">{secao.titulo}</h2>
   </div>
 )
 
@@ -33,20 +33,20 @@ const secao = (id: string): Secao => SECOES.find((s) => s.id === id)!
 
 /** Passos numerados de uma seção. */
 const Passos: React.FC<{ itens: React.ReactNode[] }> = ({ itens }) => (
-  <ol className="space-y-2.5">
+  <ol className="space-y-2">
     {itens.map((item, i) => (
-      <li key={i} className="flex gap-3 text-sm text-on-surface-variant leading-relaxed">
+      <li key={i} className="flex gap-4 text-sm text-on-surface-variant">
         <span className="shrink-0 w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-semibold flex items-center justify-center">
           {i + 1}
         </span>
-        <span className="pt-0.5">{item}</span>
+        <span className="pt-1">{item}</span>
       </li>
     ))}
   </ol>
 )
 
 const Cmd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <code className="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono text-xs">{children}</code>
+  <code className="px-2 py-1 rounded bg-surface-container text-primary text-xs">{children}</code>
 )
 
 /** Nome de botão, aba ou cartão, como aparece na tela. */
@@ -60,11 +60,11 @@ const Ir: React.FC<{ para: string; children: React.ReactNode }> = ({ para, child
 
 const Duvida: React.FC<{ pergunta: string; children: React.ReactNode }> = ({ pergunta, children }) => (
   <details className="group border-b border-outline-variant/30 last:border-0">
-    <summary className="flex items-center justify-between gap-3 min-h-[48px] cursor-pointer list-none text-sm font-medium text-on-surface">
+    <summary className="flex items-center justify-between gap-4 min-h-[48px] cursor-pointer list-none text-sm font-medium text-on-surface">
       {pergunta}
       <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant transition-transform group-open:rotate-180">expand_more</span>
     </summary>
-    <div className="pb-4 text-sm text-on-surface-variant leading-relaxed space-y-2">{children}</div>
+    <div className="pb-4 text-sm text-on-surface-variant space-y-2">{children}</div>
   </details>
 )
 
@@ -78,16 +78,16 @@ const ComoUsar: React.FC = () => {
   }, [hash])
 
   return (
-    <div className="space-y-6 animate-fadeIn max-w-3xl">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn max-w-3xl">
       {/* Índice */}
       <nav aria-label="Seções" className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
         {SECOES.map((s) => (
           <a
             key={s.id}
             href={`#${s.id}`}
-            className="shrink-0 flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors"
+            className="shrink-0 flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors"
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-base">{s.icone}</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">{s.icone}</span>
             {s.titulo}
           </a>
         ))}
@@ -96,7 +96,7 @@ const ComoUsar: React.FC = () => {
       {/* WhatsApp */}
       <section id="whatsapp" className="section-card scroll-mt-20">
         <Titulo secao={secao('whatsapp')} />
-        <p className="text-sm text-on-surface-variant leading-relaxed mb-4">
+        <p className="text-sm text-on-surface-variant mb-4">
           Dá para consultar e anotar coisas sem abrir o app, mandando uma mensagem para o número do Rotina.
         </p>
         <Passos
@@ -106,27 +106,27 @@ const ComoUsar: React.FC = () => {
             <>A resposta chega na mesma conversa em poucos segundos.</>,
           ]}
         />
-        <p className="text-xs text-on-surface-variant mt-4 leading-relaxed">
+        <p className="text-xs text-on-surface-variant mt-4">
           A mensagem precisa sair do número cadastrado na sua conta e ser numa conversa direta (em grupo não funciona).
           Sem a barra, ele só responde a pedido de lembrete (“me lembra de…”) ou a quem ligou o{' '}
           <a href="#assistente" className="text-primary font-medium">assistente</a>.
         </p>
 
-        <ul className="mt-5 space-y-3">
+        <ul className="mt-6 space-y-4">
           {COMANDOS_WHATSAPP.map((c) => (
             <li key={c.comando} className="rounded-xl border border-outline-variant/40 p-4">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <code className="font-mono text-sm font-semibold text-primary">{c.exemplo}</code>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <code className="text-sm font-semibold text-primary">{c.exemplo}</code>
                 <span className="text-xs text-on-surface-variant">{c.descricao}</span>
               </div>
-              <pre className="mt-3 whitespace-pre-wrap font-sans text-xs leading-relaxed text-on-surface bg-surface-container rounded-lg rounded-tl-none px-3 py-2.5">
+              <pre className="mt-4 whitespace-pre-wrap font-sans text-xs text-on-surface bg-surface-container rounded-lg rounded-tl-none px-4 py-2">
                 {c.resposta}
               </pre>
             </li>
           ))}
         </ul>
 
-        <div className="mt-4 text-xs text-on-surface-variant leading-relaxed space-y-1.5">
+        <div className="mt-4 text-xs text-on-surface-variant space-y-2">
           <p>
             <strong className="text-on-surface">/gasto:</strong> o valor pode vir antes ou depois — <Cmd>/gasto pão 12,50</Cmd> também vale.
             Aceita <Cmd>45,90</Cmd>, <Cmd>1.234,56</Cmd> e <Cmd>R$45</Cmd>. A categoria sai do nome (mercado → Alimentação, uber → Transporte);
@@ -142,12 +142,12 @@ const ComoUsar: React.FC = () => {
       {/* Assistente */}
       <section id="assistente" className="section-card scroll-mt-20">
         <Titulo secao={secao('assistente')} />
-        <p className="text-sm text-on-surface-variant leading-relaxed mb-4">
+        <p className="text-sm text-on-surface-variant mb-4">
           Com o assistente ligado, você escreve do seu jeito, sem decorar comando:
         </p>
-        <ul className="mb-5 space-y-2">
+        <ul className="mb-6 space-y-2">
           {EXEMPLOS_ASSISTENTE.map((e) => (
-            <li key={e} className="w-fit max-w-full rounded-xl rounded-tr-sm bg-surface-container px-3 py-2 text-sm text-on-surface">{e}</li>
+            <li key={e} className="w-fit max-w-full rounded-xl rounded-tr-sm bg-surface-container px-4 py-2 text-sm text-on-surface">{e}</li>
           ))}
         </ul>
         <Passos
@@ -157,7 +157,7 @@ const ComoUsar: React.FC = () => {
             <>Uma mensagem pode ter vários pedidos. Se algo sair errado, <Cmd>/desfazer</Cmd> volta tudo o que ela anotou.</>,
           ]}
         />
-        <p className="text-xs text-on-surface-variant mt-4 leading-relaxed">
+        <p className="text-xs text-on-surface-variant mt-4">
           O que você manda é lido pela API do Claude, da Anthropic. O cartão em Configurações diz o que é enviado e por quanto tempo fica guardado.
         </p>
       </section>
@@ -248,11 +248,11 @@ const ComoUsar: React.FC = () => {
       {/* Resumos */}
       <section id="resumos" className="section-card scroll-mt-20">
         <Titulo secao={secao('resumos')} />
-        <ul className="space-y-2 text-sm text-on-surface-variant leading-relaxed">
+        <ul className="space-y-2 text-sm text-on-surface-variant">
           <li><Nome>Semanal:</Nome> às 8h do dia escolhido, com as contas da semana, os gastos, a variação da carteira, como foram os checklists e suas medidas.</li>
           <li><Nome>Mensal:</Nome> no dia 1º às 8h, o fechamento do mês anterior: contas, gastos e o limite de gastos.</li>
         </ul>
-        <p className="text-xs text-on-surface-variant mt-3">
+        <p className="text-xs text-on-surface-variant mt-4">
           Os dois são ligados e desligados em <Ir para="/configuracoes">Configurações</Ir>.
         </p>
       </section>
@@ -260,8 +260,8 @@ const ComoUsar: React.FC = () => {
       {/* Sua conta */}
       <section id="conta" className="section-card scroll-mt-20">
         <Titulo secao={secao('conta')} />
-        <p className="text-sm text-on-surface-variant leading-relaxed mb-3">Tudo isto fica em <Ir para="/configuracoes">Configurações</Ir>:</p>
-        <ul className="space-y-2 text-sm text-on-surface-variant leading-relaxed">
+        <p className="text-sm text-on-surface-variant mb-4">Tudo isto fica em <Ir para="/configuracoes">Configurações</Ir>:</p>
+        <ul className="space-y-2 text-sm text-on-surface-variant">
           <li><Nome>Instalar o app:</Nome> coloca o Rotina na tela de início. Sem internet ele abre e avisa; seus dados não ficam guardados no aparelho.</li>
           <li><Nome>Atalho do iPhone:</Nome> um widget que anota gasto sem abrir o app.</li>
           <li><Nome>Trocar número:</Nome> em Perfil, toque em Trocar. O código vai para o número novo, e o antigo recebe um aviso.</li>

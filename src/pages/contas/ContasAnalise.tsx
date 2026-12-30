@@ -49,9 +49,9 @@ const ContasAnalise: React.FC = () => {
   useEffect(() => { carregar() }, [carregar])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 md:space-y-8">
       {erro && (
-        <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
+        <div className="glass-card rounded-2xl border border-error/30 p-4 md:p-6 flex items-center gap-4">
           <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
           <p className="text-sm text-on-surface flex-1">Alguns dados não puderam ser carregados.</p>
           <button onClick={carregar} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>

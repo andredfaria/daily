@@ -72,7 +72,7 @@ const ContasCompartilhadasCard: React.FC = () => {
     <section className="section-card" aria-labelledby="compartilhadas-titulo">
       <div className="flex items-center gap-2 mb-2">
         <span className="material-symbols-outlined text-primary" aria-hidden="true">group</span>
-        <h2 id="compartilhadas-titulo" className="text-base font-semibold text-on-surface">Contas compartilhadas</h2>
+        <h2 id="compartilhadas-titulo" className="text-xl font-semibold text-on-surface">Contas compartilhadas</h2>
       </div>
       <p className="text-sm text-on-surface-variant mb-4">
         Divida as contas da casa com outra pessoa. Só aparece para ela o que você escolher; os dois recebem o lembrete e qualquer um pode pagar.
@@ -98,19 +98,19 @@ const ContasCompartilhadasCard: React.FC = () => {
           )}
 
           {codigo && prazo && (
-            <div className="rounded-xl border border-primary/40 bg-primary/5 p-3">
+            <div className="rounded-xl border border-primary/40 bg-primary/5 p-4">
               <p className="text-sm font-medium text-on-surface">Mande este link para a pessoa</p>
               <p className="text-sm text-on-surface-variant mb-2">Vale para uma pessoa, até {prazo}. Ele aparece só agora.</p>
               <code className="block break-all text-xs bg-surface-container rounded-lg p-2 mb-2 select-all">{link}</code>
               <div className="flex gap-2">
                 {'share' in navigator && (
                   <button onClick={enviar} className="btn-ghost min-h-[44px] flex-1 justify-center border border-outline-variant/50">
-                    <span className="material-symbols-outlined text-lg" aria-hidden="true">share</span>
+                    <span className="material-symbols-outlined text-icone-md" aria-hidden="true">share</span>
                     Enviar
                   </button>
                 )}
                 <button onClick={copiar} className="btn-ghost min-h-[44px] flex-1 justify-center border border-outline-variant/50">
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">content_copy</span>
+                  <span className="material-symbols-outlined text-icone-md" aria-hidden="true">content_copy</span>
                   Copiar
                 </button>
               </div>
@@ -125,10 +125,10 @@ const ContasCompartilhadasCard: React.FC = () => {
 
           <div className="space-y-2">
             {grupo ? (
-              <button onClick={() => setEscolhendo(true)} className="btn-primary min-h-[44px] w-full justify-center">Escolher contas</button>
+              <button onClick={() => setEscolhendo(true)} className="btn-secondary min-h-[44px] w-full justify-center">Escolher contas</button>
             ) : (
-              <button onClick={convidar} disabled={ocupado} className="btn-primary min-h-[44px] w-full justify-center disabled:opacity-50">
-                <span className="material-symbols-outlined text-lg" aria-hidden="true">person_add</span>
+              <button onClick={convidar} disabled={ocupado} className="btn-secondary min-h-[44px] w-full justify-center disabled:opacity-50">
+                <span className="material-symbols-outlined text-icone-md" aria-hidden="true">person_add</span>
                 Convidar
               </button>
             )}

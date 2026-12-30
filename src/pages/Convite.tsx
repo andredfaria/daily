@@ -48,8 +48,8 @@ const Convite: React.FC = () => {
     <main className="min-h-dvh flex items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-sm">
         <header className="text-center mb-6">
-          <span className="material-symbols-outlined text-4xl text-primary" aria-hidden="true">group</span>
-          <h1 className="mt-2 text-2xl font-semibold text-on-surface text-balance">
+          <span className="material-symbols-outlined text-icone-xl text-primary" aria-hidden="true">group</span>
+          <h1 className="mt-2 text-3xl tracking-tight font-semibold text-on-surface text-balance">
             {pessoas
               ? `${enumerar(pessoas)} ${pessoas.length > 1 ? 'convidam' : 'convida'} você para dividir contas`
               : 'Convite para dividir contas'}
@@ -57,10 +57,10 @@ const Convite: React.FC = () => {
         </header>
 
         <section className="rounded-3xl bg-surface-container p-6">
-          {erro && <p role="alert" className="mb-4 rounded-xl bg-error/15 px-3 py-2.5 text-sm text-error">{erro}</p>}
+          {erro && <p role="alert" className="mb-4 rounded-xl bg-error/15 px-4 py-2 text-sm text-error">{erro}</p>}
           {pessoas ? (
             <form onSubmit={entrar} className="space-y-4" noValidate>
-              <ul className="list-disc pl-5 space-y-2 text-sm text-on-surface">
+              <ul className="list-disc pl-6 space-y-2 text-sm text-on-surface">
                 <li>Cada um escolhe quais contas mostrar. As outras continuam só suas, assim como gastos, investimentos e diário.</li>
                 <li>Todos recebem o lembrete da conta compartilhada, e qualquer um pode pagar.</li>
                 <li>Dá para sair quando quiser, em Configurações.</li>
@@ -83,7 +83,7 @@ const Convite: React.FC = () => {
               </button>
             </form>
           ) : !erro && <div className="h-40 shimmer-bg rounded-xl" />}
-          <Link to="/" className="btn-ghost min-h-[44px] w-full justify-center mt-3">{pessoas ? 'Agora não' : 'Ir para o início'}</Link>
+          <Link to="/" className="btn-ghost min-h-[44px] w-full justify-center mt-4">{pessoas ? 'Agora não' : 'Ir para o início'}</Link>
         </section>
       </div>
     </main>

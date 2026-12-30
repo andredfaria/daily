@@ -53,7 +53,7 @@ const ProtectedRoute: React.FC = () => {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background">
         <span role="status" aria-label="Abrindo o Rotina">
-          <span aria-hidden="true" className="material-symbols-outlined text-primary text-4xl animate-spin">progress_activity</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-primary text-icone-xl animate-spin">progress_activity</span>
         </span>
       </div>
     )

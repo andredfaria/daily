@@ -3,12 +3,12 @@ import { getSaudeAdmin } from '../../api/admin'
 import { horaCurta, rotuloAtividade, rotuloProvedor, rotuloTrava, tempoRelativo } from '../../utils/atividade'
 import type { SaudeAdmin } from '../../types'
 
-const CARD = 'glass-card rounded-2xl border border-outline-variant/50 p-5'
+const CARD = 'glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6'
 
 const Secao: React.FC<{ titulo: string; ajuda?: string; children: React.ReactNode }> = ({ titulo, ajuda, children }) => (
   <section className={CARD}>
-    <h2 className="text-base font-semibold text-on-surface">{titulo}</h2>
-    {ajuda && <p className="mt-0.5 text-xs text-on-surface-variant">{ajuda}</p>}
+    <h2 className="text-xl font-semibold text-on-surface">{titulo}</h2>
+    {ajuda && <p className="mt-1 text-xs text-on-surface-variant">{ajuda}</p>}
     <div className="mt-4">{children}</div>
   </section>
 )
@@ -20,12 +20,12 @@ const Vazio: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const LinhaMensagem: React.FC<{ titulo: string; usuario: string | null; detalhe: string; erro: string | null }> = ({
   titulo, usuario, detalhe, erro,
 }) => (
-  <li className="py-2.5">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+  <li className="py-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
       <p className="text-sm text-on-surface">{titulo} <span className="text-on-surface-variant">· {usuario ?? 'sem nome'}</span></p>
       <p className="text-xs text-on-surface-variant tabular-nums">{detalhe}</p>
     </div>
-    {erro && <p className="mt-0.5 text-xs text-error break-words">{erro}</p>}
+    {erro && <p className="mt-1 text-xs text-error break-words">{erro}</p>}
   </li>
 )
 
@@ -45,7 +45,7 @@ const AdminSaude: React.FC = () => {
     <div className="grid gap-4 lg:grid-cols-2">
       <Secao titulo="Sessão do WhatsApp">
         {!sessao ? <Vazio>Ainda não verificada.</Vazio> : (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <span className={`material-symbols-outlined rounded-xl p-2 ${sessao.connected ? 'bg-tertiary/10 text-tertiary' : 'bg-error/10 text-error'}`} aria-hidden="true">
               {sessao.connected ? 'wifi' : 'wifi_off'}
             </span>
@@ -77,9 +77,9 @@ const AdminSaude: React.FC = () => {
               <thead>
                 <tr className="text-left text-xs text-on-surface-variant">
                   <th scope="col" className="pb-2 font-medium">Mensagem</th>
-                  <th scope="col" className="pb-2 pl-3 text-right font-medium">Enviadas</th>
-                  <th scope="col" className="pb-2 pl-3 text-right font-medium">Falhas</th>
-                  <th scope="col" className="pb-2 pl-3 text-right font-medium">Ignoradas</th>
+                  <th scope="col" className="pb-2 pl-4 text-right font-medium">Enviadas</th>
+                  <th scope="col" className="pb-2 pl-4 text-right font-medium">Falhas</th>
+                  <th scope="col" className="pb-2 pl-4 text-right font-medium">Ignoradas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/30">
@@ -89,9 +89,9 @@ const AdminSaude: React.FC = () => {
                       {rotuloAtividade('msg_enviada', e.tipo)}
                       {e.ultima_falha && <span className="block text-xs text-on-surface-variant">última falha {tempoRelativo(e.ultima_falha)}</span>}
                     </td>
-                    <td className="py-2 pl-3 text-right text-on-surface">{e.ok}</td>
-                    <td className={`py-2 pl-3 text-right ${e.falha > 0 ? 'font-semibold text-error' : 'text-on-surface-variant'}`}>{e.falha}</td>
-                    <td className="py-2 pl-3 text-right text-on-surface-variant">{e.ignorado}</td>
+                    <td className="py-2 pl-4 text-right text-on-surface">{e.ok}</td>
+                    <td className={`py-2 pl-4 text-right ${e.falha > 0 ? 'font-semibold text-error' : 'text-on-surface-variant'}`}>{e.falha}</td>
+                    <td className="py-2 pl-4 text-right text-on-surface-variant">{e.ignorado}</td>
                   </tr>
                 ))}
               </tbody>
@@ -102,17 +102,17 @@ const AdminSaude: React.FC = () => {
 
       <Secao titulo="Uso das APIs no mês" ajuda="Requisições de cotação e do assistente. Onde há limite, os admins são avisados em 80% e 100%.">
         {cotas.length === 0 ? <Vazio>Nenhuma consulta neste mês.</Vazio> : (
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {cotas.map((c) => (
               <li key={c.provedor}>
-                <div className="flex justify-between gap-3 text-sm">
+                <div className="flex justify-between gap-4 text-sm">
                   <span className="text-on-surface">{rotuloProvedor(c.provedor)}</span>
                   <span className="text-on-surface-variant tabular-nums">
                     {c.requisicoes.toLocaleString('pt-BR')}{c.limite ? ` de ${c.limite.toLocaleString('pt-BR')}` : ''}
                   </span>
                 </div>
                 {c.pct != null && (
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-container" role="progressbar" aria-label={`Cota usada em ${rotuloProvedor(c.provedor)}`} aria-valuenow={Math.min(c.pct, 100)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-container" role="progressbar" aria-label={`Cota usada em ${rotuloProvedor(c.provedor)}`} aria-valuenow={Math.min(c.pct, 100)} aria-valuemin={0} aria-valuemax={100}>
                     <div className={`h-full rounded-full ${c.pct >= 100 ? 'bg-error' : c.pct >= 80 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${Math.min(c.pct, 100)}%` }} />
                   </div>
                 )}

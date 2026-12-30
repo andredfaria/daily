@@ -11,7 +11,7 @@ import { formatBRL, formatDate } from '../../utils/format'
 import { rotuloAssinatura } from '../../utils/planejamento'
 
 const Linha: React.FC<{ a: Assinatura; acao: React.ReactNode }> = ({ a, acao }) => (
-  <li className="flex items-center gap-2 py-2.5">
+  <li className="flex items-center gap-2 py-2">
     <span className="flex-1 min-w-0">
       <span className="block text-sm font-medium text-on-surface truncate">{a.nome}</span>
       <span className="block text-xs text-on-surface-variant tabular-nums">
@@ -26,7 +26,7 @@ const Linha: React.FC<{ a: Assinatura; acao: React.ReactNode }> = ({ a, acao }) 
     </span>
     <span className="text-right">
       <span className="block text-sm font-semibold text-on-surface tabular-nums">{formatBRL(a.totalAnual)}</span>
-      <span className="block text-[11px] text-on-surface-variant">por ano</span>
+      <span className="block text-xs text-on-surface-variant">por ano</span>
     </span>
     {acao}
   </li>
@@ -60,7 +60,7 @@ const Assinaturas: React.FC = () => {
   if (!dados) return <SkeletonCard />
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 md:space-y-8">
       {dados.itens.length === 0 ? (
         <EstadoVazio icone="subscriptions" titulo="Nenhuma assinatura encontrada">
           <p>
@@ -69,12 +69,12 @@ const Assinaturas: React.FC = () => {
           </p>
         </EstadoVazio>
       ) : (
-        <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-3">
+        <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
           <div>
-            <h2 className="text-xs font-medium text-on-surface-variant">
+            <h2 className="text-sm font-medium text-on-surface-variant">
               {dados.itens.length === 1 ? '1 assinatura custa' : `${dados.itens.length} assinaturas custam`} por ano
             </h2>
-            <p className="text-3xl font-bold tracking-tight text-on-surface tabular-nums">{formatBRL(dados.totalAnual)}</p>
+            <p className="text-3xl font-semibold tracking-tight text-on-surface tabular-nums">{formatBRL(dados.totalAnual)}</p>
             <p className="text-xs text-on-surface-variant mt-1 tabular-nums">
               {formatBRL(dados.totalMensal)} por mês, em média. Encontradas pelos gastos que se repetem e pelas contas na categoria Assinaturas.
             </p>
@@ -88,12 +88,12 @@ const Assinaturas: React.FC = () => {
       )}
 
       {dados.ignoradas.length > 0 && (
-        <details className="group glass-card rounded-2xl border border-outline-variant/50 px-5">
-          <summary className="flex items-center justify-between gap-3 min-h-[48px] cursor-pointer list-none text-sm font-medium text-on-surface-variant">
+        <details className="group glass-card rounded-2xl border border-outline-variant/50 px-6">
+          <summary className="flex items-center justify-between gap-4 min-h-[48px] cursor-pointer list-none text-sm font-medium text-on-surface-variant">
             Fora da lista ({dados.ignoradas.length})
             <span className="material-symbols-outlined transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
           </summary>
-          <ul className="divide-y divide-outline-variant/30 pb-3">
+          <ul className="divide-y divide-outline-variant/30 pb-4">
             {dados.ignoradas.map((a) => (
               <Linha key={a.chave} a={a} acao={<BotaoIcone icone="undo" rotulo={`Voltar a contar ${a.nome}`} onClick={() => ignorar(a, false)} />} />
             ))}

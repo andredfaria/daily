@@ -46,8 +46,8 @@ export const WeeklyTrendSparkline: React.FC<WeeklyTrendSparklineProps> = ({ hist
     .slice(-12)
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-      <h2 className="text-base font-semibold text-on-surface mb-1">Tendência semanal</h2>
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface mb-1">Tendência semanal</h2>
       <p className="text-xs text-on-surface-variant mb-4">Conclusão média por semana (últimas 12 semanas)</p>
       {weeks.length < 2 ? (
         <p className="text-sm text-on-surface-variant">Dados insuficientes para exibir a tendência.</p>
@@ -61,7 +61,7 @@ export const WeeklyTrendSparkline: React.FC<WeeklyTrendSparklineProps> = ({ hist
                   <stop offset="100%" stopColor="#4ae176" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#c7c4d7' }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#c7c4d7' }} axisLine={false} tickLine={false} />
               <YAxis domain={[0, 100]} hide />
               <Tooltip
                 formatter={(value: any) => [`${value}%`, 'Conclusão média']}

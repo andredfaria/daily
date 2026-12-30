@@ -3,7 +3,7 @@ import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveConta
 import { formatDate } from '../../utils/format'
 import { formatMedida, type Medida, type PontoMedida } from '../../utils/medidas'
 
-const EIXO = { fontSize: 11, fill: '#c7c4d7' }
+const EIXO = { fontSize: 12, fill: '#c7c4d7' }
 
 /** Últimos 30 dias: barra no que soma por dia, linha no que é leitura. A tracejada é a meta. */
 const GraficoMedida: React.FC<{ medida: Medida; pontos: PontoMedida[] }> = ({ medida: m, pontos }) => (

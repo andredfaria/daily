@@ -30,8 +30,8 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
   ].filter(Boolean)
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h2 className="text-base font-semibold text-on-surface">Carteira vs CDI e IBOV</h2>
+    <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface">Carteira vs CDI e IBOV</h2>
       <p className="text-xs text-on-surface-variant mb-4">
         {pontos.length > 0
           ? `Ações, FIIs e cripto desde ${formatDate(pontos[0].date)}, sem contar aportes`
@@ -39,8 +39,8 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
       </p>
 
       {pontos.length < 2 || !ultimo ? (
-        <div className="py-10 text-center">
-          <span aria-hidden="true" className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">compare_arrows</span>
+        <div className="py-8 text-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-2 block">compare_arrows</span>
           <p className="text-sm text-on-surface-variant">
             {dados === null ? 'Não foi possível carregar o comparativo' : 'Precisa de pelo menos dois dias de coleta'}
           </p>
@@ -51,12 +51,12 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
             {visiveis.map((s) => {
               const valor = ultimo[s.chave]
               return (
-                <div key={s.chave} className="rounded-xl bg-surface-container-high/50 px-3 py-2">
-                  <div className="flex items-center gap-1.5">
+                <div key={s.chave} className="rounded-xl bg-surface-container-high/50 px-4 py-2">
+                  <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.cor }} aria-hidden />
                     <span className="text-xs text-on-surface-variant">{s.rotulo}</span>
                   </div>
-                  <p className="text-sm font-semibold text-on-surface tabular-nums mt-0.5">
+                  <p className="text-sm font-semibold text-on-surface tabular-nums mt-1">
                     {valor === null ? '—' : formatPctComSinal(valor)}
                   </p>
                 </div>
@@ -72,13 +72,13 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
                 <XAxis
                   dataKey="date"
                   tickFormatter={(d: string) => formatDate(d, 'dd/MM')}
-                  tick={{ fontSize: 11, fill: '#c7c4d7' }}
+                  tick={{ fontSize: 12, fill: '#c7c4d7' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={(v: number) => `${v.toFixed(0)}%`}
-                  tick={{ fontSize: 11, fill: '#c7c4d7' }}
+                  tick={{ fontSize: 12, fill: '#c7c4d7' }}
                   axisLine={false}
                   tickLine={false}
                   width={38}
@@ -107,7 +107,7 @@ export const CarteiraVsIndices: React.FC<Props> = ({ dados }) => {
           </div>
 
           {faltando.length > 0 && (
-            <p className="text-xs text-on-surface-variant mt-3">
+            <p className="text-xs text-on-surface-variant mt-4">
               {faltando.join(' e ')} indisponível no momento.
             </p>
           )}

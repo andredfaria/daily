@@ -56,7 +56,7 @@ const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={`${id}-titulo`}
         aria-describedby={`${id}-texto`}
-        className="relative glass-card rounded-2xl border border-outline-variant/50 p-6 w-full max-w-md shadow-2xl animate-fadeIn"
+        className="relative glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 w-full max-w-md shadow-2xl animate-fadeIn"
       >
         {/* Icon */}
         <div className={`
@@ -68,12 +68,12 @@ const Modal: React.FC<ModalProps> = ({
           </span>
         </div>
 
-        <h2 id={`${id}-titulo`} className="text-lg font-semibold text-on-surface mb-2">{title}</h2>
+        <h2 id={`${id}-titulo`} className="text-xl font-semibold text-on-surface mb-2">{title}</h2>
         <p id={`${id}-texto`} className="text-sm text-on-surface-variant mb-6">{description}</p>
 
         {children && <div className="-mt-2 mb-6">{children}</div>}
 
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-4">
           <button
             onClick={onClose}
             disabled={loading}

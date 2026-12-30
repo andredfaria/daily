@@ -51,7 +51,7 @@ const FormLembrete: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="glass-card rounded-2xl border border-primary/30 p-5 space-y-4"
+      className="glass-card rounded-2xl border border-primary/30 p-4 md:p-6 space-y-4"
       aria-label={inicial ? `Editar lembrete ${inicial.texto}` : 'Novo lembrete'}
     >
       <div>
@@ -66,7 +66,7 @@ const FormLembrete: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
           className="input-field"
         />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className="label" htmlFor={`lembrete-repete-${id}`}>Repete</label>
           <Select id={`lembrete-repete-${id}`} value={modo} onChange={setModo} options={REPETE} />
@@ -94,7 +94,7 @@ const FormLembrete: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
         </div>
       </div>
       {modo === 'semana' && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dias da semana">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Dias da semana">
           {DAYS_LABELS.map((rotulo, d) => {
             const ligado = dias.includes(d)
             return (
@@ -103,9 +103,9 @@ const FormLembrete: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
                 type="button"
                 aria-pressed={ligado}
                 onClick={() => setDias(ligado ? dias.filter((x) => x !== d) : [...dias, d].sort())}
-                className={`px-3 min-h-[44px] min-w-[44px] rounded-lg text-xs font-semibold border transition-colors ${
+                className={`px-4 min-h-[44px] min-w-[44px] rounded-lg text-xs font-semibold border transition-colors ${
                   ligado
-                    ? 'bg-primary text-on-primary border-primary'
+                    ? 'bg-primary/15 text-primary border-primary'
                     : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
                 }`}
               >

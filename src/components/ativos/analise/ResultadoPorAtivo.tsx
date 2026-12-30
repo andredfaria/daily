@@ -7,8 +7,8 @@ import { formatBRL } from '../../../utils/format'
 export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ resultados }) => {
   if (resultados.length === 0) {
     return (
-      <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-        <h2 className="text-base font-semibold text-on-surface mb-2">Resultado por ativo</h2>
+      <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+        <h2 className="text-xl font-semibold text-on-surface mb-2">Resultado por ativo</h2>
         <p className="text-sm text-on-surface-variant">Nenhuma posição com cotação para comparar.</p>
       </div>
     )
@@ -17,10 +17,10 @@ export const ResultadoPorAtivo: React.FC<{ resultados: ResultadoAtivo[] }> = ({ 
   const escala = Math.max(...resultados.map((r) => Math.abs(r.resultadoPct)), 1)
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h2 className="text-base font-semibold text-on-surface">Resultado por ativo</h2>
+    <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface">Resultado por ativo</h2>
       <p className="text-xs text-on-surface-variant mb-4">Valorização, vendas e proventos</p>
-      <ul className="space-y-3">
+      <ul className="space-y-4">
         {resultados.map((r) => {
           const positivo = r.resultado >= 0
           const largura = (Math.abs(r.resultadoPct) / escala) * 50

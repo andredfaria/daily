@@ -1,11 +1,37 @@
 import type { Config } from 'tailwindcss'
 
+// Espaço: só 4, 8, 16, 24 e 32px. Vale para padding, margin, gap e space-*; largura
+// e altura seguem a escala do Tailwind. Classe fora daqui não gera CSS.
+const espaco = { 0: '0px', 1: '4px', 2: '8px', 4: '16px', 6: '24px', 8: '32px' }
+
 const config: Config = {
   content: [
     './index.html',
     './src/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
+    // `afixo` não é respiro: é o lugar do R$, do % e do botão limpar dentro do campo.
+    padding: { ...espaco, afixo: '44px', 'afixo-duplo': '84px' },
+    margin: { auto: 'auto', ...espaco },
+    gap: espaco,
+    space: espaco,
+    // Texto: cinco tamanhos. 12 apoio, 14 corpo, 16 nome de item e campo, 20 título,
+    // 32 o elemento dominante da tela (um por tela). `icone-*` é só para ícone.
+    fontSize: {
+      xs: ['12px', '18px'],
+      sm: ['14px', '21px'],
+      base: ['16px', '24px'],
+      xl: ['20px', '28px'],
+      '3xl': ['32px', '40px'],
+      'icone-sm': ['16px', '1'],
+      'icone-md': ['20px', '1'],
+      'icone-lg': ['24px', '1'],
+      'icone-xl': ['40px', '1'],
+    },
+    fontWeight: { normal: '400', medium: '500', semibold: '600' },
+    fontFamily: {
+      sans: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
+    },
     extend: {
       colors: {
         'on-surface-variant': '#c7c4d7',
@@ -46,9 +72,6 @@ const config: Config = {
         'inverse-on-surface': '#303036',
         'surface-bright': '#39383e',
         'on-tertiary': '#003915',
-      },
-      fontFamily: {
-        sans: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
       },
       backdropBlur: {
         xl: '20px',

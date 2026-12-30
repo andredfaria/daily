@@ -43,7 +43,7 @@ const ResgatarTitulo: React.FC<Props> = ({ titulo, onResgatar, onFechar }) => {
           valor={quanto}
           onChange={(q) => { setQuanto(q); setValor(q === 'tudo' ? cheio : '') }}
         />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <NumberField
             label="Valor bruto" mode="currency" min={0} prefix="R$" placeholder="0,00" value={valor} onChange={setValor}
             hint="Antes do imposto, como no extrato"

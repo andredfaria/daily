@@ -19,8 +19,8 @@ interface ChecklistCardProps {
 
 const MiniStat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="text-center">
-    <div className="text-sm font-bold text-on-surface tabular-nums">{value}</div>
-    <div className="text-[11px] text-on-surface-variant">{label}</div>
+    <div className="text-sm font-semibold text-on-surface tabular-nums">{value}</div>
+    <div className="text-xs text-on-surface-variant">{label}</div>
   </div>
 )
 
@@ -36,24 +36,24 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
 
   return (
     <div
-      className={`glass-card rounded-2xl border p-5 transition-all duration-200 ${
+      className={`glass-card rounded-2xl border p-4 md:p-6 transition-all duration-200 ${
         ativo ? 'border-outline-variant/50 hover:border-primary/30' : 'border-outline-variant/20'
       }`}
     >
       {/* Identidade + ações */}
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${ativo ? 'bg-primary/15' : 'bg-outline/15'}`}>
-          <span aria-hidden="true" className={`material-symbols-outlined text-lg ${ativo ? 'text-primary' : 'text-outline'}`}>checklist</span>
+          <span aria-hidden="true" className={`material-symbols-outlined text-icone-md ${ativo ? 'text-primary' : 'text-on-surface-variant'}`}>checklist</span>
         </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2" title={checklist.name}>
+            <h2 className="text-base font-semibold text-on-surface truncate pt-2" title={checklist.name}>
               {checklist.name}
             </h2>
-            <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
+            <div className="flex items-center gap-1 flex-shrink-0 -mt-1 -mr-2">
               <button onClick={() => onEdit(checklist)} className={`${ACAO} hover:text-primary`} title="Editar" aria-label="Editar checklist">
-                <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
               </button>
               <button
                 onClick={() => onDuplicate(checklist)}
@@ -65,18 +65,18 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
                 {duplicating ? (
                   <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span aria-hidden="true" className="material-symbols-outlined text-base">content_copy</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">content_copy</span>
                 )}
               </button>
               <button onClick={() => onClearHistory(checklist)} className={`${ACAO} hover:text-error`} title="Limpar histórico" aria-label="Limpar histórico do checklist">
-                <span aria-hidden="true" className="material-symbols-outlined text-base">restart_alt</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">restart_alt</span>
               </button>
               <button onClick={() => onDelete(checklist)} className={`${ACAO} hover:text-error`} title="Excluir" aria-label="Excluir checklist">
-                <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
               </button>
             </div>
           </div>
-          <p className="text-xs text-on-surface-variant mt-0.5">
+          <p className="text-xs text-on-surface-variant mt-1">
             {checklist.items.length} {checklist.items.length === 1 ? 'item' : 'itens'} · às{' '}
             {rotuloHorarios(checklist.items, checklist.send_time)}
             {checklist.reminder_hour != null && ` · lembrete às ${String(checklist.reminder_hour).padStart(2, '0')}h`}
@@ -85,34 +85,29 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
       </div>
 
       {/* Selos */}
-      <div className="flex flex-wrap items-center gap-1.5 mt-3">
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+      <div className="flex flex-wrap items-center gap-2 mt-4">
+        <span className="text-xs font-medium px-2 py-1 rounded-full bg-surface-variant text-on-surface-variant">
           Padrão: {customDays ?? recLabel}
         </span>
-        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-          ativo ? 'bg-tertiary/15 text-tertiary' : 'bg-outline/15 text-on-surface-variant'
-        }`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${ativo ? 'bg-tertiary' : 'bg-outline'}`} />
-          {ativo ? 'Ativo' : 'Pausado'}
-        </span>
+        {!ativo && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-surface-variant text-on-surface">Pausado</span>}
       </div>
 
       {checklist.paused_by_inactivity && (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
-          <span aria-hidden="true" className="material-symbols-outlined text-base leading-4">info</span>
+        <p className="mt-2 flex items-start gap-2 text-xs text-warning">
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">info</span>
           Pausado após 3 dias seguidos sem resposta. Retome para voltar a receber.
         </p>
       )}
 
       {/* Frequência de resposta */}
-      <div className={`flex items-center justify-around py-3 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-85'}`}>
+      <div className={`flex items-center justify-around py-4 mt-4 rounded-xl bg-surface-container/60 border border-outline-variant/30 ${ativo ? '' : 'opacity-85'}`}>
         <MiniStat label="Semana" value={stats ? `${stats.week_count}/${stats.week_expected}` : '–'} />
         <MiniStat label="Mês" value={stats ? `${stats.month_count}/${stats.month_expected}` : '–'} />
         <MiniStat label="Total" value={stats ? `${stats.total_count}` : '0'} />
       </div>
 
       {/* Itens */}
-      <div className="flex flex-wrap gap-1.5 mt-3">
+      <div className="flex flex-wrap gap-2 mt-4">
         {checklist.items.slice(0, 4).map((item) => {
           const proprio = [
             item.recurrence_type && item.recurrence_type !== 'inherit' ? rotuloDias(diasEfetivosDoItem(item, checklist)) : null,
@@ -123,28 +118,28 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
             <span
               key={item.id}
               title={proprio ? `${item.text} · ${proprio}` : item.text}
-              className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant max-w-full truncate"
+              className="text-xs px-2 py-1 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant max-w-full truncate"
             >
               {item.text}
-              {proprio && <span className="text-primary"> · {proprio}</span>}
+              {proprio && <span className="text-on-surface"> · {proprio}</span>}
             </span>
           )
         })}
         {checklist.items.length > 4 && (
-          <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant">
+          <span className="text-xs px-2 py-1 rounded-full bg-surface-container border border-outline-variant/30 text-on-surface-variant">
             +{checklist.items.length - 4} mais
           </span>
         )}
       </div>
 
       {/* Ação principal: pausado retoma (com ou sem envio), ativo envia agora */}
-      <div className="mt-4 pt-3 border-t border-outline-variant/30">
+      <div className="mt-4 pt-4 border-t border-outline-variant/30">
         {ativo ? (
           <button onClick={() => onSendNow(checklist)} disabled={sending} className="btn-ghost text-sm w-full justify-center min-h-[44px]">
             {sending ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">send</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">send</span>
             )}
             Enviar agora
           </button>
@@ -158,7 +153,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
               {reactivating ? (
                 <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span aria-hidden="true" className="material-symbols-outlined text-lg">play_circle</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-md">play_circle</span>
               )}
               Retomar e enviar agora
             </button>

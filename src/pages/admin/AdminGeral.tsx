@@ -27,23 +27,21 @@ const AdminGeral: React.FC = () => {
         : '/admin/erros'
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon="warning" label="Falhas nas últimas 24h" value={totalFalhas} iconColor="text-error" iconBg="bg-error/10" />
+    <div className="space-y-6 md:space-y-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <StatCard destaque alerta={totalFalhas > 0} icon="warning" label="Falhas nas últimas 24h" value={totalFalhas} />
         <StatCard
           icon="person"
           label="Ativos em 24h"
           value={dados.ativos.h24}
           sub={`${dados.ativos.d7} em 7d · ${dados.ativos.d30} em 30d`}
-          iconColor="text-primary"
-          iconBg="bg-primary/10"
         />
-        <StatCard icon="send" label="Enviadas hoje" value={dados.enviadasHoje} iconColor="text-primary" iconBg="bg-primary/10" />
-        <StatCard icon="calendar_month" label="Ativos em 7 dias" value={dados.ativos.d7} iconColor="text-primary" iconBg="bg-primary/10" />
+        <StatCard icon="send" label="Enviadas hoje" value={dados.enviadasHoje} />
+        <StatCard icon="calendar_month" label="Ativos em 7 dias" value={dados.ativos.d7} />
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-on-surface">Falhas por tipo (24h)</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Falhas por tipo (24h)</h2>
         {dados.falhasPorTipo.length === 0 ? (
           <p className="text-sm text-on-surface-variant">Nenhuma falha nas últimas 24h.</p>
         ) : (
@@ -62,13 +60,13 @@ const AdminGeral: React.FC = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-on-surface">Últimas falhas</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Últimas falhas</h2>
         {dados.ultimasFalhas.length === 0 ? (
           <p className="text-sm text-on-surface-variant">Sem falhas recentes.</p>
         ) : (
           <ul className="space-y-2">
             {dados.ultimasFalhas.map((f) => (
-              <li key={f.id} className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3">
+              <li key={f.id} className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs text-on-surface-variant">{tempoRelativo(f.created_at)}</span>
                   <span className="text-sm text-on-surface">{f.user_name ?? '—'}</span>

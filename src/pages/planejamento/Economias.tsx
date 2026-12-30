@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext'
 import type { MetaEconomia } from '../../types'
 import { erroDaApi } from '../../utils/erros'
 import { formatBRL } from '../../utils/format'
+import { Destaque } from '../../components/ui/Destaque'
 
 const Economias: React.FC = () => {
   const [metas, setMetas] = useState<MetaEconomia[] | null>(null)
@@ -54,14 +55,12 @@ const Economias: React.FC = () => {
   const guardado = metas.reduce((s, m) => s + m.guardado, 0)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 md:space-y-8">
       {metas.length > 0 && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-on-surface-variant">
-            <span className="text-on-surface font-semibold tabular-nums">{formatBRL(guardado)}</span> guardados
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Destaque rotulo="Guardado nas metas" valor={formatBRL(guardado)} />
           <button onClick={() => setForm('nova')} className="btn-primary min-h-[44px]">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Nova meta
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Nova meta
           </button>
         </div>
       )}
@@ -77,7 +76,7 @@ const Economias: React.FC = () => {
         <EstadoVazio icone="savings" titulo="Junte para um objetivo">
           <p className="mb-4">Defina quanto e até quando, e anote o que for guardando. O app calcula quanto falta por mês.</p>
           <button onClick={() => setForm('nova')} className="btn-primary min-h-[44px] mx-auto">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Criar meta
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Criar meta
           </button>
         </EstadoVazio>
       )}

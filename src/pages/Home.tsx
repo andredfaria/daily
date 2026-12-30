@@ -42,11 +42,11 @@ const OccurrenceRow: React.FC<{ occurrence: BillOccurrence }> = ({ occurrence })
   const paga = !!occurrence.paid_at
 
   return (
-    <div className="p-3 sm:p-4 rounded-xl border bg-surface-container/50 hover:bg-surface-container transition-all duration-200 border-outline-variant/40">
-      <div className="flex items-center gap-3">
+    <div className="p-4 sm:p-4 rounded-xl border bg-surface-container/50 hover:bg-surface-container transition-all duration-200 border-outline-variant/40">
+      <div className="flex items-center gap-4">
         <div className={`w-1 h-10 rounded-full flex-shrink-0 ${paga ? 'bg-tertiary/50' : 'bg-primary/40'}`} />
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${paga ? 'bg-tertiary/15' : 'bg-primary/15'}`}>
-          <span className={`material-symbols-outlined text-lg ${paga ? 'text-tertiary' : 'text-primary'}`} aria-hidden="true">
+          <span className={`material-symbols-outlined text-icone-md ${paga ? 'text-tertiary' : 'text-primary'}`} aria-hidden="true">
             {paga ? 'check_circle' : icon}
           </span>
         </div>
@@ -56,7 +56,7 @@ const OccurrenceRow: React.FC<{ occurrence: BillOccurrence }> = ({ occurrence })
             {formatDate(occurrence.due_date)} · {paga && occurrence.paid_at ? rotuloPaga(occurrence.paid_at) : label}
           </p>
         </div>
-        <p className={`text-sm font-bold flex-shrink-0 tabular-nums ${paga ? 'text-on-surface-variant' : 'text-on-surface'}`}>
+        <p className={`text-sm font-semibold flex-shrink-0 tabular-nums ${paga ? 'text-on-surface-variant' : 'text-on-surface'}`}>
           {formatBRL(occurrence.amount)}
         </p>
       </div>
@@ -211,60 +211,49 @@ const Home: React.FC = () => {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4 animate-fadeIn">
-      <section className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between" aria-label="Resumo do dia">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Visão geral</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight text-on-surface">Seu dia, em foco</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">Acompanhe sua carteira, seus gastos e o que precisa de atenção.</p>
-        </div>
-        <button onClick={() => navigate('/ativos/carteira')} className="mt-2 inline-flex min-h-[44px] items-center gap-1 self-start text-sm font-medium text-primary hover:text-primary/80 sm:mt-0 sm:self-auto">
-          Minha carteira <span aria-hidden="true" className="material-symbols-outlined text-lg">arrow_forward</span>
-        </button>
-      </section>
-
+    <div className="space-y-6 md:space-y-8 animate-fadeIn">
       <ChecklistsPausadosAviso checklists={checklists} retomandoId={retomandoId} onRetomar={retomar} />
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principais">
-        <button onClick={() => navigate('/ativos/carteira')} className="glass-card rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-colors hover:border-primary/60">
+      <section className="grid gap-4 md:grid-cols-3" aria-label="Indicadores principais">
+        <button onClick={() => navigate('/ativos/carteira')} className="md:col-span-3 glass-card rounded-2xl border border-primary/30 bg-primary/5 p-4 md:p-6 text-left transition-colors hover:border-primary/60">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-on-surface-variant">Patrimônio investido</p>
-            <span aria-hidden="true" className="material-symbols-outlined text-primary">account_balance</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">account_balance</span>
           </div>
-          {loading ? <div className="mt-3 h-8 w-36 animate-pulse rounded bg-surface-container-high" /> : (
-            <p className="mt-2 text-3xl font-bold tabular-nums tracking-tight text-on-surface">{formatBRL(resumoCarteira.total + rendaFixa)}</p>
+          {loading ? <div className="mt-4 h-8 w-36 animate-pulse rounded bg-surface-container-high" /> : (
+            <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-on-surface">{formatBRL(resumoCarteira.total + rendaFixa)}</p>
           )}
           <p className="mt-2 text-xs text-on-surface-variant">
             {loading ? 'Atualizando carteira…' : `${ativosComPosicao.length} ${ativosComPosicao.length === 1 ? 'posição' : 'posições'}${rendaFixa > 0 ? ` · ${formatBRL(rendaFixa)} em renda fixa` : ''}${resumoCarteira.semCotacao ? ` · ${resumoCarteira.semCotacao} sem cotação` : ''}`}
           </p>
         </button>
 
-        <button onClick={() => navigate('/ativos/analise')} className="glass-card rounded-2xl border border-outline-variant/50 p-4 text-left transition-colors hover:border-outline-variant">
+        <button onClick={() => navigate('/ativos/analise')} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 text-left transition-colors hover:border-outline-variant">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-on-surface-variant">Resultado da carteira</p>
             <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">monitoring</span>
           </div>
-          {loading ? <div className="mt-3 h-8 w-32 animate-pulse rounded bg-surface-container-high" /> : (
-            <p className={`mt-2 text-2xl font-bold tabular-nums ${resultadoCarteira >= 0 ? 'text-tertiary' : 'text-error'}`}>
+          {loading ? <div className="mt-4 h-8 w-32 animate-pulse rounded bg-surface-container-high" /> : (
+            <p className={`mt-2 text-xl font-semibold tabular-nums ${resultadoCarteira >= 0 ? 'text-tertiary' : 'text-error'}`}>
               {resultadoCarteira > 0 ? '+' : ''}{formatBRL(resultadoCarteira)}
             </p>
           )}
           <p className="mt-2 text-xs text-on-surface-variant">Variação sobre o preço médio</p>
         </button>
 
-        <button onClick={() => navigate('/gastos')} className="glass-card rounded-2xl border border-outline-variant/50 p-4 text-left transition-colors hover:border-outline-variant">
+        <button onClick={() => navigate('/gastos')} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 text-left transition-colors hover:border-outline-variant">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-on-surface-variant">Gastos neste mês</p>
             <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">payments</span>
           </div>
-          {loading || gastosErro ? <p className="mt-3 text-sm text-on-surface-variant">{loading ? 'Carregando…' : 'Indisponível no momento'}</p> : (
-            <p className="mt-2 text-2xl font-bold tabular-nums text-on-surface">{formatBRL(gastos?.total ?? 0)}</p>
+          {loading || gastosErro ? <p className="mt-4 text-sm text-on-surface-variant">{loading ? 'Carregando…' : 'Indisponível no momento'}</p> : (
+            <p className="mt-2 text-xl font-semibold tabular-nums text-on-surface">{formatBRL(gastos?.total ?? 0)}</p>
           )}
           <p className="mt-2 text-xs text-on-surface-variant">
             {user?.monthly_expense_budget_limit != null ? `Limite ${formatBRL(Number(user.monthly_expense_budget_limit))}` : 'Acompanhe suas despesas do mês'}
           </p>
         </button>
-        <div className="glass-card flex items-center gap-3 rounded-2xl border border-outline-variant/50 p-4">
+        <div className="glass-card flex items-center gap-4 rounded-2xl border border-outline-variant/50 p-4 md:p-6">
           <span
             aria-hidden="true"
             className={`material-symbols-outlined rounded-xl p-2 ${
@@ -286,28 +275,28 @@ const Home: React.FC = () => {
         </div>
       </section>
 
-      <section className="grid gap-3 xl:grid-cols-2" aria-label="Maiores variações da carteira">
+      <section className="grid gap-4 xl:grid-cols-2" aria-label="Maiores variações da carteira">
       {[{ title: 'Maiores altas', up: true }, { title: 'Maiores baixas', up: false }].map(({ title, up }) => {
         const destaques = ativos.filter((ativo) => ativo.quantity > 0 && ativo.profit_loss_pct !== null).sort((a, b) => up ? (b.profit_loss_pct ?? 0) - (a.profit_loss_pct ?? 0) : (a.profit_loss_pct ?? 0) - (b.profit_loss_pct ?? 0)).slice(0, 3)
-        return <section key={title} className="glass-card rounded-2xl border border-outline-variant/50 p-4" aria-label={title}>
-        <div className="mb-4 flex items-center justify-between gap-3">
+        return <section key={title} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6" aria-label={title}>
+        <div className="mb-4 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-on-surface">{title}</h2>
-            <p className="mt-0.5 text-xs text-on-surface-variant">Variação percentual das posições</p>
+            <h2 className="text-xl font-semibold text-on-surface">{title}</h2>
+            <p className="mt-1 text-xs text-on-surface-variant">Variação percentual das posições</p>
           </div>
-          <button onClick={() => navigate('/ativos/carteira')} className="min-h-[44px] shrink-0 text-xs font-medium text-primary hover:text-primary/80">Ver carteira →</button>
+          <button onClick={() => navigate('/ativos/carteira')} className="min-h-[44px] shrink-0 text-xs font-medium text-on-surface-variant hover:text-primary">Ver carteira →</button>
         </div>
         {loading ? (
-          <div className="space-y-3"><SkeletonRow /><SkeletonRow /></div>
+          <div className="space-y-4"><SkeletonRow /><SkeletonRow /></div>
         ) : destaques.length === 0 ? (
-          <p className="py-5 text-center text-sm text-on-surface-variant">Sem posições com variação disponível.</p>
+          <p className="py-6 text-center text-sm text-on-surface-variant">Sem posições com variação disponível.</p>
         ) : (
           <div className="divide-y divide-outline-variant/30">
             {destaques.map((ativo) => {
               const resultado = ativo.profit_loss
               return (
-                <button key={ativo.id} onClick={() => navigate('/ativos/carteira')} className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left hover:bg-surface-container/40">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${up ? 'bg-tertiary/10 text-tertiary' : 'bg-error/10 text-error'}`}>{ativo.ticker.slice(0, 2)}</span>
+                <button key={ativo.id} onClick={() => navigate('/ativos/carteira')} className="flex min-h-[56px] w-full items-center gap-4 py-2 text-left hover:bg-surface-container/40">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold ${up ? 'bg-tertiary/10 text-tertiary' : 'bg-error/10 text-error'}`}>{ativo.ticker.slice(0, 2)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-on-surface">{ativo.ticker}</span>
                     <span className="block truncate text-xs text-on-surface-variant">{ativo.short_name} · {formatBRL(ativo.current_value ?? 0)}</span>
@@ -316,7 +305,7 @@ const Home: React.FC = () => {
                     <span className={`block text-sm font-semibold tabular-nums ${up ? 'text-tertiary' : 'text-error'}`}>{formatPctComSinal(ativo.profit_loss_pct ?? 0)}</span>
                     <span className="block text-xs tabular-nums text-on-surface-variant">{resultado !== null ? formatBRL(resultado) : '—'}</span>
                   </span>
-                  <span aria-hidden="true" className="material-symbols-outlined text-lg text-on-surface-variant">chevron_right</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-md text-on-surface-variant">chevron_right</span>
                 </button>
               )
             })}
@@ -325,7 +314,7 @@ const Home: React.FC = () => {
       </section>})}
       </section>
 
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-6 md:gap-8 xl:grid-cols-2">
       <div className="xl:col-span-2">
       <WhatsAppProfileCard
         profile={profile}
@@ -337,24 +326,24 @@ const Home: React.FC = () => {
       />
       </div>
 
-      <section className="glass-card rounded-2xl border border-outline-variant/50 p-4" aria-labelledby="gastos-mes-titulo">
+      <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6" aria-labelledby="gastos-mes-titulo">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p id="gastos-mes-titulo" className="text-sm font-semibold text-on-surface">Gastos neste mês</p>
+            <h2 id="gastos-mes-titulo" className="text-xl font-semibold text-on-surface">Gastos neste mês</h2>
             {loading ? (
-              <div className="mt-3 h-7 w-32 rounded bg-surface-container-high animate-pulse" />
+              <div className="mt-4 h-7 w-32 rounded bg-surface-container-high animate-pulse" />
             ) : gastosErro ? (
               <p className="mt-2 text-sm text-on-surface-variant">Não foi possível carregar os gastos.</p>
             ) : (
               <>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-on-surface">{formatBRL(gastos?.total ?? 0)}</p>
+                <p className="mt-1 text-base font-semibold tabular-nums text-on-surface">{formatBRL(gastos?.total ?? 0)}</p>
                 {user?.monthly_expense_budget_limit != null ? (() => {
                   const limite = Number(user.monthly_expense_budget_limit)
                   const total = gastos?.total ?? 0
                   const passou = total > limite
                   const percentual = limite > 0 ? Math.round((total / limite) * 100) : 100
                   return (
-                    <div className="mt-3 space-y-1.5">
+                    <div className="mt-4 space-y-2">
                       <div
                         className="h-2 rounded-full bg-surface-container overflow-hidden"
                         role="progressbar"
@@ -373,45 +362,45 @@ const Home: React.FC = () => {
                     </div>
                   )
                 })() : (
-                  <button onClick={() => navigate('/configuracoes')} className="min-h-[44px] -mb-3 text-xs font-medium text-primary hover:text-primary/80">
+                  <button onClick={() => navigate('/configuracoes')} className="min-h-[44px] -mb-4 text-xs font-medium text-on-surface-variant hover:text-primary">
                     Definir limite mensal →
                   </button>
                 )}
               </>
             )}
           </div>
-          <button onClick={() => navigate('/gastos')} className="min-h-[44px] shrink-0 text-xs font-medium text-primary hover:text-primary/80">
+          <button onClick={() => navigate('/gastos')} className="min-h-[44px] shrink-0 text-xs font-medium text-on-surface-variant hover:text-primary">
             Ver gastos →
           </button>
         </div>
-        <div className="mt-4 border-t border-outline-variant/30 pt-3">
+        <div className="mt-4 border-t border-outline-variant/30 pt-4">
           <div className="mb-2 flex items-center justify-between"><p className="text-xs font-semibold text-on-surface">Últimos gastos</p><span className="text-xs text-on-surface-variant">{gastos?.gastos.length ?? 0} no mês</span></div>
           {loading ? <p className="text-xs text-on-surface-variant">Carregando…</p> : gastosErro ? <p className="text-xs text-on-surface-variant">Gastos indisponíveis.</p> : gastosRecentes.length === 0 ? <p className="text-xs text-on-surface-variant">Nenhum gasto registrado neste mês.</p> : <div className="divide-y divide-outline-variant/30">{gastosRecentes.map((gasto) => <button key={gasto.id} onClick={() => navigate('/gastos')} className="flex min-h-11 w-full items-center gap-2 py-2 text-left"><span className="min-w-0 flex-1 truncate text-xs text-on-surface">{gasto.description}</span><span className="shrink-0 text-xs tabular-nums text-on-surface-variant">{formatDate(gasto.spent_on)}</span><span className="shrink-0 text-xs font-semibold tabular-nums text-on-surface">{formatBRL(gasto.amount)}</span></button>)}</div>}
         </div>
       </section>
 
-      <section className="glass-card rounded-2xl border border-outline-variant/50 p-5" aria-labelledby="checklist-hoje-titulo">
-        <div className="flex items-center justify-between gap-3 mb-4">
+      <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6" aria-labelledby="checklist-hoje-titulo">
+        <div className="flex items-center justify-between gap-4 mb-4">
           <div>
-            <h3 id="checklist-hoje-titulo" className="text-base font-semibold text-on-surface">Checklist de hoje</h3>
+            <h2 id="checklist-hoje-titulo" className="text-xl font-semibold text-on-surface">Checklist de hoje</h2>
             {checklist?.checklist && <p className="text-xs text-on-surface-variant">{checklist.checklist.name}</p>}
           </div>
-          <button onClick={() => navigate('/checklists/lista')} className="min-h-[44px] text-xs font-medium text-primary hover:text-primary/80">
+          <button onClick={() => navigate('/checklists/lista')} className="min-h-[44px] text-xs font-medium text-on-surface-variant hover:text-primary">
             Ver checklist →
           </button>
         </div>
         {loading ? (
-          <div className="space-y-3"><SkeletonRow /><SkeletonRow /></div>
+          <div className="space-y-4"><SkeletonRow /><SkeletonRow /></div>
         ) : !checklist?.checklist ? (
-          <div className="text-center py-3">
-            <p className="text-sm text-on-surface-variant mb-3">Ainda não há checklist cadastrado.</p>
+          <div className="text-center py-4">
+            <p className="text-sm text-on-surface-variant mb-4">Ainda não há checklist cadastrado.</p>
             <button onClick={() => navigate('/checklists/lista')} className="btn-primary mx-auto min-h-[44px]">Criar checklist</button>
           </div>
         ) : !checklist.today ? (
           checklist.todayInfo && checklist.todayInfo.count === 0 ? (
             <div className="text-center py-2">
               <span aria-hidden="true" className="material-symbols-outlined text-warning mb-1 block">event_busy</span>
-              <p className="text-sm text-on-surface-variant mb-3">
+              <p className="text-sm text-on-surface-variant mb-4">
                 Hoje não haverá envio: nenhuma meta está ativa.
               </p>
               <button onClick={() => navigate('/checklists/lista')} className="btn-ghost mx-auto min-h-[44px] text-sm">
@@ -420,7 +409,7 @@ const Home: React.FC = () => {
             </div>
           ) : (
             <div className="text-center py-2">
-              <p className="text-sm text-on-surface-variant mb-3">
+              <p className="text-sm text-on-surface-variant mb-4">
                 {checklist.todayInfo?.reason === 'texto'
                   ? 'Hoje há 1 meta ativa: ela chega por mensagem, para marcar por aqui ou com /marcar.'
                   : 'O checklist ainda não foi enviado hoje.'}
@@ -433,9 +422,9 @@ const Home: React.FC = () => {
         ) : (
           <>
             {checklist.today.status === 'pending' && (
-              <p className="mb-3 text-xs text-on-surface-variant">Aguardando o envio da enquete para liberar as marcações.</p>
+              <p className="mb-4 text-xs text-on-surface-variant">Aguardando o envio da enquete para liberar as marcações.</p>
             )}
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-4 mb-4">
               <div className="h-2 flex-1 rounded-full bg-surface-container overflow-hidden" role="progressbar" aria-label="Progresso do checklist de hoje" aria-valuenow={checklist.today.completion_pct} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(checklist.today.completion_pct, 100)}%` }} />
               </div>
@@ -453,9 +442,9 @@ const Home: React.FC = () => {
                     onClick={() => marcarItem(texto)}
                     disabled={marcado || !!marcandoItem || checklist.today!.status === 'pending'}
                     aria-pressed={marcado}
-                    className="w-full min-h-[48px] flex items-center gap-3 py-2 text-left disabled:cursor-default"
+                    className="w-full min-h-[48px] flex items-center gap-4 py-2 text-left disabled:cursor-default"
                   >
-                    <span className={`material-symbols-outlined text-xl ${marcado ? 'text-tertiary' : 'text-outline'}`} style={marcado ? { fontVariationSettings: "'FILL' 1" } : undefined} aria-hidden="true">
+                    <span className={`material-symbols-outlined text-icone-md ${marcado ? 'text-tertiary' : 'text-on-surface-variant'}`} style={marcado ? { fontVariationSettings: "'FILL' 1" } : undefined} aria-hidden="true">
                       {marcado ? 'check_circle' : 'radio_button_unchecked'}
                     </span>
                     <span className={`flex-1 min-w-0 text-sm ${marcado ? 'text-on-surface' : 'text-on-surface-variant'}`}>
@@ -481,48 +470,47 @@ const Home: React.FC = () => {
 
       {!loading && pendencias.length > 0 && (
         <div className="xl:col-span-2">
-          <p className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide mb-3 flex items-center gap-1.5">
-            <span aria-hidden="true" className="material-symbols-outlined text-base text-primary">priority_high</span>
+          <h2 className="text-xl font-semibold text-on-surface mb-4">
             Precisa de você hoje
-          </p>
+          </h2>
           <div className="space-y-2">
             {pendencias.map((p, i) => (
               <button
                 key={`${p.destino}-${i}`}
                 onClick={() => navigate(p.destino)}
-                className="w-full flex items-center gap-3 p-3 min-h-[56px] rounded-xl bg-surface-container/50 hover:bg-surface-container border border-outline-variant/40 transition-colors text-left"
+                className="w-full flex items-center gap-4 p-4 min-h-[56px] rounded-xl bg-surface-container/50 hover:bg-surface-container border border-outline-variant/40 transition-colors text-left"
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-primary text-lg flex-shrink-0">{p.icone}</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-primary text-icone-md flex-shrink-0">{p.icone}</span>
                 <span className="text-sm text-on-surface flex-1 min-w-0 truncate">{p.texto}</span>
-                <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant text-lg flex-shrink-0">chevron_right</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant text-icone-md flex-shrink-0">chevron_right</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="space-y-3 xl:col-span-2">
+      <div className="space-y-4 xl:col-span-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-on-surface">Próximos vencimentos <span className="ml-1 text-xs font-normal text-on-surface-variant">{occurrences.length} no período</span></h3>
+          <h2 className="text-xl font-semibold text-on-surface">Próximos vencimentos <span className="ml-1 text-xs font-normal text-on-surface-variant">{occurrences.length} no período</span></h2>
           <button
             onClick={() => navigate('/notificacoes')}
-            className="text-xs text-primary hover:text-primary/80 font-medium transition-colors min-h-[44px]"
+            className="text-xs text-on-surface-variant hover:text-primary font-medium transition-colors min-h-[44px]"
           >
             Ver notificações →
           </button>
         </div>
 
         {loading ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
           </div>
         ) : occurrences.length === 0 ? (
-          <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-            <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">celebration</span>
+          <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">celebration</span>
             <p className="text-on-surface font-semibold mb-1">Tudo em dia!</p>
             <p className="text-sm text-on-surface-variant">Nenhum vencimento próximo.</p>
             <button onClick={() => navigate('/contas/nova')} className="btn-primary mx-auto mt-4">
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
               Adicionar Conta
             </button>
           </div>

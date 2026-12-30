@@ -10,12 +10,13 @@ import type { GrupoIr, RelatorioIr } from '../../types'
 import { hojeLocal } from '../../utils/datas'
 import { formatBRL, formatComSinal, formatDate, formatQuantidade } from '../../utils/format'
 import { ROTULO_PROVENTO } from './Proventos'
+import { Destaque } from '../../components/ui/Destaque'
 
 const GRUPO: Record<GrupoIr, string> = { acoes: 'Ações', day_trade: 'Day trade', fii: 'FIIs', cripto: 'Cripto' }
 
 const Secao: React.FC<{ titulo: string; texto?: string; children: React.ReactNode }> = ({ titulo, texto, children }) => (
-  <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-    <h2 className="text-base font-semibold text-on-surface">{titulo}</h2>
+  <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+    <h2 className="text-xl font-semibold text-on-surface">{titulo}</h2>
     {texto && <p className="text-xs text-on-surface-variant">{texto}</p>}
     <ul className="divide-y divide-outline-variant/30 mt-2">{children}</ul>
   </section>
@@ -23,7 +24,7 @@ const Secao: React.FC<{ titulo: string; texto?: string; children: React.ReactNod
 
 /** Linha com nome à esquerda e até dois valores rotulados à direita. */
 const Linha: React.FC<{ titulo: string; detalhe?: React.ReactNode; valores: Array<[string, string]> }> = ({ titulo, detalhe, valores }) => (
-  <li className="py-3 text-sm tabular-nums sm:flex sm:items-baseline sm:justify-between sm:gap-6">
+  <li className="py-4 text-sm tabular-nums sm:flex sm:items-baseline sm:justify-between sm:gap-6">
     <span className="block min-w-0">
       <span className="block font-semibold text-on-surface">{titulo}</span>
       {detalhe && <span className="block text-xs text-on-surface-variant">{detalhe}</span>}
@@ -85,14 +86,16 @@ const Imposto: React.FC = () => {
   const antes = `31/12/${dados.ano - 1}`
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <SeletorAno ano={ano} onChange={setAno} de={Math.min(...dados.anos, ano)} ate={anoAtual} />
-        <button onClick={baixar} disabled={baixando || vazio} className="btn-primary min-h-[44px] disabled:opacity-50">
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+        <button onClick={baixar} disabled={baixando || vazio} className="btn-ghost min-h-[44px] disabled:opacity-50">
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">download</span>
           {baixando ? 'Baixando…' : 'Baixar CSV'}
         </button>
       </div>
+
+      {dados.meses.length > 0 && <Destaque rotulo={`Imposto estimado nas vendas de ${dados.ano}`} valor={formatBRL(imposto)} />}
 
       <p className="text-sm text-on-surface-variant">
         Conta feita com o que você anotou aqui. Confira com os informes da corretora e do banco antes de pagar ou declarar.
@@ -103,7 +106,7 @@ const Imposto: React.FC = () => {
       {dados.meses.length > 0 && (
         <Secao
           titulo="Vendas mês a mês"
-          texto={imposto > 0 ? `Imposto estimado no ano: ${formatBRL(imposto)}. O DARF vence no último dia útil do mês seguinte à venda.` : 'Sem imposto a pagar nas vendas do ano.'}
+          texto={imposto > 0 ? 'O DARF vence no último dia útil do mês seguinte à venda.' : 'Sem imposto a pagar nas vendas do ano.'}
         >
           {dados.meses.map((m) => (
             <Linha
@@ -165,7 +168,7 @@ const Imposto: React.FC = () => {
 
       <details className="text-sm text-on-surface-variant">
         <summary className="min-h-[44px] flex items-center cursor-pointer text-primary font-medium">Como a conta é feita</summary>
-        <ul className="list-disc pl-5 space-y-1.5">
+        <ul className="list-disc pl-6 space-y-2">
           <li>Ações: 15% sobre o lucro, com isenção quando as vendas do mês somam até R$ 20 mil. Day trade: 20%, sem isenção. FIIs: 20%, sem isenção.</li>
           <li>Cripto em corretora no Brasil: 15% sobre o lucro, com isenção até R$ 35 mil vendidos no mês.</li>
           <li>O prejuízo de ações, day trade e FIIs abate o lucro dos meses seguintes no mesmo grupo.</li>

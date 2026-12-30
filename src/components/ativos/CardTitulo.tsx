@@ -20,10 +20,10 @@ const CardTitulo: React.FC<Props> = ({ titulo: t, onEditar, onResgatar, onApagar
   ].filter(Boolean).join(' e ')
 
   return (
-    <article className="glass-card rounded-2xl border border-outline-variant/50 p-5 flex flex-col gap-4" aria-label={t.nome}>
-      <div className="flex items-start gap-3">
+    <article className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 flex flex-col gap-4" aria-label={t.nome}>
+      <div className="flex items-start gap-4">
         <span className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-primary/15 text-primary">
-          <span className="material-symbols-outlined text-xl" aria-hidden="true">{TIPOS_TITULO.find((x) => x.value === t.tipo)?.icon ?? 'savings'}</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{TIPOS_TITULO.find((x) => x.value === t.tipo)?.icon ?? 'savings'}</span>
         </span>
         <div className="flex-1 min-w-0">
           <h2 className="text-base font-semibold text-on-surface break-words">{t.nome}</h2>
@@ -35,9 +35,9 @@ const CardTitulo: React.FC<Props> = ({ titulo: t, onEditar, onResgatar, onApagar
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-3 mt-auto">
+      <div className="flex items-end justify-between gap-4 mt-auto">
         <div className="min-w-0">
-          <p className="text-2xl font-bold text-on-surface">{formatBRL(t.hoje?.bruto ?? t.valor)}</p>
+          <p className="text-base font-semibold text-on-surface">{formatBRL(t.hoje?.bruto ?? t.valor)}</p>
           <p className="text-xs text-on-surface-variant tabular-nums">
             {formatBRL(t.valor)} em {formatDate(t.inicio, 'dd/MM/yy')}
           </p>

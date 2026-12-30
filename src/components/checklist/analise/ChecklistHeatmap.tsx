@@ -85,7 +85,7 @@ const formatDate = (dateStr: string) =>
     .format(new Date(dateStr + 'T00:00:00Z'))
 
 export const HeatmapLegend: React.FC = () => (
-  <div className="flex items-center justify-end gap-1 text-[11px] text-on-surface-variant">
+  <div className="flex items-center justify-end gap-1 text-xs text-on-surface-variant">
     {LEGEND_ORDER.map((e) => (
       <span key={e} className="flex items-center gap-1 ml-2 first:ml-0">
         <span className={`h-3 w-3 rounded-[3px] ${STATE_CLASS[e]}`} />
@@ -144,23 +144,23 @@ export const ChecklistHeatmap: React.FC<ChecklistHeatmapProps> = ({ history, ite
         className="overflow-x-auto pb-1 no-scrollbar"
       >
         <div className="inline-flex flex-col">
-          <div className="flex gap-[3px] mb-1 pl-8">
+          <div className="flex gap-1 mb-1 pl-8">
             {monthLabels.map((m, i) => (
-              <div key={i} className="w-3.5 text-[11px] leading-none text-on-surface-variant flex-shrink-0 capitalize whitespace-nowrap">
+              <div key={i} className="w-3.5 text-xs text-on-surface-variant flex-shrink-0 capitalize whitespace-nowrap">
                 {m}
               </div>
             ))}
           </div>
-          <div className="flex gap-[3px]">
-            <div className="flex flex-col gap-[3px] w-8 flex-shrink-0">
+          <div className="flex gap-1">
+            <div className="flex flex-col gap-1 w-8 flex-shrink-0">
               {DAY_ROWS.map((label, i) => (
-                <div key={label} className="h-3.5 text-[11px] leading-none text-on-surface-variant flex items-center">
+                <div key={label} className="h-3.5 text-xs text-on-surface-variant flex items-center">
                   {DAY_ROWS_VISIBLE.has(i) ? label : ''}
                 </div>
               ))}
             </div>
             {columns.map((week, wi) => (
-              <div key={wi} className="flex flex-col gap-[3px] flex-shrink-0">
+              <div key={wi} className="flex flex-col gap-1 flex-shrink-0">
                 {week.map((dateStr, di) => {
                   if (!dateStr) return <div key={di} className="h-3.5 w-3.5" />
                   const estado = estadoDoItem(diaPorData.get(dateStr), itemText)
@@ -181,7 +181,7 @@ export const ChecklistHeatmap: React.FC<ChecklistHeatmapProps> = ({ history, ite
         </div>
       </div>
       {showLegend && (
-        <div className="mt-3">
+        <div className="mt-4">
           <HeatmapLegend />
         </div>
       )}

@@ -39,11 +39,11 @@ const FiltroPeriodoGastos: React.FC<Props> = ({ hoje, mes, onAplicar, onCancelar
     <form
       onSubmit={aplicar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4"
+      className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4"
       aria-label="Filtrar gastos por período"
     >
       <div>
-        <h2 className="text-base font-semibold text-on-surface">Filtrar por período</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Filtrar por período</h2>
         <p className="text-xs text-on-surface-variant">Escolha o primeiro e o último dia; pode atravessar meses.</p>
       </div>
 
@@ -53,14 +53,14 @@ const FiltroPeriodoGastos: React.FC<Props> = ({ hoje, mes, onAplicar, onCancelar
             key={a.rotulo}
             type="button"
             onClick={() => onAplicar({ inicio: a.inicio, fim: a.fim })}
-            className="min-h-[44px] px-3.5 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-primary hover:bg-primary/15 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-primary hover:bg-primary/15 transition-colors cursor-pointer"
           >
             {a.rotulo}
           </button>
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor="periodo-inicio">De</label>
           <input

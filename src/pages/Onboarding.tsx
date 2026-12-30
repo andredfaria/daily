@@ -96,8 +96,8 @@ const Onboarding: React.FC = () => {
     <main className="min-h-dvh flex items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-sm">
         <header className="text-center mb-6">
-          <span className="material-symbols-outlined text-4xl text-primary" aria-hidden="true">event_repeat</span>
-          <h1 className="mt-2 text-2xl font-semibold text-on-surface">Bem-vindo ao Rotina</h1>
+          <span className="material-symbols-outlined text-icone-xl text-primary" aria-hidden="true">event_repeat</span>
+          <h1 className="mt-2 text-3xl tracking-tight font-semibold text-on-surface">Bem-vindo ao Rotina</h1>
           <p className="mt-1 text-sm text-on-surface-variant">Passo {passo + 1} de {PASSOS.length}: {PASSOS[passo]}</p>
           <div className="mt-4 flex justify-center gap-2" aria-hidden="true">
             {PASSOS.map((p, i) => (
@@ -107,7 +107,7 @@ const Onboarding: React.FC = () => {
         </header>
 
         <section className="rounded-3xl bg-surface-container p-6" aria-label={PASSOS[passo]}>
-          {erro && <p role="alert" className="mb-4 rounded-xl bg-error/15 px-3 py-2.5 text-sm text-error">{erro}</p>}
+          {erro && <p role="alert" className="mb-4 rounded-xl bg-error/15 px-4 py-2 text-sm text-error">{erro}</p>}
 
           {passo === 0 ? (
             <div className="space-y-4">
@@ -122,7 +122,7 @@ const Onboarding: React.FC = () => {
                 disabled={testando || conectado === false}
                 className="btn-ghost min-h-[44px] w-full justify-center border border-outline-variant/50 disabled:opacity-50"
               >
-                <span className="material-symbols-outlined text-lg" aria-hidden="true">send</span>
+                <span className="material-symbols-outlined text-icone-md" aria-hidden="true">send</span>
                 {testando ? 'Enviando...' : 'Mandar mensagem de teste'}
               </button>
               {conectado === false && (
@@ -139,7 +139,7 @@ const Onboarding: React.FC = () => {
                 <label htmlFor="onb-nome" className="label">Nome</label>
                 <input id="onb-nome" type="text" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Aluguel" className="input-field" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <NumberField label="Valor" mode="currency" min={0} prefix="R$" placeholder="0,00" value={valor} onChange={setValor} />
                 <NumberField label="Vence dia" mode="integer" min={1} max={31} placeholder="10" value={dia} onChange={setDia} />
               </div>
@@ -151,7 +151,7 @@ const Onboarding: React.FC = () => {
           )}
         </section>
 
-        <button onClick={concluir} disabled={salvando} className="btn-ghost min-h-[44px] w-full justify-center mt-3 disabled:opacity-50">
+        <button onClick={concluir} disabled={salvando} className="btn-ghost min-h-[44px] w-full justify-center mt-4 disabled:opacity-50">
           {passo === 0 ? 'Pular as boas-vindas' : 'Fazer isso depois'}
         </button>
       </div>

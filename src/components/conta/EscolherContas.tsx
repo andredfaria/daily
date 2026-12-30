@@ -47,7 +47,7 @@ const EscolherContas: React.FC<{ onFechar: () => void }> = ({ onFechar }) => {
       ) : (
         <ul className="divide-y divide-outline-variant/30">
           {contas.map((c) => (
-            <li key={c.id} className="py-1.5">
+            <li key={c.id} className="py-1">
               <Interruptor
                 rotulo={c.name}
                 descricao={`${formatBRL(Number(c.amount))} · ${getRecurrenceShortLabel(c.recurrence_type)}`}

@@ -18,7 +18,7 @@ const BotaoIcone: React.FC<Props> = ({ icone, rotulo, perigo = false, className 
     } ${className}`}
     {...resto}
   >
-    <span className="material-symbols-outlined text-xl" aria-hidden="true">{icone}</span>
+    <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{icone}</span>
   </button>
 )
 

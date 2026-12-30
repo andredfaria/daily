@@ -26,8 +26,8 @@ export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias 
 
   if (fatias.length === 0) {
     return (
-      <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-        <h2 className="text-base font-semibold text-on-surface mb-2">Alocação por tipo</h2>
+      <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+        <h2 className="text-xl font-semibold text-on-surface mb-2">Alocação por tipo</h2>
         <p className="text-sm text-on-surface-variant">Nenhuma posição com cotação para alocar.</p>
       </div>
     )
@@ -40,10 +40,10 @@ export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias 
   const resumo = fatias.map((f) => `${rotuloTipo(f.kind)} ${pct(f.pct)}`).join(', ')
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h2 className="text-base font-semibold text-on-surface mb-4">Alocação por tipo</h2>
+    <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface mb-4">Alocação por tipo</h2>
 
-      <div className="relative w-full max-w-[200px] mx-auto aspect-square mb-5">
+      <div className="relative w-full max-w-[200px] mx-auto aspect-square mb-6">
         <div role="img" aria-label={`Alocação por tipo: ${resumo}.`} className="w-full h-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -75,10 +75,10 @@ export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias 
         {/* Leitura central: o miolo do donut carrega o total, ou a fatia em
             foco. Substitui o tooltip, que só existia no hover do desktop. */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-6 text-center">
-          <span className="text-[11px] uppercase tracking-wide text-on-surface-variant">
+          <span className="text-xs uppercase tracking-wide text-on-surface-variant">
             {emFoco ? rotuloTipo(emFoco.kind) : 'Total'}
           </span>
-          <span className="text-base font-bold text-on-surface tabular-nums leading-tight">
+          <span className="text-base font-semibold text-on-surface tabular-nums">
             {formatBRL(emFoco ? emFoco.valor : total)}
           </span>
           {emFoco && (
@@ -114,7 +114,7 @@ export const AlocacaoPorTipo: React.FC<{ fatias: FatiaAlocacao[] }> = ({ fatias 
                   <span className="text-sm text-on-surface flex-1 truncate">{rotuloTipo(f.kind)}</span>
                   <span className="text-sm font-semibold text-on-surface tabular-nums">{pct(f.pct)}</span>
                 </div>
-                <div className="flex items-center gap-2 mt-1.5 pl-[18px]">
+                <div className="flex items-center gap-2 mt-2 pl-[18px]">
                   {/* A barra repete a proporção sem depender da cor da fatia. */}
                   <span className="relative flex-1 h-1.5 bg-surface-container rounded-full overflow-hidden">
                     <span

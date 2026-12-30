@@ -38,7 +38,7 @@ const classeAtalho = ({ isActive }: { isActive: boolean }) =>
 const IconeAtalho: React.FC<{ icon: string; ativo: boolean }> = ({ icon, ativo }) => (
   <span
     aria-hidden="true"
-    className="material-symbols-outlined text-[22px]"
+    className="material-symbols-outlined text-icone-md"
     style={ativo ? { fontVariationSettings: "'FILL' 1" } : undefined}
   >
     {icon}
@@ -70,8 +70,8 @@ const Header: React.FC = () => {
   }, [title])
 
   return (
-    <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/30 pl-4 pr-1.5 md:px-6 h-14 md:h-16 flex items-center gap-2 md:gap-3">
-      <h1 className="flex-1 min-w-0 truncate text-sm md:text-base font-semibold text-on-surface">{title}</h1>
+    <header className="sticky top-0 z-30 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/30 pl-4 pr-2 md:px-8 h-14 md:h-16 flex items-center gap-2 md:gap-4">
+      <h1 className="flex-1 min-w-0 truncate text-xl font-semibold text-on-surface">{title}</h1>
       <nav aria-label="Atalhos" className="flex items-center shrink-0 md:-mr-2">
         {atalhos.map((item) => (
           <NavLink

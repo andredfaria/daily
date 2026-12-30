@@ -18,7 +18,7 @@
 
 @layer base {
   /* Vem do outlined.css do pacote, que deixou de ser importado. Dentro de
-     @layer base para que as utilities do Tailwind (text-lg, text-xs...)
+     @layer base para que as utilities do Tailwind (text-icone-*)
      continuem sobrescrevendo o font-size. */
   .material-symbols-outlined {
     font-family: 'Material Symbols Outlined';
@@ -53,6 +53,11 @@
     -webkit-font-feature-settings: 'liga';
     font-feature-settings: 'liga';
     font-variant-ligatures: normal;
+  }
+
+  /* Uma família só: comando e código também saem em Inter. */
+  code, kbd, samp, pre {
+    font-family: inherit;
   }
 
   body {
@@ -132,7 +137,7 @@
   }
 
   .nav-link {
-    @apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high;
+    @apply flex items-center min-h-[44px] gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high;
   }
 
   .nav-link.active {
@@ -140,15 +145,20 @@
   }
 
   .btn-primary {
-    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 bg-primary text-on-primary-fixed rounded-xl font-semibold text-sm transition-all duration-200 hover:brightness-110 active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2 bg-primary text-on-primary-fixed rounded-xl font-semibold text-sm transition-all duration-200 hover:brightness-110 active:scale-95;
+  }
+
+  /* Ação própria de um card: visível, sem disputar com o botão primário da tela. */
+  .btn-secondary {
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-primary/15 text-primary transition-all duration-200 cursor-pointer hover:bg-primary/25 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-ghost {
-    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-all duration-200 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95;
   }
 
   .btn-danger {
-    @apply flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 bg-error-container text-on-error-container hover:brightness-110 active:scale-95;
+    @apply flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm transition-all duration-200 bg-error-container text-on-error-container hover:brightness-110 active:scale-95;
   }
 
   /* Base de todo campo do app (texto, número, data, select, textarea).
@@ -157,7 +167,7 @@
      - color-scheme dark: sem ele o ícone do calendário sai preto no fundo
        escuro e a lista do select abre branca. */
   .input-field {
-    @apply w-full min-h-[48px] bg-surface-container border border-outline-variant rounded-xl px-4 py-3 text-on-surface text-base sm:text-sm placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply w-full min-h-[48px] bg-surface-container border border-outline-variant rounded-xl px-4 py-2 text-on-surface text-base sm:text-sm placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
     color-scheme: dark;
   }
 
@@ -166,11 +176,11 @@
   }
 
   .label {
-    @apply block text-xs font-medium text-on-surface-variant mb-1.5 uppercase tracking-wide;
+    @apply block text-sm font-medium text-on-surface-variant mb-2;
   }
 
   .section-card {
-    @apply glass-card rounded-2xl border border-outline-variant/50 p-6;
+    @apply glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6;
   }
 }
 

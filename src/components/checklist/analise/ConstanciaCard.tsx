@@ -23,7 +23,7 @@ const SETAS_DIRECAO: Record<'subiu' | 'desceu' | 'igual', string> = {
 const Delta: React.FC<{ atual: number; anterior: number }> = ({ atual, anterior }) => {
   const { texto, direcao } = formatarDelta(atual, anterior)
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${CORES_DIRECAO[direcao]}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-medium tabular-nums ${CORES_DIRECAO[direcao]}`}>
       <span aria-hidden="true">{SETAS_DIRECAO[direcao]}</span>
       {texto}
     </span>
@@ -36,7 +36,7 @@ const LinhaMetrica: React.FC<{
   denominador: number
   anterior: number
 }> = ({ label, valor, denominador, anterior }) => (
-  <div className="flex items-center justify-between gap-3 text-sm">
+  <div className="flex items-center justify-between gap-4 text-sm">
     <span className="text-on-surface-variant">{label}</span>
     <span className="flex items-center gap-2">
       <span className="text-on-surface font-medium tabular-nums">{valor} de {denominador}</span>
@@ -86,12 +86,12 @@ export const ConstanciaCard: React.FC<ConstanciaCardProps> = ({ constancia }) =>
     constancia.semana.atual.dias_com_poll === 0 && constancia.mes.atual.dias_com_poll === 0
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <h2 className="text-base font-semibold text-on-surface">Constância</h2>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          <span className="material-symbols-outlined text-orange-400 text-lg" aria-hidden="true">local_fire_department</span>
-          <div className="leading-tight text-right">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <div className="flex items-start justify-between gap-4 mb-4">
+        <h2 className="text-xl font-semibold text-on-surface">Constância</h2>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="material-symbols-outlined text-orange-400 text-icone-md" aria-hidden="true">local_fire_department</span>
+          <div className="text-right">
             <p className="text-sm font-semibold text-on-surface">
               {constancia.sequencia.atual} {constancia.sequencia.atual === 1 ? 'dia seguido' : 'dias seguidos'}
             </p>

@@ -47,20 +47,20 @@ const Toast: React.FC<ToastProps> = ({ type, message, acao, exiting, onClose }) 
   return (
     <div
       className={`
-        pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border
+        pointer-events-auto flex items-center gap-4 px-4 py-4 rounded-xl border
         shadow-2xl min-w-[280px] max-w-[min(24rem,calc(100vw-2rem))]
         ${c.bg} ${c.border}
         ${exiting ? 'animate-toast-out' : 'animate-toast-in'}
       `}
     >
-      <span aria-hidden="true" className={`material-symbols-outlined text-xl flex-shrink-0 ${c.icon}`}>
+      <span aria-hidden="true" className={`material-symbols-outlined text-icone-md flex-shrink-0 ${c.icon}`}>
         {icons[type]}
       </span>
       <p className="text-on-surface text-sm font-medium flex-1">{message}</p>
       {acao && (
         <button
           onClick={() => { acao.onClick(); onClose() }}
-          className="min-h-[44px] -my-2 px-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 transition-colors flex-shrink-0 cursor-pointer"
+          className="min-h-[44px] -my-2 px-4 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 transition-colors flex-shrink-0 cursor-pointer"
         >
           {acao.rotulo}
         </button>
@@ -68,9 +68,9 @@ const Toast: React.FC<ToastProps> = ({ type, message, acao, exiting, onClose }) 
       <button
         onClick={onClose}
         aria-label="Fechar aviso"
-        className="w-11 h-11 -my-2 -mr-3 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface transition-colors flex-shrink-0 cursor-pointer"
+        className="w-11 h-11 -my-2 -mr-4 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface transition-colors flex-shrink-0 cursor-pointer"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-icone-md">close</span>
       </button>
     </div>
   )

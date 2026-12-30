@@ -53,7 +53,7 @@ const FormMeta: React.FC<{
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="space-y-3 rounded-xl bg-surface-container/40 p-3"
+      className="space-y-4 rounded-xl bg-surface-container/40 p-4"
       aria-label={inicial ? `Editar meta ${inicial.name}` : 'Nova meta por período'}
     >
       <div>
@@ -68,7 +68,7 @@ const FormMeta: React.FC<{
           className="input-field"
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor={`meta-inicio-${id}`}>Início</label>
           <input
@@ -127,36 +127,36 @@ const ItemMeta: React.FC<{ meta: MetaPeriodo; hoje: string; onEditar: () => void
   }
 
   return (
-    <li className={`space-y-1.5 ${s.estado === 'encerrada' ? 'opacity-80' : ''}`}>
+    <li className={`space-y-2 ${s.estado === 'encerrada' ? 'opacity-80' : ''}`}>
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0">
-          <span className="flex items-center gap-1.5 text-sm text-on-surface">
+          <span className="flex items-center gap-2 text-sm text-on-surface">
             <span className="truncate font-medium">{meta.name}</span>
             {s.estado === 'andamento' && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-semibold uppercase">agora</span>
+              <span className="shrink-0 px-2 py-1 rounded bg-primary/15 text-primary text-xs font-semibold uppercase">agora</span>
             )}
           </span>
-          <span className="block text-[11px] text-on-surface-variant">{periodo(meta)}</span>
+          <span className="block text-xs text-on-surface-variant">{periodo(meta)}</span>
         </span>
         <span className="text-right">
           <span className={`block text-sm font-semibold tabular-nums ${s.estourou ? 'text-error' : 'text-on-surface'}`}>
             {formatBRL(meta.spent)}
           </span>
-          <span className="block text-[11px] text-on-surface-variant tabular-nums">de {formatBRL(meta.amount)}</span>
+          <span className="block text-xs text-on-surface-variant tabular-nums">de {formatBRL(meta.amount)}</span>
         </span>
         <button
           onClick={onEditar}
           className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
           aria-label={`Editar meta ${meta.name}`}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
         </button>
         <button
           onClick={onApagar}
           className="w-11 h-11 shrink-0 -ml-2 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
           aria-label={`Excluir meta ${meta.name}`}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
         </button>
       </div>
       {s.estado !== 'futura' && (
@@ -203,19 +203,19 @@ const MetasPeriodoGastos: React.FC<Props> = ({ metas, hoje, onCriar, onAtualizar
     return (
       <button
         onClick={() => setForm('nova')}
-        className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
+        className="flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-base">event</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">event</span>
         Meta para um período (viagem, feriado…)
       </button>
     )
   }
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-      <div className="flex items-start justify-between gap-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Metas por período</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Metas por período</h2>
           <p className="text-xs text-on-surface-variant">Todos os gastos entre o início e o fim, de qualquer categoria.</p>
         </div>
         {form === null && (
@@ -224,7 +224,7 @@ const MetasPeriodoGastos: React.FC<Props> = ({ metas, hoje, onCriar, onAtualizar
             className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
             aria-label="Nova meta por período"
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-base">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">add</span>
           </button>
         )}
       </div>

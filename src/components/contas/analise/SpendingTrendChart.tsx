@@ -41,10 +41,10 @@ export const SpendingTrendChart: React.FC<SpendingTrendChartProps> = ({ history,
   const nextMonth = projectionMonths[1]
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
       <div className="flex items-start justify-between mb-1 flex-wrap gap-2">
-        <h2 className="text-base font-semibold text-on-surface">Tendência de gastos</h2>
-        <span className="flex items-center gap-3 text-[11px] text-on-surface-variant">
+        <h2 className="text-xl font-semibold text-on-surface">Tendência de gastos</h2>
+        <span className="flex items-center gap-4 text-xs text-on-surface-variant">
           <span className="flex items-center gap-1"><span className="w-3 h-0.5 rounded-full bg-primary inline-block" /> Realizado</span>
           <span className="flex items-center gap-1"><span className="w-3 h-0.5 rounded-full bg-primary/50 inline-block" style={{ backgroundImage: 'repeating-linear-gradient(90deg, #c0c1ff 0 3px, transparent 3px 6px)' }} /> Projeção</span>
         </span>
@@ -73,8 +73,8 @@ export const SpendingTrendChart: React.FC<SpendingTrendChartProps> = ({ history,
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="#464554" strokeOpacity={0.3} />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#c7c4d7' }} axisLine={{ stroke: '#464554' }} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#c7c4d7' }} width={48} axisLine={false} tickLine={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#c7c4d7' }} axisLine={{ stroke: '#464554' }} tickLine={false} />
+              <YAxis tick={{ fontSize: 12, fill: '#c7c4d7' }} width={48} axisLine={false} tickLine={false} />
               <Tooltip
                 formatter={(value: any) => formatBRL(Number(value))}
                 contentStyle={{ background: '#1f1f25', border: '1px solid #464554', borderRadius: 12, fontSize: 12 }}
@@ -85,7 +85,7 @@ export const SpendingTrendChart: React.FC<SpendingTrendChartProps> = ({ history,
                   x={currentLabel}
                   stroke="#908fa0"
                   strokeDasharray="3 3"
-                  label={{ value: 'hoje', position: 'insideTopRight', fill: '#c7c4d7', fontSize: 10 }}
+                  label={{ value: 'hoje', position: 'insideTopRight', fill: '#c7c4d7', fontSize: 12 }}
                 />
               )}
               <Area

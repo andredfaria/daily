@@ -64,8 +64,8 @@ const HistoricoSemanas: React.FC<{ recentes: ResumoRecentes; meta: number }> = (
   const teto = Math.max(meta, ...semanas.map((f) => f.total)) || 1
   const alturaMeta = (meta / teto) * 100
   return (
-    <div className="pt-3 border-t border-outline-variant/30 space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
+    <div className="pt-4 border-t border-outline-variant/30 space-y-2">
+      <div className="flex items-baseline justify-between gap-4">
         <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
           Últimas {semanas.length} semanas
         </span>
@@ -84,7 +84,7 @@ const HistoricoSemanas: React.FC<{ recentes: ResumoRecentes; meta: number }> = (
           style={{ bottom: `${alturaMeta}%` }}
           aria-hidden="true"
         />
-        <ul className="relative h-full grid gap-1.5" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }}>
+        <ul className="relative h-full grid gap-2" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }}>
           {semanas.map((f) => (
             <li key={f.inicio} className="flex items-end h-full" title={`${periodo(f)}: ${formatBRL(f.total)}`}>
               <span
@@ -95,14 +95,14 @@ const HistoricoSemanas: React.FC<{ recentes: ResumoRecentes; meta: number }> = (
           ))}
         </ul>
       </div>
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }} aria-hidden="true">
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${semanas.length}, minmax(0, 1fr))` }} aria-hidden="true">
         {semanas.map((f) => (
-          <span key={f.inicio} className="text-center text-[10px] text-on-surface-variant tabular-nums">
+          <span key={f.inicio} className="max-sm:odd:invisible text-center text-xs text-on-surface-variant tabular-nums">
             {formatDate(f.inicio, 'dd/MM')}
           </span>
         ))}
       </div>
-      <p className="text-[11px] text-on-surface-variant">
+      <p className="text-xs text-on-surface-variant">
         Linha tracejada = meta de {formatBRL(meta)}. Barra clara = semana em andamento.
       </p>
     </div>
@@ -136,8 +136,8 @@ const EdicaoMetaSemanal: React.FC<{
   }
 
   return (
-    <form onSubmit={salvar} onKeyDown={(e) => e.key === 'Escape' && onCancelar()} className="space-y-3" aria-label="Editar meta semanal">
-      <div className="grid grid-cols-2 gap-3">
+    <form onSubmit={salvar} onKeyDown={(e) => e.key === 'Escape' && onCancelar()} className="space-y-4" aria-label="Editar meta semanal">
+      <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor="meta-semana-inicio">Começa</label>
           <Select id="meta-semana-inicio" value={inicio} onChange={setInicio} options={opcoes} />
@@ -174,17 +174,17 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
   }
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-      <div className="flex items-start justify-between gap-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Fins de semana</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Fins de semana</h2>
           <p className="text-xs text-on-surface-variant">
             {descricaoDias(inicioDow, fimDow)}{meta !== null ? ` · meta de ${formatBRL(meta)}` : ''}
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {!editando && meta !== null && !recentes && resumo.fechados > 0 && (
-            <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
+            <span className="px-2 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
               {resumo.dentro} de {resumo.fechados} na meta
             </span>
           )}
@@ -194,7 +194,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
               className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
               aria-label="Editar dias e meta do fim de semana"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-base">tune</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">tune</span>
             </button>
           )}
         </div>
@@ -207,7 +207,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
           {meta === null && (
             <button
               onClick={() => setEditando(true)}
-              className="min-h-[44px] -my-3 text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
+              className="min-h-[44px] -my-4 text-xs text-primary hover:text-primary/80 font-medium cursor-pointer"
             >
               Definir meta →
             </button>
@@ -216,12 +216,12 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
           {!destaque ? (
             <p className="text-sm text-on-surface-variant">Nenhum fim de semana começou neste mês ainda.</p>
           ) : (
-            <div className="space-y-2.5">
-              <div className="flex items-baseline justify-between gap-3">
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-4">
                 <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
                   {destaque.emAndamento ? 'Este fim de semana' : 'Último'} · {periodo(destaque)}
                 </span>
-                <span className={`text-lg font-semibold tabular-nums ${destaque.dentroDaMeta === false ? 'text-error' : 'text-on-surface'}`}>
+                <span className={`text-xl font-semibold tabular-nums ${destaque.dentroDaMeta === false ? 'text-error' : 'text-on-surface'}`}>
                   {formatBRL(destaque.total)}
                 </span>
               </div>
@@ -243,7 +243,7 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
                     key={d.dia}
                     className={`rounded-xl px-2 py-2 text-center ${d.futuro ? 'border border-dashed border-outline-variant/60' : 'bg-surface-container/60'}`}
                   >
-                    <span className="block text-[11px] text-on-surface-variant">{NOMES_DIA[diaDaSemana(d.dia)]} {formatDate(d.dia, 'dd')}</span>
+                    <span className="block text-xs text-on-surface-variant">{NOMES_DIA[diaDaSemana(d.dia)]} {formatDate(d.dia, 'dd')}</span>
                     <span className={`block text-xs font-semibold tabular-nums ${d.futuro ? 'text-on-surface-variant' : d.total > 0 && d.total === maiorDia ? 'text-primary' : 'text-on-surface'}`}>
                       {d.futuro ? '—' : formatBRL(d.total)}
                     </span>
@@ -256,15 +256,15 @@ const FinsDeSemanaGastos: React.FC<Props> = ({ resumo, meta, inicioDow, fimDow, 
           {meta !== null && recentes && <HistoricoSemanas recentes={recentes} meta={meta} />}
 
           {anteriores.length > 0 && (
-            <ul className="pt-3 border-t border-outline-variant/30 space-y-3" aria-label="Outros fins de semana do mês">
+            <ul className="pt-4 border-t border-outline-variant/30 space-y-4" aria-label="Outros fins de semana do mês">
               <li className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">Outros deste mês</li>
               {anteriores.map((f) => (
-                <li key={f.inicio} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="flex items-center gap-1.5 text-on-surface-variant">
+                <li key={f.inicio} className="space-y-2">
+                  <div className="flex items-center justify-between gap-4 text-sm">
+                    <span className="flex items-center gap-2 text-on-surface-variant">
                       {f.dentroDaMeta !== null && (
                         <span
-                          className={`material-symbols-outlined text-base ${f.dentroDaMeta ? 'text-tertiary' : 'text-error'}`}
+                          className={`material-symbols-outlined text-icone-sm ${f.dentroDaMeta ? 'text-tertiary' : 'text-error'}`}
                           role="img"
                           aria-label={f.dentroDaMeta ? 'dentro da meta' : 'acima da meta'}
                         >

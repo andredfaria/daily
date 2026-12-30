@@ -32,12 +32,14 @@ import MetasAgoraGastos from '../../components/contas/MetasAgoraGastos'
 import OrcamentoCategorias from '../../components/contas/OrcamentoCategorias'
 import { hojeLocal, somarMeses } from '../../utils/datas'
 import { erroDaApi } from '../../utils/erros'
+import { Destaque } from '../../components/ui/Destaque'
+import { comprasDoMes, resumoCompras } from '../../utils/compras'
 
 /** Total do mês contra o limite de gastos — separado do limite das contas. */
 const LimiteGastos: React.FC<{ total: number; limite: number | null }> = ({ total, limite }) => {
   if (limite === null) {
     return (
-      <Link to="/configuracoes" className="inline-flex items-center min-h-[44px] -my-3 text-xs text-primary hover:text-primary/80 font-medium">
+      <Link to="/configuracoes" className="inline-flex items-center min-h-[44px] -my-4 text-xs text-primary hover:text-primary/80 font-medium">
         Definir limite mensal de gastos →
       </Link>
     )
@@ -45,7 +47,7 @@ const LimiteGastos: React.FC<{ total: number; limite: number | null }> = ({ tota
   const estourou = total > limite
   const pct = limite > 0 ? Math.min(100, Math.round((total / limite) * 100)) : 100
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div
         className="h-2 rounded-full bg-surface-container overflow-hidden"
         role="progressbar"
@@ -119,10 +121,10 @@ const EdicaoGasto: React.FC<EdicaoProps> = ({ gasto, categorias, onSalvar, onCan
       <form
         onSubmit={salvar}
         onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-        className="space-y-3"
+        className="space-y-4"
         aria-label={`Editar gasto ${gasto.description}`}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <NumberField label="Valor" mode="currency" min={0} prefix="R$" value={valor} onChange={setValor} />
           <div>
             <label className="label" htmlFor={`desc-${gasto.id}`}>O que foi</label>
@@ -447,7 +449,7 @@ const Gastos: React.FC = () => {
   const emDiaADia = aba === 'dia-a-dia'
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn">
       <TabNav
         tabs={[
           { to: '/gastos/dia-a-dia', label: 'Dia a dia', icon: 'receipt_long' },
@@ -458,8 +460,8 @@ const Gastos: React.FC = () => {
 
       {/* Anotar */}
       {emDiaADia && (
-        <form onSubmit={anotar} className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <form onSubmit={anotar} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <NumberField
               label="Valor"
               required
@@ -494,16 +496,16 @@ const Gastos: React.FC = () => {
               />
             </div>
           </div>
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-on-surface-variant">
-              Também dá pelo WhatsApp: <code className="px-1.5 py-0.5 rounded bg-surface-container text-primary font-mono">/gasto 45 mercado</code>
-              <Link to="/gastos/importar" className="flex items-center gap-1 w-fit min-h-[44px] -mb-3 font-medium text-primary hover:text-primary/80">
-                <span className="material-symbols-outlined text-base" aria-hidden="true">upload_file</span>
+              Também dá pelo WhatsApp: <code className="px-2 py-1 rounded bg-surface-container text-primary">/gasto 45 mercado</code>
+              <Link to="/gastos/importar" className="flex items-center gap-1 w-fit min-h-[44px] -mb-4 font-medium text-primary hover:text-primary/80">
+                <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">upload_file</span>
                 Importar extrato do banco
               </Link>
             </p>
             <button type="submit" disabled={salvando} className="btn-primary justify-center w-full sm:w-auto">
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
               {salvando ? 'Anotando…' : 'Anotar gasto'}
             </button>
           </div>
@@ -536,13 +538,13 @@ const Gastos: React.FC = () => {
 
       {/* Período filtrado ocupa o lugar do mês no dia a dia. */}
       {emDiaADia && periodo && !escolhendoPeriodo && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-1 min-w-0">
             <button
               onClick={() => setEscolhendoPeriodo(true)}
-              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer min-w-0"
+              className="flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer min-w-0"
             >
-              <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
+              <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">date_range</span>
               <span className="truncate">{rotuloPeriodo(periodo)}</span>
               <span className="text-xs font-normal whitespace-nowrap">· {duracaoPeriodo(periodo)}</span>
               <span className="sr-only">, trocar período</span>
@@ -552,10 +554,10 @@ const Gastos: React.FC = () => {
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
               aria-label="Tirar filtro de período e voltar ao mês"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-base">close</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">close</span>
             </button>
           </div>
-          <span className="shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
+          <span className="shrink-0 px-2 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums">
             TOTAL {formatBRL(resumoDoPeriodo?.total ?? 0)}
           </span>
         </div>
@@ -568,17 +570,19 @@ const Gastos: React.FC = () => {
           {emDiaADia && !escolhendoPeriodo && (
             <button
               onClick={() => setEscolhendoPeriodo(true)}
-              className="flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high cursor-pointer"
+              className="flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-primary hover:bg-surface-container-high cursor-pointer"
               aria-label="Filtrar por período (de um dia até outro)"
             >
-              <span className="material-symbols-outlined text-base" aria-hidden="true">date_range</span>
+              <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">date_range</span>
               <span className="hidden sm:inline">Período</span>
             </button>
           )}
-          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums whitespace-nowrap">
-            <span className="max-sm:sr-only">TOTAL </span>{formatBRL(total)}
-          </span>
         </div>
+        {!loading && <Destaque
+          rotulo={emCompras ? 'Compras no mês' : 'Gastos no mês'}
+          valor={formatBRL(emCompras ? resumoCompras(comprasDoMes(gastos)).subtotal : total)}
+          className="w-full"
+        />}
       </div>}
       {emMetas && (
         <>
@@ -614,7 +618,7 @@ const Gastos: React.FC = () => {
 
       {emCompras && (
         loading ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
           </div>
         ) : (
@@ -660,9 +664,9 @@ const Gastos: React.FC = () => {
           ) : !loading && (
             <button
               onClick={() => setGerenciando(true)}
-              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
+              className="flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors cursor-pointer"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-base">tune</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">tune</span>
               Categorias
             </button>
           )}
@@ -681,40 +685,40 @@ const Gastos: React.FC = () => {
           {diaAtivo && (
             <button
               onClick={() => setDiaFiltro(null)}
-              className="flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
+              className="flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
             >
               <span className="capitalize">Só {formatDate(diaAtivo, "EEEE, dd/MM")}</span>
-              <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+              <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">close</span>
               <span className="sr-only">— mostrar o mês inteiro</span>
             </button>
           )}
 
           {/* Lista */}
           {loading ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
           ) : periodo && gastosPeriodo.length === 0 ? (
-            <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-              <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">date_range</span>
-              <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto de {rotuloPeriodo(periodo)}</h2>
-              <button onClick={() => aplicarPeriodo(null)} className="min-h-[44px] px-3 text-sm text-primary hover:text-primary/80 font-medium cursor-pointer">
+            <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">date_range</span>
+              <h2 className="text-xl font-semibold text-on-surface mb-2">Nenhum gasto de {rotuloPeriodo(periodo)}</h2>
+              <button onClick={() => aplicarPeriodo(null)} className="min-h-[44px] px-4 text-sm text-primary hover:text-primary/80 font-medium cursor-pointer">
                 Voltar ao mês
               </button>
             </div>
           ) : !periodo && gastos.length === 0 ? (
-            <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-              <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">payments</span>
-              <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h2>
+            <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">payments</span>
+              <h2 className="text-xl font-semibold text-on-surface mb-2">Nenhum gasto neste mês</h2>
               <p className="text-sm text-on-surface-variant">
-                Anote acima ou mande <code className="font-mono text-primary">/gasto 45 mercado</code> no WhatsApp.
+                Anote acima ou mande <code className="text-primary">/gasto 45 mercado</code> no WhatsApp.
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {porDia(visiveis).map(({ dia: d, itens }) => (
                 <section key={d}>
-                  <h2 className="flex items-baseline justify-between gap-3 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-1.5">
+                  <h2 className="flex items-baseline justify-between gap-4 text-xs font-semibold text-on-surface-variant uppercase tracking-wide mb-2 pr-2">
                     <span>{formatDate(d, "EEEE, dd/MM")}</span>
                     <span className="normal-case tabular-nums">{formatBRL(itens.reduce((s, g) => s + g.amount, 0))}</span>
                   </h2>
@@ -728,17 +732,17 @@ const Gastos: React.FC = () => {
                         onCancelar={() => setEditando(null)}
                       />
                     ) : (
-                      <li key={g.id} className="flex items-center gap-3 pl-3 pr-1.5 py-1.5">
+                      <li key={g.id} className="flex items-center gap-4 pl-4 pr-2 py-1">
                         <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                          <span aria-hidden="true" className="material-symbols-outlined text-lg">{infoCategoria(g.category, categorias).icone}</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{infoCategoria(g.category, categorias).icone}</span>
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm text-on-surface truncate">{g.description}</span>
-                          <span className="flex items-center gap-1 whitespace-nowrap text-[11px] text-on-surface-variant">
+                          <span className="flex items-center gap-1 whitespace-nowrap text-xs text-on-surface-variant">
                             {infoCategoria(g.category, categorias).nome}
                             {g.kind === 'purchase' && (
                               <span
-                                className="material-symbols-outlined text-base"
+                                className="material-symbols-outlined text-icone-sm"
                                 title="Compra (aba Compras)"
                                 aria-label="compra"
                                 role="img"
@@ -748,7 +752,7 @@ const Gastos: React.FC = () => {
                             )}
                             {g.source === 'whatsapp' && (
                               <span
-                                className="material-symbols-outlined text-base"
+                                className="material-symbols-outlined text-icone-sm"
                                 title="Anotado pelo WhatsApp"
                                 aria-label="anotado pelo WhatsApp"
                                 role="img"
@@ -758,7 +762,7 @@ const Gastos: React.FC = () => {
                             )}
                             {g.source === 'atalho' && (
                               <span
-                                className="material-symbols-outlined text-base"
+                                className="material-symbols-outlined text-icone-sm"
                                 title="Anotado pelo atalho do iPhone"
                                 aria-label="anotado pelo atalho do iPhone"
                                 role="img"
@@ -768,7 +772,7 @@ const Gastos: React.FC = () => {
                             )}
                             {g.source === 'importacao' && (
                               <span
-                                className="material-symbols-outlined text-base"
+                                className="material-symbols-outlined text-icone-sm"
                                 title="Importado do extrato"
                                 aria-label="importado do extrato"
                                 role="img"
@@ -784,14 +788,14 @@ const Gastos: React.FC = () => {
                           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
                           aria-label={`Editar gasto ${g.description}`}
                         >
-                          <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
                         </button>
                         <button
                           onClick={() => apagar(g)}
                           className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
                           aria-label={`Excluir gasto ${g.description}`}
                         >
-                          <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
                         </button>
                       </li>
                     ))}

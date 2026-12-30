@@ -29,14 +29,14 @@ const AdminMensagens: React.FC = () => {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6 md:space-y-8">
       <div className="flex gap-2 overflow-x-auto no-scrollbar items-center">
         {TIPOS.map((t) => (
           <button
             key={t.valor}
             onClick={() => mudar('tipo', t.valor === TIPOS[0].valor ? null : t.valor)}
             className={`flex-shrink-0 min-h-[44px] px-4 rounded-full text-sm font-medium ${
-              tipo === t.valor ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant'
+              tipo === t.valor ? 'bg-primary/15 text-primary' : 'bg-surface-container text-on-surface-variant'
             }`}
           >
             {t.rotulo}
@@ -46,17 +46,17 @@ const AdminMensagens: React.FC = () => {
           role="switch"
           aria-checked={soFalhas}
           onClick={() => mudar('falhas', soFalhas ? null : '1')}
-          className={`flex-shrink-0 min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center gap-1.5 ${
+          className={`flex-shrink-0 min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center gap-2 ${
             soFalhas ? 'bg-error text-on-error' : 'bg-surface-container text-on-surface-variant'
           }`}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">error</span>Só falhas
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">error</span>Só falhas
         </button>
         <select
           aria-label="Filtrar por usuário"
           value={usuario}
           onChange={(e) => mudar('usuario', e.target.value || null)}
-          className="flex-shrink-0 min-h-[44px] px-3 rounded-full bg-surface-container text-sm text-on-surface-variant"
+          className="flex-shrink-0 min-h-[44px] px-4 rounded-full bg-surface-container text-sm text-on-surface-variant"
         >
           <option value="">Todos os usuários</option>
           {usuarios.map((u) => (

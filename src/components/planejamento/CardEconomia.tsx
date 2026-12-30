@@ -52,10 +52,10 @@ const CardEconomia: React.FC<Props> = ({ meta, onDepositar, onApagarDeposito, on
   const depositos = todos ? meta.depositos : meta.depositos.slice(0, VISIVEIS)
 
   return (
-    <article className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4" aria-label={`Meta ${meta.name}`}>
-      <div className="flex items-start gap-3">
+    <article className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4" aria-label={`Meta ${meta.name}`}>
+      <div className="flex items-start gap-4">
         <span className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${meta.concluida ? 'bg-tertiary/15 text-tertiary' : 'bg-primary/15 text-primary'}`}>
-          <span className="material-symbols-outlined text-xl" aria-hidden="true">{meta.concluida ? 'check_circle' : meta.icon}</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{meta.concluida ? 'check_circle' : meta.icon}</span>
         </span>
         <div className="flex-1 min-w-0">
           <h2 className="text-base font-semibold text-on-surface truncate">{meta.name}</h2>
@@ -67,9 +67,9 @@ const CardEconomia: React.FC<Props> = ({ meta, onDepositar, onApagarDeposito, on
         </span>
       </div>
 
-      <div className="space-y-1.5">
-        <p className="flex items-baseline justify-between gap-3 tabular-nums">
-          <span><span className="text-2xl font-bold text-on-surface">{formatBRL(meta.guardado)}</span>
+      <div className="space-y-2">
+        <p className="flex items-baseline justify-between gap-4 tabular-nums">
+          <span><span className="text-base font-semibold text-on-surface">{formatBRL(meta.guardado)}</span>
             <span className="text-xs text-on-surface-variant"> de {formatBRL(meta.target_amount)}</span></span>
           <span className="text-sm font-semibold text-on-surface-variant">{meta.pct}%</span>
         </p>
@@ -80,10 +80,10 @@ const CardEconomia: React.FC<Props> = ({ meta, onDepositar, onApagarDeposito, on
         <form
           onSubmit={lancar}
           onKeyDown={(e) => e.key === 'Escape' && setLancando(null)}
-          className="space-y-3 rounded-xl bg-surface-container/40 p-3"
+          className="space-y-4 rounded-xl bg-surface-container/40 p-4"
           aria-label={lancando === 'guardar' ? 'Guardar dinheiro' : 'Retirar dinheiro'}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <NumberField
               label={lancando === 'guardar' ? 'Quanto guardou' : 'Quanto retirou'}
               mode="currency" min={0} prefix="R$" placeholder="0,00" value={valor} onChange={setValor} autoFocus
@@ -108,17 +108,17 @@ const CardEconomia: React.FC<Props> = ({ meta, onDepositar, onApagarDeposito, on
       ) : (
         <div className="flex flex-wrap gap-2">
           <button onClick={() => abrir('guardar')} className="btn-ghost min-h-[44px] bg-primary/10 text-primary">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Guardar
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Guardar
           </button>
           {meta.guardado > 0 && (
             <button onClick={() => abrir('retirar')} className="btn-ghost min-h-[44px]">
-              <span className="material-symbols-outlined text-lg" aria-hidden="true">remove</span>Retirar
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">remove</span>Retirar
             </button>
           )}
           {meta.depositos.length > 0 && (
             <button onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className="btn-ghost min-h-[44px] ml-auto">
               Lançamentos
-              <span className={`material-symbols-outlined text-lg transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+              <span className={`material-symbols-outlined text-icone-md transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
             </button>
           )}
         </div>
@@ -131,7 +131,7 @@ const CardEconomia: React.FC<Props> = ({ meta, onDepositar, onApagarDeposito, on
               <li key={d.id} className="flex items-center gap-2 text-sm">
                 <span className="flex-1 min-w-0">
                   <span className="text-on-surface tabular-nums">{formatDate(d.deposited_on, 'dd/MM/yy')}</span>
-                  {d.note && <span className="block text-[11px] text-on-surface-variant truncate">{d.note}</span>}
+                  {d.note && <span className="block text-xs text-on-surface-variant truncate">{d.note}</span>}
                 </span>
                 <span className={`font-semibold tabular-nums ${d.amount < 0 ? 'text-error' : 'text-on-surface'}`}>
                   {d.amount < 0 ? '−' : '+'}{formatBRL(Math.abs(d.amount))}

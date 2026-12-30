@@ -56,12 +56,12 @@ const Lembretes: React.FC = () => {
 
   const novo = (
     <button onClick={() => setForm('novo')} className="btn-primary min-h-[44px]">
-      <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Novo lembrete
+      <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Novo lembrete
     </button>
   )
 
   const linha = (l: LembreteLivre) => form === l.id ? (
-    <li key={l.id} className="py-3">
+    <li key={l.id} className="py-4">
       <FormLembrete
         inicial={l}
         onSalvar={(d) => gravar(() => lembretesApi.editar(l.id, d), l.ativo ? 'Lembrete atualizado!' : 'Lembrete marcado de novo!', 'Erro ao salvar o lembrete.')}
@@ -71,7 +71,7 @@ const Lembretes: React.FC = () => {
   ) : (
     <li key={l.id} className="flex items-center gap-2 py-2">
       <span
-        className={`material-symbols-outlined text-xl shrink-0 mr-1 ${l.falhou ? 'text-error' : l.ativo ? 'text-primary' : 'text-on-surface-variant'}`}
+        className={`material-symbols-outlined text-icone-md shrink-0 mr-1 ${l.falhou ? 'text-error' : l.ativo ? 'text-primary' : 'text-on-surface-variant'}`}
         aria-hidden="true"
       >
         {l.falhou ? 'error' : !l.ativo ? 'done' : l.rotulo ? 'event_repeat' : 'alarm'}
@@ -94,9 +94,9 @@ const Lembretes: React.FC = () => {
   const vazio = lista.proximos.length === 0
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-6 md:space-y-8 max-w-3xl">
       {!vazio && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-on-surface-variant">
             <span className="text-on-surface font-semibold tabular-nums">{lista.proximos.length}</span>{' '}
             {lista.proximos.length === 1 ? 'marcado' : 'marcados'}
@@ -120,7 +120,7 @@ const Lembretes: React.FC = () => {
       )}
 
       {!vazio && (
-        <section className="glass-card rounded-2xl border border-outline-variant/50 px-5 py-3" aria-label="Próximos lembretes">
+        <section className="glass-card rounded-2xl border border-outline-variant/50 px-6 py-4" aria-label="Próximos lembretes">
           <ul className="divide-y divide-outline-variant/30">{lista.proximos.map(linha)}</ul>
         </section>
       )}
@@ -131,8 +131,8 @@ const Lembretes: React.FC = () => {
 
       {lista.enviados.length > 0 && (
         <section aria-labelledby="lembretes-enviados">
-          <h2 id="lembretes-enviados" className="text-sm font-semibold text-on-surface mb-2">Já saíram</h2>
-          <ul className="glass-card rounded-2xl border border-outline-variant/50 px-5 py-3 divide-y divide-outline-variant/30">{lista.enviados.map(linha)}</ul>
+          <h2 id="lembretes-enviados" className="text-xl font-semibold text-on-surface mb-2">Já saíram</h2>
+          <ul className="glass-card rounded-2xl border border-outline-variant/50 px-6 py-4 divide-y divide-outline-variant/30">{lista.enviados.map(linha)}</ul>
         </section>
       )}
     </div>

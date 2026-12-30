@@ -24,12 +24,12 @@ const LinhaConta: React.FC<{ conta: ContaDoMes }> = ({ conta }) => {
       ? `Venceu ${formatDate(conta.due_date, 'dd/MM')}`
       : `Vence ${formatDate(conta.due_date, 'dd/MM')}`
   return (
-    <li className="flex items-center gap-3">
+    <li className="flex items-center gap-4">
       <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center flex-shrink-0">
-        <span aria-hidden="true" className="material-symbols-outlined text-lg">{info.icone}</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{info.icone}</span>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="flex items-center gap-1.5 text-sm font-medium text-on-surface">
+        <p className="flex items-center gap-2 text-sm font-medium text-on-surface">
           <span className="truncate">{conta.bill_name}</span>
           {conta.variacao && <VariacaoSelo variacao={conta.variacao} />}
         </p>
@@ -37,9 +37,9 @@ const LinhaConta: React.FC<{ conta: ContaDoMes }> = ({ conta }) => {
           {info.nome} · {detalhe}
         </p>
       </div>
-      <span className="text-sm font-bold text-on-surface text-right flex-shrink-0 tabular-nums">
+      <span className="text-sm font-semibold text-on-surface text-right flex-shrink-0 tabular-nums">
         {formatBRL(conta.amount)}
-        {conta.estimado && <span className="block text-[10px] font-normal text-on-surface-variant">estimado</span>}
+        {conta.estimado && <span className="block text-xs font-normal text-on-surface-variant">estimado</span>}
       </span>
     </li>
   )
@@ -74,60 +74,58 @@ const ContasHistorico: React.FC = () => {
   const maiorMes = Math.max(...historico.map((h) => h.pago + h.aberto), 0)
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-center">
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex -ml-2">
         <SeletorMes mes={mes} onChange={setMes} ate={somarMeses(mesAtual, MESES_A_FRENTE)} />
       </div>
 
       {erro ? (
-        <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
+        <div className="glass-card rounded-2xl border border-error/30 p-4 md:p-6 flex items-center gap-4">
           <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
           <p className="text-sm text-on-surface flex-1">Não foi possível carregar o mês.</p>
           <button onClick={() => carregarMes(mes)} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
         </div>
       ) : loading || !fechamento ? (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           {Array.from({ length: 3 }).map((_, i) => <SkeletonStatCard key={i} />)}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-4">
+            <StatCard
+              destaque
+              icon="pending" label="Falta pagar" value={formatBRL(fechamento.aberto)}
+              sub={`${fechamento.qtdAbertas} ${fechamento.qtdAbertas === 1 ? 'conta' : 'contas'}`}
+            />
             <StatCard
               icon="task_alt" label="Pago" value={formatBRL(fechamento.pago)}
               sub={`${fechamento.qtdPagas} ${fechamento.qtdPagas === 1 ? 'conta' : 'contas'}`}
-              iconColor="text-tertiary" iconBg="bg-tertiary/15"
             />
             <StatCard
-              icon="pending" label="Falta pagar" value={formatBRL(fechamento.aberto)}
-              sub={`${fechamento.qtdAbertas} ${fechamento.qtdAbertas === 1 ? 'conta' : 'contas'}`}
-              iconColor="text-primary" iconBg="bg-primary/15"
-            />
-            <StatCard
+              alerta={fechamento.qtdAtrasadas > 0}
               icon="warning" label="Atrasado" value={formatBRL(fechamento.atrasado)}
               sub={`${fechamento.qtdAtrasadas} ${fechamento.qtdAtrasadas === 1 ? 'conta' : 'contas'}`}
-              iconColor={fechamento.qtdAtrasadas > 0 ? 'text-error' : 'text-on-surface-variant'}
-              iconBg={fechamento.qtdAtrasadas > 0 ? 'bg-error/15' : 'bg-surface-container-high'}
             />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-              <h2 className="text-base font-semibold text-on-surface mb-4">Falta pagar</h2>
+            <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+              <h2 className="text-xl font-semibold text-on-surface mb-4">Falta pagar</h2>
               {faltaPagar.length === 0 ? (
                 <p className="text-sm text-on-surface-variant">
                   {pagas.length > 0 ? 'Tudo pago neste mês.' : 'Nenhuma conta neste mês.'}
                 </p>
               ) : (
-                <ul className="space-y-3">{faltaPagar.map((c) => <LinhaConta key={c.id} conta={c} />)}</ul>
+                <ul className="space-y-4">{faltaPagar.map((c) => <LinhaConta key={c.id} conta={c} />)}</ul>
               )}
             </section>
 
-            <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-              <h2 className="text-base font-semibold text-on-surface mb-4">Pago</h2>
+            <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+              <h2 className="text-xl font-semibold text-on-surface mb-4">Pago</h2>
               {pagas.length === 0 ? (
                 <p className="text-sm text-on-surface-variant">Nenhuma conta paga neste mês.</p>
               ) : (
-                <ul className="space-y-3">{pagas.map((c) => <LinhaConta key={c.id} conta={c} />)}</ul>
+                <ul className="space-y-4">{pagas.map((c) => <LinhaConta key={c.id} conta={c} />)}</ul>
               )}
             </section>
           </div>
@@ -135,8 +133,8 @@ const ContasHistorico: React.FC = () => {
       )}
 
       {historico.length > 0 && (
-        <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-          <h2 className="text-base font-semibold text-on-surface mb-4">Mês a mês</h2>
+        <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+          <h2 className="text-xl font-semibold text-on-surface mb-4">Mês a mês</h2>
           <ul className="space-y-1">
             {[...historico].reverse().map((h) => {
               const total = h.pago + h.aberto
@@ -146,7 +144,7 @@ const ContasHistorico: React.FC = () => {
                 <li key={h.mes}>
                   <button
                     onClick={() => setMes(h.mes)}
-                    className={`w-full min-h-[44px] px-2 py-1.5 rounded-lg text-left space-y-1 cursor-pointer transition-colors ${
+                    className={`w-full min-h-[44px] px-2 py-1 rounded-lg text-left space-y-1 cursor-pointer transition-colors ${
                       h.mes === mes ? 'bg-primary/10' : 'hover:bg-surface-container-high'
                     }`}
                   >

@@ -291,17 +291,17 @@ const Configuracoes: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn">
       {wahaStatus === 'disconnected' && (
         <WhatsappDesconectadoAviso sessao={sessao} reconectando={reconnecting} onReconectar={handleReconnect} />
       )}
       {user && !user.is_active && (
-        <div className="rounded-2xl border border-error/30 bg-error/10 p-5 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-start gap-3">
+        <div className="rounded-2xl border border-error/30 bg-error/10 p-6 flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-start gap-4">
             <span className="material-symbols-outlined text-error" aria-hidden="true">pause_circle</span>
             <div>
               <p className="text-sm font-semibold text-on-surface">Seus lembretes por WhatsApp estão pausados</p>
-              <p className="text-xs text-on-surface-variant mt-0.5">
+              <p className="text-xs text-on-surface-variant mt-1">
                 Enquanto estiver pausado você não recebe lembretes de contas nem enquetes de checklist. Reative quando quiser voltar a receber.
               </p>
             </div>
@@ -315,26 +315,26 @@ const Configuracoes: React.FC = () => {
           </button>
         </div>
       )}
-      <div className="columns-1 lg:columns-2 gap-5">
+      <div className="columns-1 lg:columns-2 gap-6">
         <div className="contents">
 
           {/* Profile Card */}
-          <div className="section-card mb-5 break-inside-avoid">
-            <div className="flex items-center justify-between mb-5">
+          <div className="section-card mb-6 break-inside-avoid">
+            <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary" aria-hidden="true">person</span>
-                <h2 className="text-base font-semibold text-on-surface">Perfil</h2>
+                <h2 className="text-xl font-semibold text-on-surface">Perfil</h2>
               </div>
               {!editingProfile && (
                 <button onClick={() => setEditingProfile(true)} className="btn-ghost text-xs">
-                  <span className="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+                  <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">edit</span>
                   Editar Perfil
                 </button>
               )}
             </div>
 
             {loadingUser ? (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="h-12 shimmer-bg rounded-xl" />
                 ))}
@@ -352,10 +352,10 @@ const Configuracoes: React.FC = () => {
                     className="input-field"
                   />
                 </div>
-                <div className="flex gap-3">
+                <div className="flex gap-4">
                   <button onClick={handleSaveProfile} disabled={savingProfile} className="btn-primary">
                     {savingProfile && (
-                      <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
+                      <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     )}
                     Salvar
                   </button>
@@ -376,7 +376,7 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* WhatsApp Profile Card */}
-          <div className="mb-5 break-inside-avoid">
+          <div className="mb-6 break-inside-avoid">
             <WhatsAppProfileCard
               profile={wahaProfile}
               whatsappNumber={user?.whatsapp_number ?? null}
@@ -387,10 +387,10 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* Summary & Budget Card */}
-          <div className="section-card mb-5 break-inside-avoid">
-            <div className="flex items-center gap-2 mb-5">
+          <div className="section-card mb-6 break-inside-avoid">
+            <div className="flex items-center gap-2 mb-6">
               <span className="material-symbols-outlined text-primary" aria-hidden="true">bar_chart</span>
-              <h2 className="text-base font-semibold text-on-surface">Resumo e orçamento</h2>
+              <h2 className="text-xl font-semibold text-on-surface">Resumo e orçamento</h2>
             </div>
 
             <div className="space-y-4">
@@ -421,7 +421,7 @@ const Configuracoes: React.FC = () => {
               )}
 
               <div className="pt-2 border-t border-outline-variant/30">
-                <p className="text-xs text-on-surface-variant mb-3">
+                <p className="text-xs text-on-surface-variant mb-4">
                   Você recebe um alerta no WhatsApp quando os gastos do mês chegarem a 80% do limite e quando passarem dele. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
                 </p>
                 <NumberField
@@ -458,12 +458,12 @@ const Configuracoes: React.FC = () => {
               <button
                 onClick={handleSaveSummaryBudget}
                 disabled={savingSummary}
-                className="btn-primary w-full justify-center mt-2"
+                className="btn-secondary min-h-[44px] w-full justify-center mt-2"
               >
                 {savingSummary ? (
-                  <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">save</span>
+                  <span className="material-symbols-outlined text-icone-md" aria-hidden="true">save</span>
                 )}
                 Salvar
               </button>
@@ -471,10 +471,10 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* Notifications Card */}
-          <div className="section-card mb-5 break-inside-avoid">
-            <div className="flex items-center gap-2 mb-5">
+          <div className="section-card mb-6 break-inside-avoid">
+            <div className="flex items-center gap-2 mb-6">
               <span className="material-symbols-outlined text-primary" aria-hidden="true">notifications</span>
-              <h2 className="text-base font-semibold text-on-surface">Notificações</h2>
+              <h2 className="text-xl font-semibold text-on-surface">Notificações</h2>
             </div>
 
             <div className="space-y-4">
@@ -491,10 +491,10 @@ const Configuracoes: React.FC = () => {
                 onChange={(v) => setNotifSettings((prev) => ({ ...prev, asset_alerts_enabled: v }))}
               />
 
-              <div className="pt-2 border-t border-outline-variant/30 space-y-3">
+              <div className="pt-2 border-t border-outline-variant/30 space-y-4">
                 <div>
                   <label className="label">Dias de antecedência</label>
-                  <div className="flex items-center gap-3 mt-2">
+                  <div className="flex items-center gap-4 mt-2">
                     <button
                       type="button"
                       aria-label="Diminuir um dia de antecedência"
@@ -504,7 +504,7 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-base" aria-hidden="true">remove</span>
+                      <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">remove</span>
                     </button>
                     <span
                       aria-live="polite"
@@ -521,7 +521,7 @@ const Configuracoes: React.FC = () => {
                       }
                       className="w-11 h-11 rounded-lg bg-surface-container border border-outline-variant/50 flex items-center justify-center text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <span className="material-symbols-outlined text-base" aria-hidden="true">add</span>
+                      <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">add</span>
                     </button>
                     <span className="text-sm text-on-surface-variant">nas contas novas</span>
                   </div>
@@ -559,12 +559,12 @@ const Configuracoes: React.FC = () => {
               <button
                 onClick={handleSaveNotifications}
                 disabled={savingNotif}
-                className="btn-primary w-full justify-center mt-2"
+                className="btn-secondary min-h-[44px] w-full justify-center mt-2"
               >
                 {savingNotif ? (
-                  <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">save</span>
+                  <span className="material-symbols-outlined text-icone-md" aria-hidden="true">save</span>
                 )}
                 Salvar
               </button>
@@ -572,14 +572,14 @@ const Configuracoes: React.FC = () => {
           </div>
 
           {/* Test / Dispatch Card */}
-          <div className="section-card mb-5 break-inside-avoid">
+          <div className="section-card mb-6 break-inside-avoid">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary" aria-hidden="true">send</span>
-                <h2 className="text-base font-semibold text-on-surface">WhatsApp</h2>
+                <h2 className="text-xl font-semibold text-on-surface">WhatsApp</h2>
               </div>
               {/* Status WAHA */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span
                   className={`w-2 h-2 rounded-full ${
                     wahaStatus === 'connected'
@@ -604,7 +604,7 @@ const Configuracoes: React.FC = () => {
               </div>
             </div>
 
-            <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
+            <p className="text-xs text-on-surface-variant mb-4">
               Valide a integração enviando uma mensagem de teste, ou dispare manualmente as notificações agendadas para hoje.
             </p>
 
@@ -612,16 +612,16 @@ const Configuracoes: React.FC = () => {
               <button
                 onClick={handleTestMessage}
                 disabled={testingMessage}
-                className="btn-primary w-full justify-center"
+                className="btn-secondary min-h-[44px] w-full justify-center"
               >
                 {testingMessage ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-on-primary-fixed border-t-transparent rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     Enviando...
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-lg" aria-hidden="true">send</span>
+                    <span className="material-symbols-outlined text-icone-md" aria-hidden="true">send</span>
                     Mensagem de Teste
                   </>
                 )}
@@ -639,7 +639,7 @@ const Configuracoes: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined text-lg" aria-hidden="true">notifications_active</span>
+                    <span className="material-symbols-outlined text-icone-md" aria-hidden="true">notifications_active</span>
                     Disparar Notificações de Hoje
                   </>
                 )}
@@ -648,33 +648,33 @@ const Configuracoes: React.FC = () => {
 
             {testResult && (
               <div
-                className={`mt-4 p-3 rounded-xl flex items-start gap-2.5 text-sm ${
+                className={`mt-4 p-4 rounded-xl flex items-start gap-2 text-sm ${
                   testResult.success
                     ? 'bg-tertiary/10 border border-tertiary/30 text-tertiary'
                     : 'bg-error-container/30 border border-error/30 text-error'
                 }`}
               >
-                <span className="material-symbols-outlined text-base flex-shrink-0 mt-0.5" aria-hidden="true">
+                <span className="material-symbols-outlined text-icone-sm flex-shrink-0 mt-1" aria-hidden="true">
                   {testResult.success ? 'check_circle' : 'error'}
                 </span>
-                <p className="leading-relaxed">{testResult.message}</p>
+                <p className="">{testResult.message}</p>
               </div>
             )}
 
             {dispatchResult && (
-              <div className="mt-4 p-3 rounded-xl bg-surface-container border border-outline-variant/30 text-sm">
+              <div className="mt-4 p-4 rounded-xl bg-surface-container border border-outline-variant/30 text-sm">
                 <p className="text-on-surface font-medium mb-2">Resultado do disparo:</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   <span className="flex items-center gap-1 text-tertiary">
-                    <span className="material-symbols-outlined text-base" aria-hidden="true">check_circle</span>
+                    <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">check_circle</span>
                     {dispatchResult.sent} enviadas
                   </span>
                   <span className="flex items-center gap-1 text-error">
-                    <span className="material-symbols-outlined text-base" aria-hidden="true">cancel</span>
+                    <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">cancel</span>
                     {dispatchResult.failed} falhas
                   </span>
                   <span className="flex items-center gap-1 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-base" aria-hidden="true">skip_next</span>
+                    <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">skip_next</span>
                     {dispatchResult.skipped} ignoradas
                   </span>
                 </div>
@@ -685,15 +685,15 @@ const Configuracoes: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="space-y-6">
           <AssistenteCard />
           <ContasCompartilhadasCard />
           <AtalhoIphoneCard />
           <AgendaCard />
           <InstalarAppCard />
         </div>
-        <div className="space-y-5">
+        <div className="space-y-6">
           <DispositivosCard />
           <SeusDadosCard />
         </div>
@@ -703,29 +703,29 @@ const Configuracoes: React.FC = () => {
       <section className="section-card" aria-labelledby="comandos-whatsapp-titulo">
         <div className="flex items-center gap-2 mb-2">
           <span className="material-symbols-outlined text-primary" aria-hidden="true">terminal</span>
-          <h2 id="comandos-whatsapp-titulo" className="text-base font-semibold text-on-surface">Comandos no WhatsApp</h2>
+          <h2 id="comandos-whatsapp-titulo" className="text-xl font-semibold text-on-surface">Comandos no WhatsApp</h2>
         </div>
-        <p className="text-sm text-on-surface-variant mb-4 leading-relaxed">
+        <p className="text-sm text-on-surface-variant mb-4">
           Mande uma destas mensagens para o número do Rotina e receba a resposta na hora.
         </p>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
           {COMANDOS_WHATSAPP.map((c) => (
-            <div key={c.comando} className="min-w-0 flex items-start gap-3 rounded-xl border border-outline-variant/30 bg-surface-container/50 p-3">
-              <code className="shrink-0 px-2 py-0.5 rounded-md bg-surface-container text-primary font-mono text-xs">
+            <div key={c.comando} className="min-w-0 flex items-start gap-4 rounded-xl border border-outline-variant/30 bg-surface-container/50 p-4">
+              <code className="shrink-0 px-2 py-1 rounded-md bg-surface-container text-primary text-xs">
                 {c.comando}
               </code>
-              <span className="min-w-0 text-sm text-on-surface-variant leading-relaxed">{c.descricao}</span>
+              <span className="min-w-0 text-sm text-on-surface-variant">{c.descricao}</span>
             </div>
           ))}
           <Link
             to="/como-usar#whatsapp"
-            className="flex min-h-[68px] items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+            className="flex min-h-[68px] items-center justify-between gap-4 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
           >
             <span className="min-w-0">
               <span className="block font-semibold">Ver exemplos e guia completo</span>
-              <span className="mt-0.5 block text-xs text-on-surface-variant">Confira respostas e detalhes de uso.</span>
+              <span className="mt-1 block text-xs text-on-surface-variant">Confira respostas e detalhes de uso.</span>
             </span>
-            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+            <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">arrow_forward</span>
           </Link>
         </div>
       </section>
@@ -737,7 +737,7 @@ const Configuracoes: React.FC = () => {
           disabled={saindo}
           className="w-full flex items-center justify-center gap-2 px-4 min-h-[48px] rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
         >
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">logout</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">logout</span>
           {saindo ? 'Saindo...' : 'Sair da conta'}
         </button>
       </div>
@@ -766,10 +766,10 @@ interface ProfileFieldProps {
 }
 
 const ProfileField: React.FC<ProfileFieldProps> = ({ icon, label, value, children }) => (
-  <div className="flex items-center gap-3 p-3 bg-surface-container rounded-xl">
-    <span className="material-symbols-outlined text-on-surface-variant text-lg" aria-hidden="true">{icon}</span>
+  <div className="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+    <span className="material-symbols-outlined text-on-surface-variant text-icone-md" aria-hidden="true">{icon}</span>
     <div className="flex-1 min-w-0">
-      <p className="text-xs text-on-surface-variant mb-0.5">{label}</p>
+      <p className="text-xs text-on-surface-variant mb-1">{label}</p>
       <p className="text-sm font-medium text-on-surface tabular-nums break-words">{value}</p>
     </div>
     {children}

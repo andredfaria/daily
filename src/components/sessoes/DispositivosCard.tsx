@@ -53,9 +53,9 @@ const DispositivosCard: React.FC = () => {
     <div className="section-card">
       <div className="flex items-center gap-2 mb-2">
         <span aria-hidden="true" className="material-symbols-outlined text-primary">devices</span>
-        <h2 className="text-base font-semibold text-on-surface">Dispositivos conectados</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Dispositivos conectados</h2>
       </div>
-      <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
+      <p className="text-xs text-on-surface-variant mb-4">
         Cada dispositivo continua conectado enquanto for usado. Depois de 90 dias sem uso, pede o código de novo.
       </p>
 
@@ -66,7 +66,7 @@ const DispositivosCard: React.FC = () => {
           {sessoes.map((s) => {
             const { nome, icone } = descreverDispositivo(s.user_agent)
             return (
-              <li key={s.id} className="flex items-center gap-3 py-2.5">
+              <li key={s.id} className="flex items-center gap-4 py-2">
                 <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">{icone}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-on-surface truncate">{nome}</p>
@@ -80,7 +80,7 @@ const DispositivosCard: React.FC = () => {
                   <button
                     onClick={() => encerrar(s.id)}
                     disabled={encerrando !== null}
-                    className="shrink-0 min-h-[44px] px-3 rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors disabled:opacity-50"
+                    className="shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors disabled:opacity-50"
                   >
                     {encerrando === s.id ? 'Saindo...' : 'Desconectar'}
                   </button>
@@ -95,9 +95,9 @@ const DispositivosCard: React.FC = () => {
         <button
           onClick={encerrarOutros}
           disabled={encerrando !== null}
-          className="btn-ghost w-full justify-center mt-3"
+          className="btn-ghost w-full justify-center mt-4"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">logout</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">logout</span>
           {encerrando === 'outros' ? 'Desconectando...' : 'Desconectar todos os outros'}
         </button>
       )}

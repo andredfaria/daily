@@ -300,7 +300,7 @@ const ChecklistsLista: React.FC = () => {
   // -------- Loading state --------
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
         {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
       </div>
     )
@@ -321,22 +321,22 @@ const ChecklistsLista: React.FC = () => {
     if (!today) {
       if (info && info.count === 0) {
         return (
-          <div className="glass-card rounded-2xl border border-warning/30 p-6 text-center">
-            <span aria-hidden="true" className="material-symbols-outlined text-3xl text-warning mb-2 block">event_busy</span>
+          <div className="glass-card rounded-2xl border border-warning/30 p-4 md:p-6 text-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-warning mb-2 block">event_busy</span>
             <p className="text-on-surface font-semibold mb-1">Hoje não haverá envio</p>
             <p className="text-sm text-on-surface-variant mb-4">
               Nenhuma meta está ativa hoje. Ajuste os dias das metas para receber o checklist.
             </p>
             <button onClick={() => openEdit(dashChecklist)} className="btn-ghost mx-auto text-sm">
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">edit_calendar</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">edit_calendar</span>
               Ajustar dias das metas
             </button>
           </div>
         )
       }
       return (
-        <div className="glass-card rounded-2xl border border-outline-variant/50 p-6 text-center">
-          <span aria-hidden="true" className="material-symbols-outlined text-3xl text-on-surface-variant mb-2 block">today</span>
+        <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 text-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-2 block">today</span>
           <p className="text-on-surface font-semibold mb-1">Nenhum envio hoje</p>
           <p className="text-sm text-on-surface-variant mb-4">
             {!info?.later.length ? (
@@ -361,7 +361,7 @@ const ChecklistsLista: React.FC = () => {
             {sendingId ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">send</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">send</span>
             )}
             Enviar Agora
           </button>
@@ -372,16 +372,16 @@ const ChecklistsLista: React.FC = () => {
     const itensHoje = today.items ?? dashChecklist.items.map((i) => i.text)
 
     return (
-      <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
+      <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-base font-semibold text-on-surface">Progresso de Hoje</h2>
+            <h2 className="text-xl font-semibold text-on-surface">Progresso de Hoje</h2>
             <p className="text-xs text-on-surface-variant">
               {dashChecklist.name} · {today.completed_count} de {today.total_count} concluídos
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-2xl font-bold text-primary tabular-nums">{Math.round(today.completion_pct)}%</span>
+          <div className="flex items-center gap-4">
+            <span className="text-3xl font-semibold tracking-tight text-on-surface tabular-nums">{Math.round(today.completion_pct)}%</span>
             <button
               onClick={() => handleSendNow(dashChecklist, true)}
               disabled={!!sendingId}
@@ -392,14 +392,14 @@ const ChecklistsLista: React.FC = () => {
               {sendingId ? (
                 <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span aria-hidden="true" className="material-symbols-outlined text-lg">refresh</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-md">refresh</span>
               )}
             </button>
           </div>
         </div>
         <ProgressBar pct={today.completion_pct} />
         {itensHoje.length > 0 && (
-          <div className="mt-4 space-y-2.5">
+          <div className="mt-4 space-y-2">
             {itensHoje.map((texto) => (
               <LinhaItemHoje
                 key={texto}
@@ -411,7 +411,7 @@ const ChecklistsLista: React.FC = () => {
           </div>
         )}
         {!!info?.later.length && (
-          <p className="mt-4 pt-3 border-t border-outline-variant/30 text-xs text-on-surface-variant">
+          <p className="mt-4 pt-4 border-t border-outline-variant/30 text-xs text-on-surface-variant">
             {info.later.map((g) => (
               <span key={g.hora} className="block">
                 <span className="text-on-surface tabular-nums">Às {horaCurta(g.hora)}</span> · {g.itens.join(', ')}
@@ -439,10 +439,10 @@ const ChecklistsLista: React.FC = () => {
       <div
         ref={editorRef}
         // scroll-mt compensa o header sticky, senão o topo do editor fica escondido
-        className="scroll-mt-20 md:scroll-mt-24 glass-card rounded-2xl border border-outline-variant/50 p-6 animate-fadeIn"
+        className="scroll-mt-20 md:scroll-mt-24 glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 animate-fadeIn"
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-on-surface">
+          <h2 className="text-xl font-semibold text-on-surface">
             {isEdit ? 'Editar Checklist' : 'Novo Checklist'}
           </h2>
           <span className={`text-xs font-medium ${validCount > 12 ? 'text-error' : 'text-on-surface-variant'}`}>
@@ -466,7 +466,7 @@ const ChecklistsLista: React.FC = () => {
         {/* Metas — cada uma tem a própria frequência */}
         <div className="flex items-center justify-between mb-1">
           <p className="label mb-0">Metas</p>
-          <p className="text-[11px] text-on-surface-variant">Cada meta tem a própria frequência</p>
+          <p className="text-xs text-on-surface-variant">Cada meta tem a própria frequência</p>
         </div>
         <div className="space-y-2 mb-4">
           {formItems.map((item, i) => (
@@ -488,21 +488,21 @@ const ChecklistsLista: React.FC = () => {
                   aria-label={`Remover item ${i + 1}`}
                   className="w-11 h-11 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors disabled:opacity-30"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-md">close</span>
                 </button>
               </div>
 
-              <div className="mt-2 pl-7 pr-1 space-y-2">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Frequência da meta ${i + 1}`}>
+              <div className="mt-2 pl-8 pr-1 space-y-2">
+                <div className="flex flex-wrap gap-2" role="group" aria-label={`Frequência da meta ${i + 1}`}>
                   {(Object.keys(ITEM_RECURRENCE_LABELS) as ChecklistItemRecurrenceType[]).map((tipo) => (
                     <button
                       key={tipo}
                       type="button"
                       onClick={() => mudarItem(i, { recurrence_type: tipo })}
                       aria-pressed={item.recurrence_type === tipo}
-                      className={`px-2.5 min-h-[44px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                      className={`px-2 min-h-[44px] rounded-lg text-xs font-semibold border transition-colors ${
                         item.recurrence_type === tipo
-                          ? 'bg-primary text-on-primary border-primary'
+                          ? 'bg-primary/15 text-primary border-primary'
                           : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
                       }`}
                     >
@@ -512,16 +512,16 @@ const ChecklistsLista: React.FC = () => {
                 </div>
 
                 {item.recurrence_type === 'custom' && (
-                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:max-w-sm" role="group" aria-label={`Dias da meta ${i + 1}`}>
+                  <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 sm:max-w-sm" role="group" aria-label={`Dias da meta ${i + 1}`}>
                     {DAYS_LABELS.map((label, day) => (
                       <button
                         key={day}
                         type="button"
                         onClick={() => toggleItemDay(i, day)}
                         aria-pressed={item.recurrence_days.includes(day)}
-                        className={`min-h-[44px] rounded-lg text-[11px] font-semibold border transition-colors ${
+                        className={`min-h-[44px] rounded-lg text-xs font-semibold border transition-colors ${
                           item.recurrence_days.includes(day)
-                            ? 'bg-primary text-on-primary border-primary'
+                            ? 'bg-primary/15 text-primary border-primary'
                             : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
                         }`}
                       >
@@ -567,7 +567,7 @@ const ChecklistsLista: React.FC = () => {
                 </div>
                 )}
 
-                <p className="text-[11px] text-on-surface-variant">
+                <p className="text-xs text-on-surface-variant">
                   Vale em: <strong className="text-on-surface">{rotuloEfetivoDoItem(item, configChecklist)}</strong>
                 </p>
               </div>
@@ -577,20 +577,20 @@ const ChecklistsLista: React.FC = () => {
 
         {formItems.length < 12 && (
           <button onClick={addItem} className="btn-ghost text-sm mb-4">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
             Adicionar Meta
           </button>
         )}
 
         {hasDuplicates && (
-          <p role="alert" className="text-xs text-error mb-3">Itens duplicados não são permitidos.</p>
+          <p role="alert" className="text-xs text-error mb-4">Itens duplicados não são permitidos.</p>
         )}
 
         {/* Prévia da semana: mostra o efeito dos dias no envio */}
-        <div className="mb-4 rounded-xl border border-outline-variant/40 bg-surface-container/30 p-3">
+        <div className="mb-4 rounded-xl border border-outline-variant/40 bg-surface-container/30 p-4">
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="label mb-0">Prévia da semana</p>
-            <span className="text-[11px] text-on-surface-variant">1 meta = mensagem · {MINIMO_ITENS_ENQUETE}+ = enquete</span>
+            <span className="text-xs text-on-surface-variant">1 meta = mensagem · {MINIMO_ITENS_ENQUETE}+ = enquete</span>
           </div>
           <div className="grid grid-cols-7 gap-1">
             {enviosPorDia.map((envios, dia) => {
@@ -610,20 +610,20 @@ const ChecklistsLista: React.FC = () => {
                   title={titulo}
                   className={`rounded-lg py-2 text-center border ${classe}`}
                 >
-                  <div className="text-[10px] font-semibold">{DAYS_LABELS[dia]}</div>
-                  <div className="text-sm font-bold tabular-nums">{qtd}</div>
+                  <div className="text-xs font-semibold">{DAYS_LABELS[dia]}</div>
+                  <div className="text-sm font-semibold tabular-nums">{qtd}</div>
                 </div>
               )
             })}
           </div>
           {variosHorarios && (
-            <p className="mt-2 text-[11px] text-on-surface-variant">
+            <p className="mt-2 text-xs text-on-surface-variant">
               Uma enquete por horário: <strong className="text-on-surface tabular-nums">{rotuloHorarios(itensPreenchidos, formSendTime)}</strong>.
               Em amarelo, algum horário tem 1 meta só e vai por mensagem.
             </p>
           )}
           {!variosHorarios && itensPreenchidos.length > 0 && diasComAlgumEnvio.length < 7 && (
-            <p className="mt-2 text-[11px] text-on-surface-variant">
+            <p className="mt-2 text-xs text-on-surface-variant">
               Dias em cinza não têm meta ativa. Dias em amarelo têm 1 meta e recebem mensagem em vez de enquete.
             </p>
           )}
@@ -642,7 +642,7 @@ const ChecklistsLista: React.FC = () => {
             }}
             options={Array.from({ length: 24 }).map((_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00`, icon: 'schedule' }))}
           />
-          <p className="mt-1 text-[11px] text-on-surface-variant">Vale para as metas em “Horário padrão”.</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Vale para as metas em “Horário padrão”.</p>
         </div>
 
         <div className="mb-4">
@@ -659,7 +659,7 @@ const ChecklistsLista: React.FC = () => {
               }),
             ]}
           />
-          <p className="mt-1 text-[11px] text-on-surface-variant">
+          <p className="mt-1 text-xs text-on-surface-variant">
             Uma mensagem no WhatsApp com as metas ainda não marcadas. Se tudo já estiver feito, nada é enviado.
           </p>
         </div>
@@ -673,7 +673,7 @@ const ChecklistsLista: React.FC = () => {
             onChange={setFormRecurrenceType}
             options={(Object.keys(RECURRENCE_LABELS) as ChecklistRecurrenceType[]).map((key) => ({ value: key, label: RECURRENCE_LABELS[key], icon: 'event_repeat' }))}
           />
-          <p className="mt-1 text-[11px] text-on-surface-variant">
+          <p className="mt-1 text-xs text-on-surface-variant">
             Vale para as metas que estão em “Padrão do checklist”. Metas com dias próprios podem estender para outros dias.
           </p>
         </div>
@@ -688,9 +688,9 @@ const ChecklistsLista: React.FC = () => {
                   type="button"
                   onClick={() => toggleDay(day)}
                   aria-pressed={formRecurrenceDays.includes(day)}
-                  className={`px-3 min-h-[44px] min-w-[44px] rounded-lg text-xs font-semibold border transition-colors ${
+                  className={`px-4 min-h-[44px] min-w-[44px] rounded-lg text-xs font-semibold border transition-colors ${
                     formRecurrenceDays.includes(day)
-                      ? 'bg-primary text-on-primary border-primary'
+                      ? 'bg-primary/15 text-primary border-primary'
                       : 'bg-surface-container text-on-surface-variant border-outline-variant/30 hover:border-primary/50'
                   }`}
                 >
@@ -702,7 +702,7 @@ const ChecklistsLista: React.FC = () => {
         )}
 
         {/* Actions */}
-        <div className="flex items-center gap-3 pt-4 border-t border-outline-variant/30">
+        <div className="flex items-center gap-4 pt-4 border-t border-outline-variant/30">
           <button
             onClick={handleSave}
             disabled={saving || validCount < 2 || validCount > 12 || hasDuplicates || !formName.trim()}
@@ -711,7 +711,7 @@ const ChecklistsLista: React.FC = () => {
             {saving ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">save</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">save</span>
             )}
             {isEdit ? 'Salvar Checklist' : 'Criar Checklist'}
           </button>
@@ -743,18 +743,18 @@ const ChecklistsLista: React.FC = () => {
   )
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn">
       {/* Cabeçalho no padrão de Contas e Carteira: resumo à esquerda, ação à direita */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold self-start tabular-nums">
-          {ativos} {ativos === 1 ? 'ATIVO' : 'ATIVOS'}
-          {checklists.length > ativos && ` · ${checklists.length - ativos} PAUSADO${checklists.length - ativos === 1 ? '' : 'S'}`}
-        </span>
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <p className="text-sm text-on-surface-variant tabular-nums">
+          {ativos} {ativos === 1 ? 'ativo' : 'ativos'}
+          {checklists.length > ativos && ` · ${checklists.length - ativos} pausado${checklists.length - ativos === 1 ? '' : 's'}`}
+        </p>
         <button
           onClick={() => (showForm ? setShowForm(false) : openNew())}
           className="btn-primary justify-center w-full md:w-auto min-h-[44px]"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">{showForm ? 'close' : 'add'}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">{showForm ? 'close' : 'add'}</span>
           {showForm ? 'Cancelar' : 'Novo Checklist'}
         </button>
       </div>
@@ -768,14 +768,14 @@ const ChecklistsLista: React.FC = () => {
 
       {/* Estado vazio */}
       {!showForm && checklists.length === 0 && (
-        <div className="glass-card rounded-2xl border border-outline-variant/50 p-16 text-center">
-          <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">checklist</span>
-          <h2 className="text-base font-semibold text-on-surface mb-2">Nenhum checklist criado</h2>
+        <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">checklist</span>
+          <h2 className="text-xl font-semibold text-on-surface mb-2">Nenhum checklist criado</h2>
           <p className="text-sm text-on-surface-variant mb-6">
             Crie um checklist para receber no WhatsApp e acompanhar seu progresso.
           </p>
           <button onClick={openNew} className="btn-primary mx-auto">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
             Criar Primeiro Checklist
           </button>
         </div>
@@ -790,12 +790,12 @@ const ChecklistsLista: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {checklists.map(renderChecklistCard)}
-              </div>
-
               {/* Progresso de hoje do checklist mais recente */}
               {!showForm && dashChecklist && renderTodaySection()}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {checklists.map(renderChecklistCard)}
+              </div>
             </>
           )}
         </>

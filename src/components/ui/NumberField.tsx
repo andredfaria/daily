@@ -244,10 +244,10 @@ const NumberField: React.FC<NumberFieldProps> = ({
           className={[
             'input-field tabular-nums',
             error ? 'error' : '',
-            prefix ? 'pl-10' : '',
+            prefix ? 'pl-afixo' : '',
             // Espaço reservado o tempo todo: o botão limpar aparecendo não
             // pode empurrar o que já está escrito.
-            suffix && mostraLimpar ? 'pr-[5.25rem]' : suffix || mostraLimpar ? 'pr-12' : '',
+            suffix && mostraLimpar ? 'pr-afixo-duplo' : suffix || mostraLimpar ? 'pr-afixo' : '',
             inputClassName,
           ]
             .filter(Boolean)
@@ -275,14 +275,14 @@ const NumberField: React.FC<NumberFieldProps> = ({
               temValor ? 'cursor-pointer opacity-100' : 'pointer-events-none opacity-0'
             }`}
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">close</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">close</span>
           </button>
         )}
       </div>
 
       {error ? (
         <p id={errorId} role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-          <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">error</span>
           {error}
         </p>
       ) : (

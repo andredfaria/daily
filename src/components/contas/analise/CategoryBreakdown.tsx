@@ -21,8 +21,8 @@ export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = ({ data, load
   }))
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-      <h2 className="text-base font-semibold text-on-surface mb-4">Gastos por categoria (mês atual)</h2>
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface mb-4">Gastos por categoria (mês atual)</h2>
       {loading ? (
         <p className="text-sm text-on-surface-variant">Carregando…</p>
       ) : pieData.length === 0 ? (
@@ -43,11 +43,11 @@ export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = ({ data, load
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-lg font-bold text-on-surface tabular-nums">{formatBRL(data?.total ?? 0)}</span>
-              <span className="text-[10px] text-on-surface-variant">total</span>
+              <span className="text-xl font-semibold text-on-surface tabular-nums">{formatBRL(data?.total ?? 0)}</span>
+              <span className="text-xs text-on-surface-variant">total</span>
             </div>
           </div>
-          <ul className="w-full sm:w-1/2 space-y-2.5">
+          <ul className="w-full sm:w-1/2 space-y-2">
             {pieData.map((d, i) => (
               <li key={i} className="space-y-1">
                 <div className="flex items-center justify-between text-sm gap-2">

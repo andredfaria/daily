@@ -14,6 +14,7 @@ import type { AssetWithQuote, Provento, ProventosResponse, TipoProvento } from '
 import { hojeLocal } from '../../utils/datas'
 import { erroDaApi } from '../../utils/erros'
 import { formatBRL, formatDate } from '../../utils/format'
+import { Destaque } from '../../components/ui/Destaque'
 
 export const ROTULO_PROVENTO: Record<TipoProvento, string> = { dividendo: 'Dividendo', jcp: 'JCP', rendimento: 'Rendimento' }
 
@@ -81,12 +82,12 @@ const Proventos: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 md:space-y-8">
       {!nunca && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <SeletorAno ano={ano} onChange={setAno} de={primeiroAno} ate={anoAtual} />
           <button onClick={() => setForm('novo')} className="btn-primary min-h-[44px]">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Anotar provento
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Anotar provento
           </button>
         </div>
       )}
@@ -103,30 +104,25 @@ const Proventos: React.FC = () => {
         <EstadoVazio icone="payments" titulo="Anote o que seus ativos pagam">
           <p className="mb-4">Dividendos, JCP e rendimentos entram no retorno de cada ativo e no relatório de imposto.</p>
           <button onClick={() => setForm('novo')} className="btn-primary min-h-[44px] mx-auto">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Anotar provento
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Anotar provento
           </button>
         </EstadoVazio>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3">
-            {[[`Recebido em ${ano}`, dados.total], ['Últimos 12 meses', dados.ultimos_12_meses]].map(([rotulo, valor]) => (
-              <div key={rotulo} className="glass-card rounded-2xl border border-outline-variant/50 p-4">
-                <dt className="text-xs text-on-surface-variant">{rotulo}</dt>
-                <dd className="text-xl font-bold text-on-surface">{formatBRL(Number(valor))}</dd>
-              </div>
-            ))}
-          </dl>
+          <Destaque rotulo={`Recebido em ${ano}`} valor={formatBRL(dados.total)}>
+            {formatBRL(dados.ultimos_12_meses)} nos últimos 12 meses
+          </Destaque>
 
           {dados.itens.length > 0 && <ProventosPorMes ano={ano} porMes={dados.por_mes} />}
 
-          <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-            <h2 className="text-base font-semibold text-on-surface mb-1">Pagamentos</h2>
+          <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+            <h2 className="text-xl font-semibold text-on-surface mb-1">Pagamentos</h2>
             {dados.itens.length === 0 ? (
               <p className="text-sm text-on-surface-variant py-2">Nenhum provento em {ano}.</p>
             ) : (
               <ul className="divide-y divide-outline-variant/30">
                 {dados.itens.map((p) => form === p.id ? (
-                  <li key={p.id} className="py-3">
+                  <li key={p.id} className="py-4">
                     <FormProvento
                       inicial={p}
                       ativos={ativos}
@@ -135,7 +131,7 @@ const Proventos: React.FC = () => {
                     />
                   </li>
                 ) : (
-                  <li key={p.id} className="flex items-center gap-3 py-1.5 text-sm">
+                  <li key={p.id} className="flex items-center gap-4 py-1 text-sm">
                     <span className="flex-1 min-w-0">
                       <span className="block font-semibold text-on-surface">{p.ticker}</span>
                       <span className="block text-xs text-on-surface-variant tabular-nums">{ROTULO_PROVENTO[p.tipo]} · {formatDate(p.data, 'dd/MM/yy')}</span>

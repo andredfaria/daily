@@ -16,8 +16,8 @@ function Segmentado<V extends string>({ rotulo, opcoes, valor, onChange }: Props
           type="button"
           aria-pressed={valor === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex-1 min-h-[44px] px-3 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-            valor === o.value ? 'bg-primary text-on-primary-fixed' : 'text-on-surface-variant hover:text-on-surface'
+          className={`flex-1 min-h-[44px] px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+            valor === o.value ? 'bg-primary/15 text-primary' : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
           {o.label}

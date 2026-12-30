@@ -134,7 +134,7 @@ const OperacoesAtivo: React.FC<Props> = ({ ativo, onFechar, onMudou }) => {
 
   return (
     <Painel titulo={ativo.ticker} subtitulo={subtitulo} onFechar={onFechar}>
-      <form ref={formulario} onSubmit={salvar} className="space-y-3" aria-label={editando ? 'Corrigir operação' : 'Nova operação'}>
+      <form ref={formulario} onSubmit={salvar} className="space-y-4" aria-label={editando ? 'Corrigir operação' : 'Nova operação'}>
         {form.tipo === 'posicao' ? (
           <p className="text-sm text-on-surface-variant">
             Posição informada no cadastro. O que veio antes deste dia não entra na conta.
@@ -147,7 +147,7 @@ const OperacoesAtivo: React.FC<Props> = ({ ativo, onFechar, onMudou }) => {
             onChange={(tipo) => mudar({ tipo })}
           />
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <NumberField label="Quantidade" mode="decimal" min={0} placeholder="0" value={form.quantidade} onChange={(quantidade) => mudar({ quantidade })} />
           <NumberField
             label={form.tipo === 'posicao' ? 'Preço médio' : 'Preço por unidade'}
@@ -170,7 +170,7 @@ const OperacoesAtivo: React.FC<Props> = ({ ativo, onFechar, onMudou }) => {
         </div>
       </form>
 
-      <h3 className="text-sm font-semibold text-on-surface mt-6 mb-1">Histórico</h3>
+      <h3 className="text-base font-semibold text-on-surface mt-6 mb-1">Histórico</h3>
       {erro ? (
         <AvisoErro texto="Não foi possível carregar o histórico." onTentar={carregar} />
       ) : !dados ? (
@@ -182,9 +182,9 @@ const OperacoesAtivo: React.FC<Props> = ({ ativo, onFechar, onMudou }) => {
           {dados.operacoes.map((o) => {
             const nome = `${ROTULO[o.tipo].toLowerCase()} de ${formatDate(o.data, 'dd/MM/yy')}`
             return (
-              <li key={o.id} className="flex items-center gap-3 py-2">
+              <li key={o.id} className="flex items-center gap-4 py-2">
                 <span className="w-9 h-9 shrink-0 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center">
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">{ICONE[o.tipo]}</span>
+                  <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{ICONE[o.tipo]}</span>
                 </span>
                 <span className="flex-1 min-w-0 text-sm tabular-nums">
                   <span className="block text-on-surface">

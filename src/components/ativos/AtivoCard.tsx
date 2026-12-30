@@ -22,7 +22,7 @@ const formatPct = (value: number) =>
 
 const Badge: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
   <span
-    className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1 ${
+    className={`text-xs font-medium px-2 py-1 rounded-full flex items-center gap-1 ${
       className ?? 'bg-surface-variant text-on-surface-variant'
     }`}
   >
@@ -41,7 +41,7 @@ interface AtivoCardProps {
 /**
  * Card de ativo na anatomia do BillCard (src/pages/contas/ContasLista.tsx):
  * tile de ícone e identidade em cima, ações em ícone no canto, fileira de
- * badges no meio e o número herói no rodapé. Aqui o herói é a cotação, e o
+ * badges no meio e o valor no rodapé. Aqui o valor é a cotação, e o
  * lucro/prejuízo ocupa o slot que na conta é do lembrete.
  */
 export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, onOperar, onReativar }) => {
@@ -51,26 +51,26 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
   const temPosicao = ativo.quantity > 0 && ativo.profit_loss !== null
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 hover:border-primary/30 p-5 transition-all duration-200 h-full flex flex-col">
+    <div className="glass-card rounded-2xl border border-outline-variant/50 hover:border-primary/30 p-4 md:p-6 transition-all duration-200 h-full flex flex-col">
       {/* Identidade + ações */}
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-4">
         <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center flex-shrink-0">
-          <span aria-hidden="true" className="material-symbols-outlined text-lg text-primary">{KIND_ICONS[ativo.kind]}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md text-primary">{KIND_ICONS[ativo.kind]}</span>
         </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-sm font-semibold text-on-surface leading-tight truncate pt-2">
+            <h2 className="text-base font-semibold text-on-surface truncate pt-2">
               {ativo.ticker}
             </h2>
-            <div className="flex items-center gap-0.5 flex-shrink-0 -mt-1 -mr-1.5">
+            <div className="flex items-center gap-1 flex-shrink-0 -mt-1 -mr-2">
               <button
                 onClick={() => onEdit(ativo)}
                 className="w-11 h-11 flex items-center justify-center rounded-lg hover:bg-surface-container-high transition-colors text-on-surface-variant hover:text-primary cursor-pointer"
                 title="Editar"
                 aria-label={`Editar ${ativo.ticker}`}
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
               </button>
               <button
                 onClick={() => onDelete(ativo)}
@@ -78,18 +78,18 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
                 title="Remover"
                 aria-label={`Remover ${ativo.ticker}`}
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
               </button>
             </div>
           </div>
-          <p className="text-xs text-on-surface-variant mt-0.5 truncate" title={ativo.short_name}>
+          <p className="text-xs text-on-surface-variant mt-1 truncate" title={ativo.short_name}>
             {ativo.short_name}
           </p>
         </div>
       </div>
 
       {/* Badges */}
-      <div className="flex flex-wrap items-center gap-1.5 mt-3">
+      <div className="flex flex-wrap items-center gap-2 mt-4">
         <Badge>{KIND_LABELS[ativo.kind]}</Badge>
 
         {temPosicao && (
@@ -100,21 +100,21 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
 
         {ativo.target_price !== null && (
           <Badge>
-            <span aria-hidden="true" className="material-symbols-outlined text-sm">flag</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">flag</span>
             alvo R$ {brl(ativo.target_price)}
           </Badge>
         )}
 
         {ativo.stop_price !== null && (
           <Badge>
-            <span aria-hidden="true" className="material-symbols-outlined text-sm">shield</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">shield</span>
             stop R$ {brl(ativo.stop_price)}
           </Badge>
         )}
 
         {ativo.dividends > 0 && (
           <Badge>
-            <span className="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
+            <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">payments</span>
             proventos {formatBRL(ativo.dividends)}
           </Badge>
         )}
@@ -124,7 +124,7 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
         {ativo.quote_stale && (
           // Ícone junto do texto: a cor sozinha não pode ser o aviso.
           <Badge className="bg-surface-container text-on-surface-variant border border-outline-variant/30">
-            <span aria-hidden="true" className="material-symbols-outlined text-sm">cloud_off</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">cloud_off</span>
             cotação indisponível
           </Badge>
         )}
@@ -132,13 +132,13 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
 
       {/* Continua bloco, não badge: carrega ação de recuperação e explicação. */}
       {pausado && (
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-primary/10 px-3 py-2 mt-3">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-primary/10 px-4 py-2 mt-4">
           <span className="text-xs text-on-surface">
             {ativo.target_triggered_at ? 'Alvo atingido' : 'Stop atingido'} — alertas pausados
           </span>
           <button
             onClick={() => onReativar(ativo.id, ativo.ticker)}
-            className="text-xs font-medium text-primary px-3 min-h-[44px] cursor-pointer"
+            className="text-xs font-medium text-primary px-4 min-h-[44px] cursor-pointer"
           >
             Reativar
           </button>
@@ -148,10 +148,10 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
       {/* Cotação + resultado. mt-auto alinha o rodapé de todos os cards da linha. */}
       <div className="flex items-end justify-between gap-2 mt-auto pt-4">
         <div className="min-w-0">
-          <div className="text-xl font-bold text-primary tabular-nums">
+          <div className="text-base font-semibold text-on-surface tabular-nums">
             {ativo.current_price === null ? '—' : `R$ ${brl(ativo.current_price)}`}
           </div>
-          <p className="text-xs text-on-surface-variant mt-0.5">cotação atual</p>
+          <p className="text-xs text-on-surface-variant mt-1">cotação atual</p>
         </div>
 
         {temPosicao && (
@@ -169,8 +169,8 @@ export const AtivoCard: React.FC<AtivoCardProps> = ({ ativo, onEdit, onDelete, o
         )}
       </div>
 
-      <button onClick={() => onOperar(ativo)} className="btn-ghost min-h-[44px] mt-3 -mb-1 justify-center bg-surface-container/60">
-        <span className="material-symbols-outlined text-lg" aria-hidden="true">swap_vert</span>
+      <button onClick={() => onOperar(ativo)} className="btn-ghost min-h-[44px] mt-4 -mb-1 justify-center bg-surface-container/60">
+        <span className="material-symbols-outlined text-icone-md" aria-hidden="true">swap_vert</span>
         Comprar ou vender
       </button>
     </div>

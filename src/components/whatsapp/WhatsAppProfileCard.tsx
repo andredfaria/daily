@@ -71,12 +71,12 @@ const SeloNumero: React.FC<{ existe: boolean | null }> = ({ existe }) => {
   if (existe === null) return null
   return existe ? (
     <span className="flex items-center gap-1 text-xs text-tertiary">
-      <span aria-hidden="true" className="material-symbols-outlined text-base">verified</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">verified</span>
       Número ativo no WhatsApp
     </span>
   ) : (
     <span className="flex items-center gap-1 text-xs text-error">
-      <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">error</span>
       Número não encontrado no WhatsApp
     </span>
   )
@@ -90,11 +90,11 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
   const salvo = mostrarNomeSalvo(exibido, profile?.savedName ?? null)
 
   return (
-    <div className={compact ? 'glass-card rounded-2xl border border-outline-variant/50 p-4' : 'section-card'}>
+    <div className={compact ? 'glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6' : 'section-card'}>
       <div className="flex items-center justify-between mb-4 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="material-symbols-outlined text-primary" aria-hidden="true">account_circle</span>
-          <h2 className="text-base font-semibold text-on-surface truncate">Perfil WhatsApp</h2>
+          <h2 className="text-xl font-semibold text-on-surface truncate">Perfil WhatsApp</h2>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {connected !== undefined && <StatusConexao connected={connected ?? null} />}
@@ -105,7 +105,7 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
               className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-50"
               aria-label="Atualizar perfil do WhatsApp"
             >
-              <span className={`material-symbols-outlined text-base ${loading ? 'animate-spin' : ''}`} aria-hidden="true">refresh</span>
+              <span className={`material-symbols-outlined text-icone-sm ${loading ? 'animate-spin' : ''}`} aria-hidden="true">refresh</span>
             </button>
           )}
         </div>
@@ -122,8 +122,8 @@ export const WhatsAppProfileCard: React.FC<Props> = ({
         </div>
       ) : error ? (
         <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <span className="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">wifi_off</span>
-          <p className="text-sm text-on-surface-variant leading-relaxed">{error}</p>
+          <span className="material-symbols-outlined text-icone-xl text-on-surface-variant" aria-hidden="true">wifi_off</span>
+          <p className="text-sm text-on-surface-variant">{error}</p>
         </div>
       ) : (
         <div className="flex items-start gap-4">

@@ -26,11 +26,11 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
   const mostrarStreak = (stat?.streak_current ?? 0) >= STREAK_MINIMO_EXIBIDO
 
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <span
-          className={`material-symbols-outlined text-base flex-shrink-0 ${
-            marcado ? 'text-tertiary' : 'text-outline'
+          className={`material-symbols-outlined text-icone-sm flex-shrink-0 ${
+            marcado ? 'text-tertiary' : 'text-on-surface-variant'
           }`}
           style={marcado ? { fontVariationSettings: "'FILL' 1" } : undefined}
           aria-hidden="true"
@@ -47,7 +47,7 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
         <span className="sr-only">{marcado ? '— marcado hoje' : '— não marcado hoje'}</span>
       </div>
 
-      <div className="flex items-center gap-2 pl-6 sm:pl-0 flex-shrink-0 text-[11px] text-on-surface-variant">
+      <div className="flex items-center gap-2 pl-6 sm:pl-0 flex-shrink-0 text-xs text-on-surface-variant">
         {!!stat?.weekly_goal && (
           <span className={`tabular-nums ${stat.week_done >= stat.weekly_goal ? 'text-tertiary' : ''}`}>
             {stat.week_done}/{stat.weekly_goal} na semana
@@ -65,9 +65,9 @@ export const LinhaItemHoje: React.FC<LinhaItemHojeProps> = ({ texto, marcado, st
               {stat.pct}%
             </span>
             {mostrarStreak && (
-              <span className="flex items-center gap-0.5">
+              <span className="flex items-center gap-1">
                 <span
-                  className="material-symbols-outlined text-orange-400 text-base"
+                  className="material-symbols-outlined text-orange-400 text-icone-sm"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                   aria-hidden="true"
                 >

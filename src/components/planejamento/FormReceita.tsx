@@ -38,10 +38,10 @@ const FormReceita: React.FC<Props> = ({ inicial, dia, onSalvar, onCancelar }) =>
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="space-y-3 rounded-xl bg-surface-container/40 p-3"
+      className="space-y-4 rounded-xl bg-surface-container/40 p-4"
       aria-label={inicial ? `Editar receita ${inicial.name}` : 'Nova receita'}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor={`receita-nome-${id}`}>Nome</label>
           <input

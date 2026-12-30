@@ -10,8 +10,8 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
   const semLimite = ativos.length - comLimite.length
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h2 className="text-base font-semibold text-on-surface mb-4">Alvo e stop</h2>
+    <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface mb-4">Alvo e stop</h2>
 
       {comLimite.length === 0 ? (
         <p className="text-sm text-on-surface-variant">Nenhum ativo com alvo ou stop definido.</p>
@@ -21,7 +21,7 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
             const progresso = progressoAlvoStop(a)
             const disparado = a.target_triggered_at !== null || a.stop_triggered_at !== null
             return (
-              <li key={a.id} className="space-y-1.5">
+              <li key={a.id} className="space-y-2">
                 <div className="flex items-center justify-between text-xs tabular-nums">
                   <span className="font-semibold text-on-surface">{a.ticker}</span>
                   <span className="text-on-surface-variant">
@@ -38,13 +38,13 @@ export const ReguaAlvoStop: React.FC<{ ativos: AssetWithQuote[] }> = ({ ativos }
                         style={{ left: `${progresso}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[11px] text-on-surface-variant tabular-nums">
+                    <div className="flex justify-between text-xs text-on-surface-variant tabular-nums">
                       <span>stop {formatBRL(a.stop_price!)}</span>
                       <span>alvo {formatBRL(a.target_price!)}</span>
                     </div>
                   </>
                 ) : (
-                  <p className="text-[11px] text-on-surface-variant">
+                  <p className="text-xs text-on-surface-variant">
                     {a.target_price !== null ? `alvo ${formatBRL(a.target_price)}` : `stop ${formatBRL(a.stop_price!)}`}
                     {' · '}defina os dois limites para ver a régua
                   </p>

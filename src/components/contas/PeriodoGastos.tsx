@@ -11,9 +11,9 @@ interface Props {
 
 const Numero: React.FC<{ rotulo: string; valor: string; detalhe?: string; capitalizar?: boolean }> = ({ rotulo, valor, detalhe, capitalizar }) => (
   <div className="min-w-0">
-    <p className="text-[11px] text-on-surface-variant uppercase tracking-wide">{rotulo}</p>
+    <p className="text-xs text-on-surface-variant uppercase tracking-wide">{rotulo}</p>
     <p className="text-base font-semibold text-on-surface truncate tabular-nums">{valor}</p>
-    {detalhe && <p className={`text-[11px] text-on-surface-variant truncate ${capitalizar ? 'capitalize' : ''}`}>{detalhe}</p>}
+    {detalhe && <p className={`text-xs text-on-surface-variant truncate ${capitalizar ? 'capitalize' : ''}`}>{detalhe}</p>}
   </div>
 )
 
@@ -21,8 +21,8 @@ const Numero: React.FC<{ rotulo: string; valor: string; detalhe?: string; capita
 const PeriodoGastos: React.FC<Props> = ({ resumo, categorias, filtro, onFiltrar }) => {
   const maior = categorias[0]?.total ?? 0
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+      <div className="grid grid-cols-3 gap-4">
         <Numero
           rotulo="Gastos"
           valor={String(resumo.quantidade)}
@@ -38,7 +38,7 @@ const PeriodoGastos: React.FC<Props> = ({ resumo, categorias, filtro, onFiltrar 
       </div>
 
       {categorias.length > 0 && (
-        <ul className="space-y-1 pt-3 border-t border-outline-variant/30">
+        <ul className="space-y-1 pt-4 border-t border-outline-variant/30">
           {categorias.map((c) => {
             const ativo = filtro === c.key
             const pct = resumo.total > 0 ? Math.round((c.total / resumo.total) * 100) : 0
@@ -47,14 +47,14 @@ const PeriodoGastos: React.FC<Props> = ({ resumo, categorias, filtro, onFiltrar 
                 <button
                   onClick={() => onFiltrar(ativo ? null : c.key)}
                   aria-pressed={ativo}
-                  className={`w-full text-left rounded-xl px-2 py-1.5 space-y-1 transition-colors cursor-pointer ${
+                  className={`w-full text-left rounded-xl px-2 py-1 space-y-1 transition-colors cursor-pointer ${
                     ativo ? 'bg-primary/15' : filtro ? 'opacity-75 hover:opacity-100' : 'hover:bg-surface-container-high'
                   }`}
                 >
                   <span className="flex items-center gap-2 text-sm">
-                    <span className="material-symbols-outlined text-base" style={{ color: c.cor }} aria-hidden="true">{c.icone}</span>
+                    <span className="material-symbols-outlined text-icone-sm" style={{ color: c.cor }} aria-hidden="true">{c.icone}</span>
                     <span className="flex-1 truncate text-on-surface">{c.nome}</span>
-                    <span className="text-[11px] text-on-surface-variant tabular-nums">{pct}%</span>
+                    <span className="text-xs text-on-surface-variant tabular-nums">{pct}%</span>
                     <span className="font-semibold text-on-surface tabular-nums">{formatBRL(c.total)}</span>
                   </span>
                   <span className="block h-1.5 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">

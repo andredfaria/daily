@@ -104,7 +104,7 @@ const TrocarNumero: React.FC<Props> = ({ onFechar, onTrocado }) => {
               onChange={(e) => { setCodigo(e.target.value.replace(/\D/g, '')); setErro('') }}
               aria-invalid={!!erro}
               aria-describedby={erro ? 'erro-codigo' : undefined}
-              className="input-field text-center text-lg tracking-[0.4em] tabular-nums"
+              className="input-field text-center text-base tracking-[0.4em] tabular-nums"
             />
           </div>
           {erro && <p id="erro-codigo" role="alert" className="text-sm text-error">{erro}</p>}

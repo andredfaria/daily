@@ -8,18 +8,18 @@ import { tempoRelativo } from '../../utils/atividade'
 import type { UsuarioAdmin } from '../../types'
 
 export const SeloVoce: React.FC = () => (
-  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/15 text-primary">você</span>
+  <span className="px-2 py-1 rounded-full text-xs font-medium bg-primary/15 text-primary">você</span>
 )
 
 const SeloFalhas: React.FC<{ n: number }> = ({ n }) =>
   n > 0 ? (
-    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-error/15 text-error">
+    <span className="px-2 py-1 rounded-full text-xs font-medium bg-error/15 text-error">
       {n} {n === 1 ? 'falha' : 'falhas'}
     </span>
   ) : null
 
 const SeloVazio: React.FC = () => (
-  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-container-high text-on-surface-variant">vazio</span>
+  <span className="px-2 py-1 rounded-full text-xs font-medium bg-surface-container-high text-on-surface-variant">vazio</span>
 )
 
 const AdminUsuarios: React.FC = () => {
@@ -80,13 +80,13 @@ const AdminUsuarios: React.FC = () => {
   return (
     <>
       {vazios.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4">
           <p className="text-sm text-on-surface-variant">
             <strong className="text-on-surface">{vazios.length}</strong>{' '}
             {vazios.length === 1 ? 'usuário vazio' : 'usuários vazios'}: sem nenhum dado e sem acesso há mais de 7 dias.
           </p>
-          <button onClick={() => setConfirmando(true)} className="btn-danger">
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">delete_sweep</span>Apagar vazios
+          <button onClick={() => setConfirmando(true)} className="btn-ghost min-h-[44px] text-error hover:text-error hover:bg-error/10">
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">delete_sweep</span>Apagar vazios
           </button>
         </div>
       )}
@@ -97,7 +97,7 @@ const AdminUsuarios: React.FC = () => {
           <li key={u.id}>
             <button
               onClick={() => abrir(u.id)}
-              className="w-full text-left rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-3 space-y-1"
+              className="w-full text-left rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 space-y-1"
             >
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-medium text-on-surface">{u.name ?? 'Sem nome'}</span>
@@ -119,28 +119,28 @@ const AdminUsuarios: React.FC = () => {
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-on-surface-variant bg-surface-container">
             <tr>
-              <th className="p-3 font-medium">Nome</th>
-              <th className="p-3 font-medium">Número</th>
-              <th className="p-3 font-medium">Último acesso</th>
-              <th className="p-3 font-medium text-right">Comandos 30d</th>
-              <th className="p-3 font-medium text-right">Mensagens 30d</th>
-              <th className="p-3 font-medium">Falhas</th>
+              <th className="p-4 font-medium">Nome</th>
+              <th className="p-4 font-medium">Número</th>
+              <th className="p-4 font-medium">Último acesso</th>
+              <th className="p-4 font-medium text-right">Comandos 30d</th>
+              <th className="p-4 font-medium text-right">Mensagens 30d</th>
+              <th className="p-4 font-medium">Falhas</th>
             </tr>
           </thead>
           <tbody>
             {lista.map((u) => (
               <tr key={u.id} onClick={() => abrir(u.id)} className="border-t border-outline-variant/30 cursor-pointer hover:bg-surface-container/50">
-                <td className="p-3 text-on-surface">
+                <td className="p-4 text-on-surface">
                   {/* A linha toda abre com o mouse; pelo teclado, é este link. */}
                   <Link to={`/admin/usuarios/${u.id}`} onClick={(e) => e.stopPropagation()} className="mr-2 hover:underline">{u.name ?? 'Sem nome'}</Link>
                   {!!u.is_admin && <SeloVoce />}
                   {!!u.vazio && !u.is_admin && <SeloVazio />}
                 </td>
-                <td className="p-3 text-on-surface-variant">{u.whatsapp_number}</td>
-                <td className="p-3 text-on-surface-variant">{u.ultimo_acesso ? tempoRelativo(u.ultimo_acesso) : 'nunca'}</td>
-                <td className="p-3 text-right tabular-nums">{u.comandos_30d}</td>
-                <td className="p-3 text-right tabular-nums">{u.mensagens_30d}</td>
-                <td className="p-3"><SeloFalhas n={u.falhas_30d} /></td>
+                <td className="p-4 text-on-surface-variant">{u.whatsapp_number}</td>
+                <td className="p-4 text-on-surface-variant">{u.ultimo_acesso ? tempoRelativo(u.ultimo_acesso) : 'nunca'}</td>
+                <td className="p-4 text-right tabular-nums">{u.comandos_30d}</td>
+                <td className="p-4 text-right tabular-nums">{u.mensagens_30d}</td>
+                <td className="p-4"><SeloFalhas n={u.falhas_30d} /></td>
               </tr>
             ))}
           </tbody>
@@ -159,7 +159,7 @@ const AdminUsuarios: React.FC = () => {
         confirmDisabled={!confirmado}
         loading={apagando}
       >
-        <ul className="max-h-40 overflow-y-auto text-sm text-on-surface-variant space-y-1 mb-3">
+        <ul className="max-h-40 overflow-y-auto text-sm text-on-surface-variant space-y-1 mb-4">
           {vazios.map((u) => (
             <li key={u.id}>
               <span className="text-on-surface">{u.name ?? 'Sem nome'}</span> · {u.whatsapp_number}
@@ -173,7 +173,7 @@ const AdminUsuarios: React.FC = () => {
             value={digitado}
             onChange={(e) => setDigitado(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && apagarVazios()}
-            className="mt-2 w-full min-h-[44px] px-3 rounded-xl bg-surface-container text-on-surface"
+            className="mt-2 w-full min-h-[44px] px-4 rounded-xl bg-surface-container text-on-surface"
           />
         </label>
       </Modal>

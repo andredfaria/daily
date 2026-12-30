@@ -83,16 +83,6 @@ export const getRecurrenceLabel = (type: string, day?: number, weekday?: number)
   return 'Avulso'
 }
 
-export const getRecurrenceBadgeColor = (type: string): string => {
-  if (type === 'monthly') return 'bg-primary/20 text-primary'
-  if (type === 'weekly') return 'bg-secondary-container text-on-secondary-container'
-  if (type === 'biweekly') return 'bg-secondary-container text-on-secondary-container'
-  if (type === 'quarterly') return 'bg-tertiary/20 text-tertiary'
-  if (type === 'semiannual') return 'bg-tertiary/20 text-tertiary'
-  if (type === 'annual') return 'bg-tertiary/20 text-tertiary'
-  return 'bg-surface-variant text-on-surface-variant'
-}
-
 export const getRecurrenceShortLabel = (type: string): string => {
   if (type === 'monthly') return 'MENSAL'
   if (type === 'weekly') return 'SEMANAL'

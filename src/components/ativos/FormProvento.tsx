@@ -53,10 +53,10 @@ const FormProvento: React.FC<Props> = ({ inicial, ativos, onSalvar, onCancelar }
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="glass-card rounded-2xl border border-primary/30 p-5 space-y-4"
+      className="glass-card rounded-2xl border border-primary/30 p-4 md:p-6 space-y-4"
       aria-label={inicial ? `Editar provento de ${inicial.ticker}` : 'Novo provento'}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {removido ? (
           <p className="text-sm text-on-surface self-center">{inicial!.ticker} <span className="text-on-surface-variant">(fora da carteira)</span></p>
         ) : (

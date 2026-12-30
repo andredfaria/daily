@@ -49,13 +49,13 @@ export const MetaAlocacao: React.FC<Props> = ({ valores, alvo, onMudou }) => {
   const sugestao = sugerirAporte(valores, alvo, parseNumericInput(aporte) ?? 0)
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <div className="flex items-start justify-between gap-3 mb-4">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <div className="flex items-start justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Meta de alocação</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Meta de alocação</h2>
           <p className="text-xs text-on-surface-variant">Quanto você quer em cada tipo</p>
         </div>
-        {!editando && temMeta(alvo) && <button onClick={abrir} className="btn-ghost min-h-[44px] -mt-2 -mr-3">Editar</button>}
+        {!editando && temMeta(alvo) && <button onClick={abrir} className="btn-ghost min-h-[44px] -mt-2 -mr-4">Editar</button>}
       </div>
 
       {editando ? (
@@ -65,7 +65,7 @@ export const MetaAlocacao: React.FC<Props> = ({ valores, alvo, onMudou }) => {
           className="space-y-4"
           aria-label="Meta de alocação"
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             {CLASSES.map((c) => (
               <NumberField
                 key={c} label={rotuloTipo(c)} mode="decimal" decimals={1} min={0} max={100} suffix="%" placeholder="0"
@@ -90,11 +90,11 @@ export const MetaAlocacao: React.FC<Props> = ({ valores, alvo, onMudou }) => {
           <button onClick={abrir} className="btn-primary min-h-[44px]">Definir meta</button>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <ul className="space-y-4">
             {compararComMeta(valores, alvo).map((c) => (
-              <li key={c.classe} className="space-y-1.5">
-                <p className="flex items-baseline justify-between gap-3 text-sm tabular-nums">
+              <li key={c.classe} className="space-y-2">
+                <p className="flex items-baseline justify-between gap-4 text-sm tabular-nums">
                   <span className="text-on-surface">{rotuloTipo(c.classe)}</span>
                   <span className="text-on-surface-variant"><span className="font-semibold text-on-surface">{pct(c.pct)}</span> de {pct(c.alvoPct)}</span>
                 </p>
@@ -109,7 +109,7 @@ export const MetaAlocacao: React.FC<Props> = ({ valores, alvo, onMudou }) => {
               </li>
             ))}
           </ul>
-          <div className="border-t border-outline-variant/30 pt-4 space-y-3">
+          <div className="border-t border-outline-variant/30 pt-4 space-y-4">
             <NumberField label="Quanto vou aportar" mode="currency" min={0} prefix="R$" placeholder="0,00" value={aporte} onChange={setAporte} />
             {sugestao.length > 0 && (
               <ul className="space-y-1 text-sm tabular-nums" aria-label="Sugestão de divisão do aporte">

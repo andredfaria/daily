@@ -28,9 +28,9 @@ const Linha: React.FC<{ titulo: string; gasto: number; meta: number; detalhe: Re
   const estourou = gasto > meta
   const pct = meta > 0 ? Math.min(100, Math.round((gasto / meta) * 100)) : 100
   return (
-    <li className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="flex items-center gap-1.5 min-w-0 text-sm text-on-surface">
+    <li className="space-y-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="flex items-center gap-2 min-w-0 text-sm text-on-surface">
           <span className="truncate">{titulo}</span>
           {destaque}
         </span>
@@ -56,8 +56,8 @@ const Linha: React.FC<{ titulo: string; gasto: number; meta: number; detalhe: Re
 
 const Sequencia: React.FC<{ n: number }> = ({ n }) =>
   n >= 2 ? (
-    <span className="shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-tertiary/15 text-tertiary text-[10px] font-semibold">
-      <span className="material-symbols-outlined text-sm" aria-hidden="true">local_fire_department</span>
+    <span className="shrink-0 flex items-center gap-1 px-2 py-1 rounded bg-tertiary/15 text-tertiary text-xs font-semibold">
+      <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">local_fire_department</span>
       {n} seguidos
     </span>
   ) : null
@@ -77,9 +77,9 @@ const MetasAgoraGastos: React.FC<Props> = ({
     return (
       <Link
         to="/gastos/metas"
-        className="flex items-center gap-1.5 min-h-[44px] px-3 w-fit rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors"
+        className="flex items-center gap-2 min-h-[44px] px-4 w-fit rounded-xl text-xs font-semibold border border-dashed border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary/50 transition-colors"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-base">flag</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">flag</span>
         Criar meta de gastos (fim de semana, mês, viagem…)
       </Link>
     )
@@ -88,10 +88,10 @@ const MetasAgoraGastos: React.FC<Props> = ({
   const ultimoFechado = recentes?.fins.find((f) => !f.emAndamento) ?? null
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4" aria-label="Metas agora">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-on-surface">Metas agora</h2>
-        <Link to="/gastos/metas" className="inline-flex items-center min-h-[44px] -my-2.5 text-xs text-primary hover:text-primary/80 font-medium">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4" aria-label="Metas agora">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-xl font-semibold text-on-surface">Metas agora</h2>
+        <Link to="/gastos/metas" className="inline-flex items-center min-h-[44px] -my-2 text-xs text-primary hover:text-primary/80 font-medium">
           Ver metas →
         </Link>
       </div>
@@ -102,16 +102,16 @@ const MetasAgoraGastos: React.FC<Props> = ({
             titulo="Fim de semana"
             gasto={recentes.atual.total}
             meta={metaSemanal}
-            detalhe={<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{recentes.atual.total > metaSemanal
+            detalhe={<span className="flex flex-wrap items-center gap-x-2 gap-y-1">{recentes.atual.total > metaSemanal
               ? `${formatBRL(recentes.atual.total - metaSemanal)} acima da meta (${formatDate(recentes.atual.inicio, 'dd/MM')} a ${formatDate(recentes.atual.fim, 'dd/MM')})`
               : `${formatBRL(metaSemanal - recentes.atual.total)} disponíveis até ${NOMES_DIA_LONGOS[fimDow]} (${formatDate(recentes.atual.fim, 'dd/MM')})`}<Sequencia n={recentes.sequencia} /></span>}
           />
         )}
 
         {temSemanal && !recentes.atual && (
-          <li className="flex items-start justify-between gap-3">
+          <li className="flex items-start justify-between gap-4">
             <span className="min-w-0">
-              <span className="flex items-center gap-1.5 text-sm text-on-surface">
+              <span className="flex items-center gap-2 text-sm text-on-surface">
                 Fim de semana
                 <Sequencia n={recentes.sequencia} />
               </span>
@@ -123,7 +123,7 @@ const MetasAgoraGastos: React.FC<Props> = ({
               <span className="shrink-0 text-right">
                 <span className={`flex items-center justify-end gap-1 text-sm font-semibold tabular-nums ${ultimoFechado.dentroDaMeta ? 'text-on-surface' : 'text-error'}`}>
                   <span
-                    className={`material-symbols-outlined text-base ${ultimoFechado.dentroDaMeta ? 'text-tertiary' : 'text-error'}`}
+                    className={`material-symbols-outlined text-icone-sm ${ultimoFechado.dentroDaMeta ? 'text-tertiary' : 'text-error'}`}
                     role="img"
                     aria-label={ultimoFechado.dentroDaMeta ? 'dentro da meta' : 'acima da meta'}
                   >
@@ -131,7 +131,7 @@ const MetasAgoraGastos: React.FC<Props> = ({
                   </span>
                   {formatBRL(ultimoFechado.total)}
                 </span>
-                <span className="block text-[11px] text-on-surface-variant">no último</span>
+                <span className="block text-xs text-on-surface-variant">no último</span>
               </span>
             )}
           </li>

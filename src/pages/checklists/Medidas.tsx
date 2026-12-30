@@ -40,8 +40,8 @@ const FormMedida: React.FC<{
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-3">
-      <div className="grid grid-cols-[1fr_7rem] gap-3">
+    <form onSubmit={enviar} className="space-y-4">
+      <div className="grid grid-cols-[1fr_7rem] gap-4">
         <div>
           <label htmlFor="medida-nome" className="label">Nome</label>
           <input id="medida-nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} autoFocus placeholder="Café, páginas…" className="input-field" />
@@ -60,12 +60,12 @@ const FormMedida: React.FC<{
               type="button"
               onClick={() => setModo(v)}
               aria-pressed={modo === v}
-              className={`min-h-[52px] rounded-xl border px-3 text-left transition-colors ${
+              className={`min-h-[52px] rounded-xl border px-4 text-left transition-colors ${
                 modo === v ? 'border-primary bg-primary/10' : 'border-outline-variant hover:border-primary/50'
               }`}
             >
               <span className="block text-sm font-medium text-on-surface">{titulo}</span>
-              <span className="block text-[11px] text-on-surface-variant">{ex}</span>
+              <span className="block text-xs text-on-surface-variant">{ex}</span>
             </button>
           ))}
         </div>
@@ -136,11 +136,11 @@ const CardMedida: React.FC<{
   }
 
   return (
-    <li className="glass-card rounded-2xl border border-outline-variant/50 p-5">
+    <li className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-medium text-on-surface-variant truncate">{m.name}</h2>
-          <p className="text-2xl font-semibold text-on-surface tabular-nums">
+          <h2 className="text-base font-medium text-on-surface-variant truncate">{m.name}</h2>
+          <p className="text-xl font-semibold text-on-surface tabular-nums">
             {s.valor === null ? '—' : formatMedida(s.valor, m.unit)}
           </p>
           <p className="text-xs text-on-surface-variant">
@@ -155,15 +155,15 @@ const CardMedida: React.FC<{
           </p>
         </div>
         <button onClick={onEditar} aria-label={`Editar medida ${m.name}`} className="w-11 h-11 -mt-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary">
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">edit</span>
         </button>
         <button onClick={onApagar} aria-label={`Apagar medida ${m.name}`} className="w-11 h-11 -mt-2 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-error">
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">delete</span>
         </button>
       </div>
 
       {s.progresso !== null && (
-        <div className="mt-3 h-2 rounded-full bg-surface-container overflow-hidden" role="progressbar" aria-valuenow={s.progresso} aria-valuemin={0} aria-valuemax={100} aria-label={`Meta de ${m.name}`}>
+        <div className="mt-4 h-2 rounded-full bg-surface-container overflow-hidden" role="progressbar" aria-valuenow={s.progresso} aria-valuemin={0} aria-valuemax={100} aria-label={`Meta de ${m.name}`}>
           <div className={`h-full rounded-full ${s.progresso >= 100 ? 'bg-tertiary' : 'bg-primary'}`} style={{ width: `${s.progresso}%` }} />
         </div>
       )}
@@ -173,7 +173,7 @@ const CardMedida: React.FC<{
       <form onSubmit={registrar} className="mt-4 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_11rem_auto] gap-2">
         <NumberField mode="decimal" decimals={2} name={`medida-valor-${m.id}`} value={valor} onChange={setValor} suffix={m.unit || undefined} placeholder="Valor" className="col-span-2 sm:col-span-1" />
         <input type="date" value={dia} max={hoje} onChange={(e) => setDia(e.target.value || hoje)} aria-label={`Dia do registro de ${m.name}`} className="input-field" />
-        <button type="submit" disabled={salvando || !parseNumericInput(valor)} className="btn-primary min-h-[44px] justify-center disabled:opacity-50">
+        <button type="submit" disabled={salvando || !parseNumericInput(valor)} className="btn-secondary min-h-[44px] justify-center disabled:opacity-50">
           Registrar
         </button>
       </form>
@@ -184,7 +184,7 @@ const CardMedida: React.FC<{
         className="mt-2 flex items-center gap-1 min-h-[44px] text-xs font-semibold text-primary"
       >
         {aberto ? 'Esconder registros' : 'Ver registros'}
-        <span className="material-symbols-outlined text-base" aria-hidden="true">{aberto ? 'expand_less' : 'expand_more'}</span>
+        <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">{aberto ? 'expand_less' : 'expand_more'}</span>
       </button>
       {aberto && (registros === null ? <p className="text-xs text-on-surface-variant">Carregando…</p> : registros.length === 0 ? (
         <p className="text-xs text-on-surface-variant">Nenhum registro.</p>
@@ -195,7 +195,7 @@ const CardMedida: React.FC<{
               <span className="flex-1 text-on-surface-variant">{formatDate(r.date)}{r.source === 'whatsapp' && ' · WhatsApp'}</span>
               <span className="text-on-surface tabular-nums">{formatMedida(r.value, m.unit)}</span>
               <button onClick={() => apagarRegistro(r.id)} aria-label={`Apagar registro de ${formatDate(r.date)}`} className="w-11 h-11 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-error">
-                <span className="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+                <span className="material-symbols-outlined text-icone-md" aria-hidden="true">delete</span>
               </button>
             </li>
           ))}
@@ -253,7 +253,7 @@ const Medidas: React.FC = () => {
 
   if (erro) {
     return (
-      <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3 max-w-3xl">
+      <div className="glass-card rounded-2xl border border-error/30 p-4 md:p-6 flex items-center gap-4 max-w-3xl">
         <span className="material-symbols-outlined text-error" aria-hidden="true">error</span>
         <p className="text-sm text-on-surface flex-1">Não foi possível carregar as medidas.</p>
         <button onClick={carregar} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
@@ -265,14 +265,14 @@ const Medidas: React.FC = () => {
   const sugestoes = SUGESTOES.filter((s) => !lista.some((m) => m.name.localeCompare(s.name, 'pt-BR', { sensitivity: 'base' }) === 0))
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-6 md:space-y-8 max-w-3xl">
       {form && form.id === null ? (
         <div className="section-card">
           <FormMedida inicial={form.dados} rotulo="Criar" onSalvar={salvar} onCancelar={() => setForm(null)} />
         </div>
       ) : (
         <div className="section-card">
-          <p className="text-sm text-on-surface-variant mb-3">
+          <p className="text-sm text-on-surface-variant mb-4">
             Acompanhe números do dia a dia. No WhatsApp: <code className="text-primary">/registrar água 500</code>
           </p>
           <div className="flex flex-wrap gap-2">
@@ -285,7 +285,7 @@ const Medidas: React.FC = () => {
               onClick={() => setForm({ id: null, dados: { name: '', unit: '', mode: 'sum', goal: null } })}
               className="flex items-center gap-1 min-h-[44px] px-4 rounded-full text-sm font-medium border border-dashed border-outline-variant text-primary"
             >
-              <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>
               Outra medida
             </button>
           </div>

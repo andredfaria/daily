@@ -17,7 +17,7 @@ export const SummaryStats: React.FC<SummaryStatsProps> = ({ byCat, history, proj
   const categorias = useCategorias()
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {Array.from({ length: 4 }).map((_, i) => <SkeletonStatCard key={i} />)}
       </div>
     )
@@ -28,12 +28,10 @@ export const SummaryStats: React.FC<SummaryStatsProps> = ({ byCat, history, proj
   const previous = meses.length > 1 ? meses[meses.length - 2]?.total : undefined
 
   let deltaIcon = 'trending_flat'
-  let deltaColor = 'text-on-surface-variant'
   let deltaValue = '—'
   if (previous !== undefined && previous > 0) {
     const deltaPct = Math.round(((current - previous) / previous) * 100)
     deltaIcon = deltaPct > 0 ? 'trending_up' : deltaPct < 0 ? 'trending_down' : 'trending_flat'
-    deltaColor = deltaPct > 0 ? 'text-error' : deltaPct < 0 ? 'text-tertiary' : 'text-on-surface-variant'
     deltaValue = `${deltaPct > 0 ? '+' : ''}${deltaPct}%`
   }
 
@@ -41,22 +39,18 @@ export const SummaryStats: React.FC<SummaryStatsProps> = ({ byCat, history, proj
   const nextMonth = projection?.meses?.[1]
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <StatCard icon="payments" label="Total do mês" value={formatBRL(current)} iconColor="text-primary" iconBg="bg-primary/15" />
-      <StatCard icon={deltaIcon} label="Vs. mês passado" value={deltaValue} iconColor={deltaColor} iconBg="bg-surface-container-high" />
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <StatCard destaque icon="payments" label="Total do mês" value={formatBRL(current)} />
+      <StatCard icon={deltaIcon} alerta={deltaIcon === 'trending_up'} label="Vs. mês passado" value={deltaValue} />
       <StatCard
         icon="donut_large"
         label={topCategory ? `Maior categoria · ${topCategory.pct}%` : 'Maior categoria'}
         value={topCategory ? infoCategoria(topCategory.category, categorias).nome : '—'}
-        iconColor="text-primary"
-        iconBg="bg-primary/15"
       />
       <StatCard
         icon="insights"
         label="Projeção próx. mês"
         value={nextMonth ? formatBRL(nextMonth.total) : '—'}
-        iconColor="text-tertiary"
-        iconBg="bg-tertiary/15"
       />
     </div>
   )

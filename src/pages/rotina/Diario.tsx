@@ -15,8 +15,8 @@ const resumir = (nomes: string[]): string =>
   nomes.length <= 3 ? nomes.join(', ') : `${nomes.slice(0, 3).join(', ')} e mais ${nomes.length - 3}`
 
 const Registro: React.FC<{ icone: string; titulo: string; children: React.ReactNode }> = ({ icone, titulo, children }) => (
-  <li className="flex items-start gap-2.5">
-    <span className="material-symbols-outlined text-lg text-on-surface-variant shrink-0" aria-hidden="true">{icone}</span>
+  <li className="flex items-start gap-2">
+    <span className="material-symbols-outlined text-icone-md text-on-surface-variant shrink-0" aria-hidden="true">{icone}</span>
     <span className="min-w-0 text-sm text-on-surface-variant break-words">
       <span className="text-on-surface font-medium tabular-nums">{titulo}</span>
       {children && <> · {children}</>}
@@ -135,16 +135,16 @@ const Diario: React.FC = () => {
 
   const secaoDoDia = (dia: string, filhos: React.ReactNode) => (
     <section key={dia} aria-labelledby={`dia-${dia}`}>
-      <h2 id={`dia-${dia}`} className="text-sm font-semibold text-on-surface mb-2">{tituloDoDia(dia)}</h2>
-      <div className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-3">{filhos}</div>
+      <h2 id={`dia-${dia}`} className="text-xl font-semibold text-on-surface mb-2">{tituloDoDia(dia)}</h2>
+      <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">{filhos}</div>
     </section>
   )
 
   const notasPorDia = [...new Set((achadas ?? []).map((n) => n.data))]
 
   return (
-    <div className="space-y-5 max-w-3xl">
-      <form onSubmit={guardar} className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-3">
+    <div className="space-y-6 md:space-y-8 max-w-3xl">
+      <form onSubmit={guardar} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
         <label className="label" htmlFor="diario-nota">Nova nota</label>
         <textarea
           id="diario-nota"
@@ -155,7 +155,7 @@ const Diario: React.FC = () => {
           placeholder="Como foi o dia?"
           className="input-field"
         />
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-4">
           <input
             type="date"
             aria-label="Dia da nota"
@@ -210,7 +210,7 @@ const Diario: React.FC = () => {
           <>
             {d.notas.map((n) => cartaoDaNota(n, d.data))}
             {(d.checklists.length > 0 || d.gastos || d.contas.length > 0) && (
-              <ul className={`space-y-2 ${d.notas.length > 0 ? 'pt-3 border-t border-outline-variant/30' : ''}`}>
+              <ul className={`space-y-2 ${d.notas.length > 0 ? 'pt-4 border-t border-outline-variant/30' : ''}`}>
                 {d.checklists.map((c) => (
                   <Registro key={c.nome} icone="checklist" titulo={`${c.nome} ${c.feitos.length}/${c.total}`}>{resumir(c.feitos)}</Registro>
                 ))}

@@ -20,7 +20,7 @@ const hora = (iso: string) =>
 
 export const SeloStatus: React.FC<{ status: string }> = ({ status }) => {
   const s = SELO[corStatus(status)]
-  return <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${s.classe}`}>{s.texto}</span>
+  return <span className={`px-2 py-1 rounded-full text-xs font-medium ${s.classe}`}>{s.texto}</span>
 }
 
 const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ item, mostrarUsuario }) => {
@@ -36,7 +36,7 @@ const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ it
         disabled={!temDetalhe}
         onClick={() => setAberta((v) => !v)}
         aria-expanded={temDetalhe ? aberta : undefined}
-        className="w-full text-left p-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3 min-h-[44px] disabled:cursor-default"
+        className="w-full text-left p-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2 min-h-[44px] disabled:cursor-default"
       >
         <span className="text-xs text-on-surface-variant tabular-nums sm:w-28 flex-shrink-0">{hora(item.created_at)}</span>
         {mostrarUsuario && (
@@ -51,14 +51,14 @@ const Linha: React.FC<{ item: LinhaAtividade; mostrarUsuario: boolean }> = ({ it
         <span className="flex items-center gap-2">
           <SeloStatus status={item.status} />
           {temDetalhe && (
-            <span aria-hidden="true" className="material-symbols-outlined text-lg text-on-surface-variant">
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md text-on-surface-variant">
               {aberta ? 'expand_less' : 'expand_more'}
             </span>
           )}
         </span>
       </button>
       {aberta && (
-        <pre className="px-3 pb-3 text-xs text-on-surface-variant whitespace-pre-wrap break-words font-mono">
+        <pre className="px-4 pb-4 text-xs text-on-surface-variant whitespace-pre-wrap break-words">
           {[texto, meta].filter(Boolean).join('\n\n')}
         </pre>
       )}

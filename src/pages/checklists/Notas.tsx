@@ -77,7 +77,7 @@ const Notas: React.FC = () => {
   }, 'Erro ao apagar a nota.')
 
   return (
-    <div className="space-y-5 max-w-3xl">
+    <div className="space-y-6 md:space-y-8 max-w-3xl">
       <form onSubmit={criar} className="section-card">
         <label htmlFor="nota-nova" className="label">Nova nota</label>
         <textarea
@@ -89,7 +89,7 @@ const Notas: React.FC = () => {
           placeholder="O que você quer lembrar?"
           className="input-field resize-y"
         />
-        <div className="flex items-center justify-between gap-3 mt-3">
+        <div className="flex items-center justify-between gap-4 mt-4">
           <p className="text-xs text-on-surface-variant">
             No WhatsApp: <code className="text-primary">/nota</code> e o texto.
           </p>
@@ -110,7 +110,7 @@ const Notas: React.FC = () => {
       />
 
       {erro ? (
-        <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
+        <div className="glass-card rounded-2xl border border-error/30 p-4 md:p-6 flex items-center gap-4">
           <span className="material-symbols-outlined text-error" aria-hidden="true">error</span>
           <p className="text-sm text-on-surface flex-1">Não foi possível carregar as notas.</p>
           <button onClick={() => carregar(busca.trim())} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
@@ -122,9 +122,9 @@ const Notas: React.FC = () => {
           {busca.trim() ? 'Nenhuma nota com esse texto.' : 'Nenhuma nota ainda.'}
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {notas.map((n) => (
-            <li key={n.id} className="glass-card rounded-2xl border border-outline-variant/50 p-4">
+            <li key={n.id} className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
               <div className="flex items-center gap-2">
                 <p className="flex-1 min-w-0 text-xs text-on-surface-variant">
                   {formatDate(new Date(n.created_at), "dd/MM/yyyy 'às' HH:mm")}
@@ -137,14 +137,14 @@ const Notas: React.FC = () => {
                       className="w-11 h-11 -my-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary"
                       aria-label="Editar nota"
                     >
-                      <span className="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
+                      <span className="material-symbols-outlined text-icone-md" aria-hidden="true">edit</span>
                     </button>
                     <button
                       onClick={() => setApagar(n)}
                       className="w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-error"
                       aria-label="Apagar nota"
                     >
-                      <span className="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+                      <span className="material-symbols-outlined text-icone-md" aria-hidden="true">delete</span>
                     </button>
                   </>
                 )}

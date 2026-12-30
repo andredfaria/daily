@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { formatBRL, formatDate } from '../../utils/format'
 import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
 import { infoCategoria, type CategoriaGasto } from '../../utils/categoriasGasto'
-import { comprasDoMes, resumoCompras } from '../../utils/compras'
+import { comprasDoMes } from '../../utils/compras'
 import type { Expense } from '../../types'
 import type { DadosGasto } from '../../api/expenses'
 import NumberField from '../ui/NumberField'
@@ -90,10 +90,10 @@ const FormCompra: React.FC<FormProps> = ({ inicial, categorias, hoje, onSalvar, 
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar?.()}
-      className={inicial ? 'space-y-3 bg-surface-container/40 p-4' : 'space-y-4'}
+      className={inicial ? 'space-y-4 bg-surface-container/40 p-4' : 'space-y-4'}
       aria-label={inicial ? `Editar compra ${inicial.description}` : 'Nova compra'}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor={`compra-nome-${id}`}>Produto *</label>
           <input
@@ -171,13 +171,12 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
   const [editando, setEditando] = useState<string | null>(null)
 
   const compras = comprasDoMes(gastos)
-  const { subtotal } = resumoCompras(compras)
 
   if (compras.length === 0) {
     return (
-      <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
+      <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Compras</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Compras</h2>
           <p className="text-xs text-on-surface-variant">
             Compras com link do produto — entram no total do mês e aparecem no Dia a dia.
           </p>
@@ -188,17 +187,14 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
   }
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-      <div className="flex items-start justify-between gap-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Compras</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Compras</h2>
           <p className="text-xs text-on-surface-variant">
             {compras.length === 1 ? '1 compra' : `${compras.length} compras`} neste mês · entram no total e no Dia a dia.
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold tabular-nums shrink-0">
-          {formatBRL(subtotal)}
-        </span>
       </div>
 
       <FormCompra categorias={categorias} hoje={hoje} onSalvar={onSalvar} />
@@ -215,16 +211,16 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
             />
           </li>
         ) : (
-          <li key={c.id} className="flex items-start gap-3 py-3">
-            <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center mt-0.5">
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">shopping_bag</span>
+          <li key={c.id} className="flex items-start gap-4 py-4">
+            <span className="w-9 h-9 shrink-0 rounded-xl bg-primary/15 text-primary flex items-center justify-center mt-1">
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-md">shopping_bag</span>
             </span>
-            <span className="flex-1 min-w-0 space-y-0.5">
+            <span className="flex-1 min-w-0 space-y-1">
               <span className="flex items-center gap-2">
                 <span className="text-sm text-on-surface truncate">{c.description}</span>
                 <span className="text-sm font-semibold text-on-surface tabular-nums shrink-0">{formatBRL(c.amount)}</span>
               </span>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-on-surface-variant">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-on-surface-variant">
                 <span>{formatDate(c.spent_on, 'dd/MM')}</span>
                 <span>·</span>
                 <span>{infoCategoria(c.category, categorias).nome}</span>
@@ -235,9 +231,9 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
                       href={c.product_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 text-primary hover:text-primary/80 font-medium"
+                      className="inline-flex items-center gap-1 text-primary hover:text-primary/80 font-medium"
                     >
-                      <span className="material-symbols-outlined text-base" aria-hidden="true">open_in_new</span>
+                      <span className="material-symbols-outlined text-icone-sm" aria-hidden="true">open_in_new</span>
                       Abrir produto
                     </a>
                   </>
@@ -250,14 +246,14 @@ const ComprasGastos: React.FC<Props> = ({ gastos, categorias, hoje, onSalvar, on
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary cursor-pointer"
               aria-label={`Editar compra ${c.description}`}
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-base">edit</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">edit</span>
             </button>
             <button
               onClick={() => onApagar(c)}
               className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-error cursor-pointer"
               aria-label={`Excluir compra ${c.description}`}
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">delete</span>
             </button>
           </li>
         ))}

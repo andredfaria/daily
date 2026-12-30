@@ -15,28 +15,33 @@ const TabNav: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
 
   // No celular as últimas abas ficam fora da tela: a ativa é trazida para o meio.
   useEffect(() => {
-    const barra = nav.current
-    const ativa = barra?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!barra || !ativa) return
-    const desvio = ativa.getBoundingClientRect().left - barra.getBoundingClientRect().left
-    barra.scrollLeft += desvio - (barra.clientWidth - ativa.clientWidth) / 2
+    const centralizar = () => {
+      const barra = nav.current
+      const ativa = barra?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!barra || !ativa) return
+      const desvio = ativa.getBoundingClientRect().left - barra.getBoundingClientRect().left
+      barra.scrollLeft += desvio - (barra.clientWidth - ativa.clientWidth) / 2
+    }
+    centralizar()
+    // Sem a fonte de ícones cada aba mede a largura do nome do ícone, e a conta sai errada.
+    void document.fonts?.ready.then(centralizar)
   }, [pathname])
 
   return (
-    <nav ref={nav} className="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Seções da página">
+    <nav ref={nav} className="-mx-4 px-4 md:mx-0 md:px-0 flex gap-2 overflow-x-auto no-scrollbar" aria-label="Seções da página">
       {tabs.map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}
           className={({ isActive }) =>
-            `flex items-center gap-1.5 flex-shrink-0 min-h-[44px] px-4 rounded-full text-sm font-medium transition-colors ${
+            `flex items-center gap-2 flex-shrink-0 min-h-[44px] px-4 rounded-full text-sm font-medium transition-colors ${
               isActive
-                ? 'bg-primary text-on-primary'
+                ? 'bg-primary/15 text-primary'
                 : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
             }`
           }
         >
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">{tab.icon}</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{tab.icon}</span>
           {tab.label}
         </NavLink>
       ))}

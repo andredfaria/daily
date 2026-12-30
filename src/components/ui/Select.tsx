@@ -147,7 +147,7 @@ function Select<V extends string>({
   }
 
   const estiloGatilho = variant === 'chip'
-    ? `min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors ${
+    ? `min-h-[44px] px-4 rounded-xl text-xs font-semibold border transition-colors ${
         ativo
           ? 'bg-primary/15 text-primary border-primary/30'
           : 'bg-surface-container text-on-surface-variant border-transparent hover:text-on-surface'
@@ -171,16 +171,16 @@ function Select<V extends string>({
         className={`${estiloGatilho} inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${variant === 'field' ? 'w-full' : ''} ${className}`}
       >
         {selecionada?.icon && (
-          <span aria-hidden="true" className={`material-symbols-outlined ${variant === 'chip' ? 'text-base' : 'text-lg text-on-surface-variant'}`}>
+          <span aria-hidden="true" className={`material-symbols-outlined ${variant === 'chip' ? 'text-icone-sm' : 'text-icone-md text-on-surface-variant'}`}>
             {selecionada.icon}
           </span>
         )}
-        <span className={`flex-1 truncate ${selecionada ? '' : 'text-outline'}`}>
+        <span className={`flex-1 truncate ${selecionada ? '' : 'text-on-surface-variant'}`}>
           {selecionada?.label ?? placeholder}
         </span>
         <span
           aria-hidden="true"
-          className={`material-symbols-outlined ${variant === 'chip' ? 'text-base' : 'text-xl text-on-surface-variant'} transition-transform duration-200 ${aberto ? 'rotate-180' : ''}`}
+          className={`material-symbols-outlined ${variant === 'chip' ? 'text-icone-sm' : 'text-icone-md text-on-surface-variant'} transition-transform duration-200 ${aberto ? 'rotate-180' : ''}`}
         >
           expand_more
         </span>
@@ -203,7 +203,7 @@ function Select<V extends string>({
             maxHeight: ALTURA_MAXIMA,
             ...(posicao.paraCima ? { bottom: window.innerHeight - posicao.top } : { top: posicao.top }),
           }}
-          className={`z-[60] overflow-y-auto overscroll-contain p-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-high shadow-2xl shadow-black/40 outline-none motion-safe:animate-[selectIn_150ms_ease-out] ${posicao.paraCima ? 'origin-bottom' : 'origin-top'}`}
+          className={`z-[60] overflow-y-auto overscroll-contain p-2 rounded-xl border border-outline-variant/60 bg-surface-container-high shadow-2xl shadow-black/40 outline-none motion-safe:animate-[selectIn_150ms_ease-out] ${posicao.paraCima ? 'origin-bottom' : 'origin-top'}`}
         >
           {options.map((o, i) => {
             const marcada = o.value === value
@@ -216,12 +216,12 @@ function Select<V extends string>({
                 aria-selected={marcada}
                 onPointerEnter={() => setIndiceAtivo(i)}
                 onClick={() => escolher(i)}
-                className={`flex items-center gap-3 min-h-[44px] px-3 py-2 rounded-lg text-sm cursor-pointer select-none transition-colors ${
+                className={`flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg text-sm cursor-pointer select-none transition-colors ${
                   i === indiceAtivo ? 'bg-primary/10' : ''
                 } ${marcada ? 'text-primary font-semibold' : 'text-on-surface'}`}
               >
                 {o.icon && (
-                  <span aria-hidden="true" className={`material-symbols-outlined text-lg ${marcada ? 'text-primary' : 'text-on-surface-variant'}`}>
+                  <span aria-hidden="true" className={`material-symbols-outlined text-icone-md ${marcada ? 'text-primary' : 'text-on-surface-variant'}`}>
                     {o.icon}
                   </span>
                 )}
@@ -229,7 +229,7 @@ function Select<V extends string>({
                   <span className="block truncate">{o.label}</span>
                   {o.descricao && <span className="block text-xs font-normal text-on-surface-variant truncate">{o.descricao}</span>}
                 </span>
-                <span aria-hidden="true" className={`material-symbols-outlined text-lg text-primary ${marcada ? '' : 'invisible'}`}>
+                <span aria-hidden="true" className={`material-symbols-outlined text-icone-md text-primary ${marcada ? '' : 'invisible'}`}>
                   check
                 </span>
               </li>

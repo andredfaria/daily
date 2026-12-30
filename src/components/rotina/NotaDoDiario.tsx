@@ -50,7 +50,7 @@ const NotaDoDiario: React.FC<Props> = ({ nota, dia, onSalvar, onApagar }) => {
     <div className="flex items-start gap-1">
       <div className="flex-1 min-w-0 pt-2">
         <p className="text-sm text-on-surface whitespace-pre-wrap break-words">{nota.texto}</p>
-        {rodape && <p className="text-xs text-on-surface-variant tabular-nums mt-0.5">{rodape}</p>}
+        {rodape && <p className="text-xs text-on-surface-variant tabular-nums mt-1">{rodape}</p>}
       </div>
       <BotaoIcone icone="edit" rotulo="Editar nota" onClick={() => setTexto(nota.texto)} />
       <BotaoIcone icone="delete" rotulo="Apagar nota" perigo onClick={onApagar} />

@@ -47,15 +47,15 @@ const AtivosAnalise: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <span aria-hidden="true" className="material-symbols-outlined text-primary text-4xl animate-spin">progress_activity</span>
+      <div className="flex items-center justify-center py-8">
+        <span aria-hidden="true" className="material-symbols-outlined text-primary text-icone-xl animate-spin">progress_activity</span>
       </div>
     )
   }
 
   if (erro) {
     return (
-      <div className="glass-card rounded-2xl border border-error/30 p-4 flex items-center gap-3">
+      <div className="glass-card rounded-2xl border border-error/30 p-4 md:p-6 flex items-center gap-4">
         <span aria-hidden="true" className="material-symbols-outlined text-error">error</span>
         <p className="text-sm text-on-surface flex-1">Erro ao carregar a carteira.</p>
         <button onClick={carregar} className="btn-ghost text-xs min-h-[44px]">Tentar de novo</button>
@@ -66,12 +66,12 @@ const AtivosAnalise: React.FC = () => {
   const titulos = rendaFixa?.titulos ?? []
   if (ativos.length === 0 && titulos.length === 0) {
     return (
-      <div className="glass-card rounded-2xl border border-outline-variant/50 p-12 text-center">
-        <span aria-hidden="true" className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">trending_up</span>
+      <div className="glass-card rounded-2xl border border-outline-variant/50 p-8 text-center">
+        <span aria-hidden="true" className="material-symbols-outlined text-icone-xl text-on-surface-variant mb-4 block">trending_up</span>
         <p className="text-on-surface font-semibold mb-1">Carteira vazia</p>
         <p className="text-sm text-on-surface-variant mb-4">Cadastre um ativo para ver a análise aqui.</p>
         <button onClick={() => navigate('/ativos/carteira')} className="btn-primary mx-auto">
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
           Adicionar Ativo
         </button>
       </div>
@@ -86,10 +86,10 @@ const AtivosAnalise: React.FC = () => {
   const desatualizados = ativos.filter((a) => a.quote_stale && a.last_quote_at !== null)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 md:space-y-8">
       {desatualizados.length > 0 && (
-        <div className="glass-card rounded-2xl border border-outline-variant/50 p-3 flex items-center gap-2">
-          <span aria-hidden="true" className="material-symbols-outlined text-warning text-lg">schedule</span>
+        <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 flex items-center gap-2">
+          <span aria-hidden="true" className="material-symbols-outlined text-warning text-icone-md">schedule</span>
           <p className="text-xs text-on-surface-variant">
             {desatualizados.length === 1 ? 'Uma cotação é' : `${desatualizados.length} cotações são`} de{' '}
             {formatDate(desatualizados[0].last_quote_at!)} — mercado fechado.
@@ -97,23 +97,21 @@ const AtivosAnalise: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
+          destaque
           icon="account_balance_wallet"
           label="Patrimônio"
           value={formatBRL(posicao.patrimonio + fixa.bruto)}
           sub={fixa.bruto > 0 && posicao.patrimonio > 0 ? `${formatBRL(fixa.bruto)} em renda fixa` : undefined}
-          iconColor="text-primary"
-          iconBg="bg-primary/15"
         />
         <StatCard
           icon="payments"
           label="Investido"
           value={formatBRL(posicao.investido + fixa.aplicado)}
-          iconColor="text-on-surface-variant"
-          iconBg="bg-surface-container-high"
         />
         <StatCard
+          alerta={!positivo}
           icon={positivo ? 'trending_up' : 'trending_down'}
           label="Retorno total"
           value={formatComSinal(retorno.valor)}
@@ -121,8 +119,6 @@ const AtivosAnalise: React.FC = () => {
             retorno.pct === null ? null : `${positivo ? '+' : '−'}${Math.abs(retorno.pct).toFixed(1).replace('.', ',')}%`,
             posicao.proventos > 0 || posicao.realizado !== 0 ? 'com vendas e proventos' : null,
           ].filter(Boolean).join(' · ') || undefined}
-          iconColor={positivo ? 'text-tertiary' : 'text-error'}
-          iconBg={positivo ? 'bg-tertiary/15' : 'bg-error/15'}
         />
         <StatCard
           icon="inventory_2"
@@ -133,8 +129,6 @@ const AtivosAnalise: React.FC = () => {
             posicao.watchlist > 0 ? `${posicao.watchlist} em observação` : null,
             posicao.semCotacao > 0 ? `${posicao.semCotacao} sem cotação` : null,
           ].filter(Boolean).join(' · ') || undefined}
-          iconColor="text-primary"
-          iconBg="bg-primary/15"
         />
       </div>
 

@@ -16,7 +16,7 @@ const Interruptor: React.FC<Props> = ({ rotulo, descricao, ligado, onChange, dis
     aria-checked={ligado}
     disabled={disabled}
     onClick={() => onChange(!ligado)}
-    className="w-full min-h-[44px] flex items-center justify-between gap-3 text-left rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+    className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
   >
     <span>
       <span className="block text-sm font-medium text-on-surface">{rotulo}</span>

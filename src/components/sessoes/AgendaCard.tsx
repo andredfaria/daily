@@ -56,29 +56,29 @@ const AgendaCard: React.FC = () => {
     <div className="section-card">
       <div className="flex items-center gap-2 mb-2">
         <span className="material-symbols-outlined text-primary" aria-hidden="true">calendar_month</span>
-        <h2 className="text-base font-semibold text-on-surface">Vencimentos na agenda</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Vencimentos na agenda</h2>
       </div>
-      <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
+      <p className="text-xs text-on-surface-variant mb-4">
         Um link para o Calendário do iPhone ou o Google Agenda mostrar as contas em aberto no dia do vencimento. Quem decide
         de quanto em quanto tempo atualizar é o aplicativo de agenda, então o lembrete no WhatsApp continua sendo o aviso em dia.
       </p>
 
       {link && (
-        <div className="rounded-xl border border-primary/40 bg-primary/5 p-3 mb-4">
+        <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 mb-4">
           <p className="text-sm font-medium text-on-surface mb-1">Seu link</p>
-          <p className="text-xs text-on-surface-variant mb-2 leading-relaxed">
+          <p className="text-xs text-on-surface-variant mb-2">
             Ele aparece só agora, e quem tiver o link vê seus vencimentos. No Google Agenda (pelo computador): Outras agendas ›
             Do URL.
           </p>
           <code className="block break-all text-xs bg-surface-container rounded-lg p-2 mb-2 select-all">{link}</code>
           <div className="flex flex-wrap gap-2">
-            <button onClick={copiar} className="btn-primary flex-1 justify-center min-h-[44px]">
-              <span className="material-symbols-outlined text-lg" aria-hidden="true">content_copy</span>
+            <button onClick={copiar} className="btn-secondary flex-1 justify-center min-h-[44px]">
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">content_copy</span>
               Copiar
             </button>
             {/* webcal:// abre direto a tela de assinatura do iPhone e do Mac. */}
             <a href={link.replace(/^https?:/, 'webcal:')} className="btn-ghost flex-1 justify-center min-h-[44px] whitespace-nowrap">
-              <span className="material-symbols-outlined text-lg" aria-hidden="true">event_available</span>
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">event_available</span>
               Abrir no iPhone
             </a>
           </div>
@@ -89,7 +89,7 @@ const AgendaCard: React.FC = () => {
         <div className="h-12 rounded-xl bg-surface-container animate-pulse" />
       ) : feed ? (
         <>
-          <label className="flex items-center gap-3 min-h-[44px] text-sm text-on-surface cursor-pointer">
+          <label className="flex items-center gap-2 min-h-[44px] text-sm text-on-surface cursor-pointer">
             <input type="checkbox" checked={feed.show_amount} onChange={alternarValor} disabled={ocupado} className="w-5 h-5 accent-primary" />
             Mostrar o valor das contas
           </label>
@@ -100,7 +100,7 @@ const AgendaCard: React.FC = () => {
           </p>
           <div className="flex flex-wrap gap-2">
             <button onClick={gerar} disabled={ocupado} className="btn-ghost flex-1 justify-center min-h-[44px] whitespace-nowrap">
-              <span className="material-symbols-outlined text-lg" aria-hidden="true">refresh</span>
+              <span className="material-symbols-outlined text-icone-md" aria-hidden="true">refresh</span>
               Trocar link
             </button>
             <button
@@ -114,7 +114,7 @@ const AgendaCard: React.FC = () => {
         </>
       ) : (
         <button onClick={gerar} disabled={ocupado} className="btn-ghost w-full justify-center">
-          <span className="material-symbols-outlined text-lg" aria-hidden="true">link</span>
+          <span className="material-symbols-outlined text-icone-md" aria-hidden="true">link</span>
           {ocupado ? 'Gerando...' : 'Gerar link da agenda'}
         </button>
       )}

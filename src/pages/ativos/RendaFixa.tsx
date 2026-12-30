@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext'
 import type { RendaFixaResponse, TituloRendaFixa } from '../../types'
 import { erroDaApi } from '../../utils/erros'
 import { formatBRL, formatComSinal, formatDate } from '../../utils/format'
+import { Destaque } from '../../components/ui/Destaque'
 
 const RendaFixa: React.FC = () => {
   const [dados, setDados] = useState<RendaFixaResponse | null>(null)
@@ -59,18 +60,14 @@ const RendaFixa: React.FC = () => {
   const { aplicado, bruto, liquido } = dados.total
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 md:space-y-8">
       {dados.titulos.length > 0 && (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs text-on-surface-variant">Vale hoje, antes do imposto</p>
-            <p className="text-3xl font-bold text-on-surface">{formatBRL(bruto)}</p>
-            <p className="text-sm text-on-surface-variant tabular-nums">
-              {formatBRL(aplicado)} aplicados · {formatBRL(liquido)} líquidos
-            </p>
-          </div>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Destaque rotulo="Vale hoje, antes do imposto" valor={formatBRL(bruto)}>
+            {formatBRL(aplicado)} aplicados · {formatBRL(liquido)} líquidos
+          </Destaque>
           <button onClick={() => setForm('novo')} className="btn-primary min-h-[44px]">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Novo título
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Novo título
           </button>
         </div>
       )}
@@ -92,7 +89,7 @@ const RendaFixa: React.FC = () => {
         <EstadoVazio icone="account_balance" titulo="CDB, Tesouro, LCI e outros">
           <p className="mb-4">Informe quanto aplicou e a taxa. O app calcula quanto vale hoje e quanto sobra depois do imposto.</p>
           <button onClick={() => setForm('novo')} className="btn-primary min-h-[44px] mx-auto">
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>Adicionar título
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>Adicionar título
           </button>
         </EstadoVazio>
       )}
@@ -120,12 +117,12 @@ const RendaFixa: React.FC = () => {
         <section>
           <button onClick={() => setVerEncerrados((v) => !v)} aria-expanded={verEncerrados} className="btn-ghost min-h-[44px] -ml-4">
             Resgatados ({encerrados.length})
-            <span className={`material-symbols-outlined text-lg transition-transform ${verEncerrados ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+            <span className={`material-symbols-outlined text-icone-md transition-transform ${verEncerrados ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
           </button>
           {verEncerrados && (
-            <ul className="glass-card rounded-2xl border border-outline-variant/50 px-5 py-2 divide-y divide-outline-variant/30">
+            <ul className="glass-card rounded-2xl border border-outline-variant/50 px-6 py-2 divide-y divide-outline-variant/30">
               {encerrados.map((t) => (
-                <li key={t.id} className="flex flex-wrap items-center gap-x-3 py-2 text-sm">
+                <li key={t.id} className="flex flex-wrap items-center gap-x-4 py-2 text-sm">
                   <span className="flex-1 min-w-[10rem]">
                     <span className="block text-on-surface">{t.nome}</span>
                     <span className="block text-xs text-on-surface-variant tabular-nums">

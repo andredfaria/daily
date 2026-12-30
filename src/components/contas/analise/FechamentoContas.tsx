@@ -47,9 +47,9 @@ export const FechamentoContas: React.FC = () => {
   const pctPago = total > 0 ? Math.round(((dados?.pago ?? 0) / total) * 100) : 0
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-5">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-on-surface">Fechamento do mês</h2>
+        <h2 className="text-xl font-semibold text-on-surface">Fechamento do mês</h2>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setMes(somarMeses(mes, -1))}
@@ -81,7 +81,7 @@ export const FechamentoContas: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm text-on-surface-variant tabular-nums">
-                Pago <span className="text-lg font-bold text-on-surface">{formatBRL(dados.pago)}</span> de {formatBRL(total)}
+                Pago <span className="text-xl font-semibold text-on-surface">{formatBRL(dados.pago)}</span> de {formatBRL(total)}
               </span>
               <span className="text-xs font-semibold text-tertiary tabular-nums">{pctPago}%</span>
             </div>
@@ -106,7 +106,7 @@ export const FechamentoContas: React.FC = () => {
                 <li key={c.category} className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="flex items-center gap-2 min-w-0 text-on-surface font-medium">
-                      <span aria-hidden="true" className="material-symbols-outlined text-lg flex-shrink-0 text-on-surface-variant">{info.icone}</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-icone-md flex-shrink-0 text-on-surface-variant">{info.icone}</span>
                       <span className="truncate">{info.nome}</span>
                     </span>
                     <span className="text-xs text-on-surface-variant flex-shrink-0 tabular-nums">
@@ -116,16 +116,16 @@ export const FechamentoContas: React.FC = () => {
                   <div className="h-1.5 rounded-full bg-outline-variant/20 overflow-hidden">
                     <div className="h-1.5 rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: cor }} />
                   </div>
-                  <ul className="space-y-1.5 pl-7">
+                  <ul className="space-y-2 pl-8">
                     {c.itens.map((item) => (
                       <li key={item.id} className="flex items-center gap-2 text-sm">
                         <span className="flex-1 min-w-0 truncate text-on-surface">{item.bill_name}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium flex-shrink-0 ${SELO[item.situacao]}`}>
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium flex-shrink-0 ${SELO[item.situacao]}`}>
                           {rotuloSituacao(item)}
                         </span>
                         <span className="w-24 text-right font-semibold text-on-surface flex-shrink-0 tabular-nums">
                           {formatBRL(item.amount)}
-                          {item.estimado && <span className="block text-[10px] font-normal text-on-surface-variant">estimado</span>}
+                          {item.estimado && <span className="block text-xs font-normal text-on-surface-variant">estimado</span>}
                         </span>
                       </li>
                     ))}

@@ -24,7 +24,7 @@ const Linha: React.FC<{
   onMarcar: () => void
   onCategoria: (chave: string) => void
 }> = ({ linha, marcada, categorias, onMarcar, onCategoria }) => (
-  <li className="flex items-start gap-1 py-1.5">
+  <li className="flex items-start gap-1 py-1">
     <label className="w-11 h-11 -ml-2 shrink-0 flex items-center justify-center cursor-pointer">
       <input
         type="checkbox"
@@ -35,7 +35,7 @@ const Linha: React.FC<{
       />
     </label>
     <div className={`flex-1 min-w-0 pt-2 ${marcada ? '' : 'opacity-70'}`}>
-      <p className="flex items-baseline justify-between gap-3">
+      <p className="flex items-baseline justify-between gap-4">
         <span className="text-sm font-medium text-on-surface break-words min-w-0">{linha.descricao}</span>
         <span className="text-sm font-semibold text-on-surface tabular-nums whitespace-nowrap">{formatBRL(linha.valor)}</span>
       </p>
@@ -45,7 +45,7 @@ const Linha: React.FC<{
       {linha.categoria !== null && marcada && (
         <Select
           variant="chip"
-          className="mt-1.5"
+          className="mt-2"
           aria-label={`Categoria de ${linha.descricao}`}
           value={linha.categoria}
           onChange={onCategoria}
@@ -76,7 +76,7 @@ const Grupo: React.FC<{
   if (linhas.length === 0) return null
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 pt-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 pt-4">
       <label className="flex items-start gap-1 cursor-pointer">
         <span className="w-11 h-11 -ml-2 shrink-0 flex items-center justify-center">
           <input
@@ -89,7 +89,7 @@ const Grupo: React.FC<{
           />
         </span>
         <span className="flex-1 min-w-0 pt-2">
-          <span className="flex items-baseline justify-between gap-3">
+          <span className="flex items-baseline justify-between gap-4">
             <span className="text-base font-semibold text-on-surface">{titulo}</span>
             <span className="text-xs text-on-surface-variant tabular-nums whitespace-nowrap">{quantas} de {linhas.length}</span>
           </span>
@@ -216,13 +216,13 @@ const ImportarExtrato: React.FC = () => {
   const totalGastos = escolhidas.reduce((s, l) => s + (l.tipo === 'gasto' ? l.valor : 0), 0)
 
   return (
-    <div className="space-y-5 animate-fadeIn max-w-3xl">
+    <div className="space-y-6 md:space-y-8 animate-fadeIn max-w-3xl">
       <Link to="/gastos/dia-a-dia" className="inline-flex items-center gap-1 min-h-[44px] text-sm font-medium text-on-surface-variant hover:text-on-surface">
-        <span className="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>Gastos
+        <span className="material-symbols-outlined text-icone-md" aria-hidden="true">arrow_back</span>Gastos
       </Link>
 
       {feito && (
-        <section role="status" className="glass-card rounded-2xl border border-tertiary/30 p-5 space-y-3">
+        <section role="status" className="glass-card rounded-2xl border border-tertiary/30 p-4 md:p-6 space-y-4">
           <p className="flex items-center gap-2 text-sm font-medium text-on-surface">
             <span className="material-symbols-outlined text-tertiary" aria-hidden="true">check_circle</span>
             {feito.gastos + feito.receitas > 0
@@ -236,9 +236,9 @@ const ImportarExtrato: React.FC = () => {
       )}
 
       {!previa && (
-        <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
+        <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
           <div>
-            <h2 className="text-base font-semibold text-on-surface">Importar extrato</h2>
+            <h2 className="text-xl font-semibold text-on-surface">Importar extrato</h2>
             <p className="text-sm text-on-surface-variant mt-1">
               No app ou no site do banco, exporte o extrato da conta ou a fatura do cartão em OFX. CSV também serve.
               Você confere tudo antes de gravar.
@@ -247,7 +247,7 @@ const ImportarExtrato: React.FC = () => {
           {/* Sem accept: o iPhone não conhece .ofx e deixaria o arquivo cinza. */}
           <label className={`btn-primary min-h-[44px] w-full sm:w-fit justify-center cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-on-surface ${lendo ? 'opacity-60 pointer-events-none' : ''}`}>
             <input type="file" onChange={escolher} disabled={lendo} className="sr-only" />
-            <span className="material-symbols-outlined text-lg" aria-hidden="true">upload_file</span>
+            <span className="material-symbols-outlined text-icone-md" aria-hidden="true">upload_file</span>
             {lendo ? 'Lendo…' : 'Escolher arquivo'}
           </label>
           {erro && <p role="alert" className="text-sm text-error">{erro}</p>}
@@ -255,11 +255,11 @@ const ImportarExtrato: React.FC = () => {
       )}
 
       {!previa && recentes.length > 0 && (
-        <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-          <h2 className="text-base font-semibold text-on-surface">Importações recentes</h2>
+        <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+          <h2 className="text-xl font-semibold text-on-surface">Importações recentes</h2>
           <ul className="divide-y divide-outline-variant/30 mt-1">
             {recentes.map((r) => (
-              <li key={r.lote} className="flex items-center gap-2 py-1.5">
+              <li key={r.lote} className="flex items-center gap-2 py-1">
                 <span className="flex-1 min-w-0 text-sm text-on-surface">
                   {contagem(r.gastos, r.receitas)}
                   <span className="block text-xs text-on-surface-variant tabular-nums">
@@ -275,11 +275,11 @@ const ImportarExtrato: React.FC = () => {
 
       {previa && grupos && arquivo && (
         <>
-          <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-3">
-            <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-primary mt-0.5" aria-hidden="true">description</span>
+          <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+            <div className="flex items-start gap-4">
+              <span className="material-symbols-outlined text-primary mt-1" aria-hidden="true">description</span>
               <div className="flex-1 min-w-0">
-                <h2 className="text-base font-semibold text-on-surface break-all">{arquivo.nome}</h2>
+                <h2 className="text-xl font-semibold text-on-surface break-all">{arquivo.nome}</h2>
                 <p className="text-xs text-on-surface-variant">
                   {previa.cartao ? 'Fatura de cartão' : 'Extrato'} de {periodoDe(previa.de, previa.ate)}
                   {previa.jaImportadas > 0 && ` · ${previa.jaImportadas} já ${previa.jaImportadas === 1 ? 'importado' : 'importados'} antes`}
@@ -317,7 +317,7 @@ const ImportarExtrato: React.FC = () => {
           />
 
           {previa.linhas.length > 0 && (
-            <div className="sticky bottom-[68px] md:bottom-4 z-20 flex items-center gap-3 rounded-2xl border border-outline-variant/50 bg-surface-container-high p-3 shadow-2xl">
+            <div className="sticky bottom-[68px] md:bottom-4 z-20 flex items-center gap-4 rounded-2xl border border-outline-variant/50 bg-surface-container-high p-4 shadow-2xl">
               <p className="flex-1 min-w-0 text-xs text-on-surface-variant">
                 {escolhidas.length === 0 ? 'Nada marcado' : contagem(escolhidas.filter((l) => l.tipo === 'gasto').length, escolhidas.filter((l) => l.tipo === 'receita').length)}
                 {totalGastos > 0 && <span className="block text-sm font-semibold text-on-surface tabular-nums">{formatBRL(totalGastos)}</span>}

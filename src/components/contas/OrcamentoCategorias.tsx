@@ -41,10 +41,10 @@ const Formulario: React.FC<{
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="space-y-3 rounded-xl bg-surface-container/40 p-3"
+      className="space-y-4 rounded-xl bg-surface-container/40 p-4"
       aria-label={inicial ? `Editar limite de ${infoCategoria(inicial.category, categorias).nome}` : 'Novo limite por categoria'}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {!inicial && (
           <SeletorCategoria id="limite-categoria" valor={categoria} onChange={setCategoria} categorias={categorias} />
         )}
@@ -65,10 +65,10 @@ const OrcamentoCategorias: React.FC<Props> = ({ orcamentos, categorias, onSalvar
   const semLimite = categorias.filter((c) => !orcamentos.some((o) => o.category === c.key))
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5 space-y-4">
-      <div className="flex items-start justify-between gap-3">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Limites por categoria</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Limites por categoria</h2>
           <p className="text-xs text-on-surface-variant">
             Valem para todo mês. Você recebe um aviso no WhatsApp ao chegar em 80% e em 100%.
           </p>
@@ -97,13 +97,13 @@ const OrcamentoCategorias: React.FC<Props> = ({ orcamentos, categorias, onSalvar
             )
           }
           return (
-            <li key={o.category} className="space-y-1.5">
+            <li key={o.category} className="space-y-2">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-xl text-on-surface-variant" aria-hidden="true">{info.icone}</span>
+                <span className="material-symbols-outlined text-icone-md text-on-surface-variant" aria-hidden="true">{info.icone}</span>
                 <span className="flex-1 min-w-0 text-sm font-medium text-on-surface truncate">{info.nome}</span>
                 <span className="text-right">
                   <span className={`block text-sm font-semibold tabular-nums ${o.pct >= 100 ? 'text-error' : 'text-on-surface'}`}>{formatBRL(o.gasto)}</span>
-                  <span className="block text-[11px] text-on-surface-variant tabular-nums">de {formatBRL(o.limite)}</span>
+                  <span className="block text-xs text-on-surface-variant tabular-nums">de {formatBRL(o.limite)}</span>
                 </span>
                 <BotaoIcone icone="edit" rotulo={`Editar limite de ${info.nome}`} onClick={() => setForm(o.category)} />
                 <BotaoIcone icone="close" rotulo={`Tirar limite de ${info.nome}`} perigo className="-ml-2" onClick={() => onSalvar(o.category, null)} />

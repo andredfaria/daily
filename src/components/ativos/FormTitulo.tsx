@@ -53,7 +53,7 @@ const FormTitulo: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
     <form
       onSubmit={salvar}
       onKeyDown={(e) => e.key === 'Escape' && onCancelar()}
-      className="glass-card rounded-2xl border border-primary/30 p-5 space-y-4"
+      className="glass-card rounded-2xl border border-primary/30 p-4 md:p-6 space-y-4"
       aria-label={inicial ? `Editar ${inicial.nome}` : 'Novo título de renda fixa'}
     >
       <div>
@@ -68,7 +68,7 @@ const FormTitulo: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
           className="input-field"
         />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="label" htmlFor={`titulo-tipo-${id}`}>Tipo</label>
           <Select id={`titulo-tipo-${id}`} value={tipo} onChange={trocarTipo} options={TIPOS_TITULO} />

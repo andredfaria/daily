@@ -133,17 +133,17 @@ interface SecaoProps {
 }
 
 const Secao: React.FC<SecaoProps> = ({ id, icone, titulo, descricao, children }) => (
-  <section className="section-card space-y-5" aria-labelledby={id}>
-    <header className="flex items-start gap-3">
+  <section className="section-card space-y-6" aria-labelledby={id}>
+    <header className="flex items-start gap-4">
       <span
-        className="material-symbols-outlined flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-xl text-primary"
+        className="material-symbols-outlined flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-icone-md text-primary"
         aria-hidden="true"
       >
         {icone}
       </span>
       <div>
-        <h2 id={id} className="text-base font-semibold text-on-surface">{titulo}</h2>
-        {descricao && <p className="mt-0.5 text-xs text-on-surface-variant">{descricao}</p>}
+        <h2 id={id} className="text-xl font-semibold text-on-surface">{titulo}</h2>
+        {descricao && <p className="mt-1 text-xs text-on-surface-variant">{descricao}</p>}
       </div>
     </header>
     {children}
@@ -162,7 +162,7 @@ const Opcao: React.FC<{ ativa: boolean; onClick: () => void; children: React.Rea
     role="radio"
     aria-checked={ativa}
     onClick={onClick}
-    className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+    className={`flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-2 rounded-xl border px-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
       ativa
         ? 'border-primary bg-primary/15 text-primary'
         : 'border-outline-variant/60 bg-surface-container text-on-surface-variant hover:border-outline hover:text-on-surface'
@@ -190,12 +190,12 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
     <div className="rounded-xl border border-outline-variant/50 bg-surface-container/40 p-4">
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="material-symbols-outlined text-lg text-primary" aria-hidden="true">
+          <span className="material-symbols-outlined text-icone-md text-primary" aria-hidden="true">
             {method.type === 'pix' ? 'qr_code' : 'barcode'}
           </span>
           <span className="text-sm font-semibold text-on-surface">{nomeCompleto}</span>
           {method.is_primary && total > 1 && (
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">Principal</span>
+            <span className="rounded-full bg-primary/15 px-2 py-1 text-xs font-semibold text-primary">Principal</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -203,7 +203,7 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
             <button
               type="button"
               onClick={() => onPrimary(method.draftId)}
-              className="min-h-[44px] cursor-pointer rounded-lg px-3 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
+              className="min-h-[44px] cursor-pointer rounded-lg px-4 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
             >
               Tornar principal
             </button>
@@ -214,7 +214,7 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
             aria-label={`Remover ${nomeCompleto}`}
             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-error/15 hover:text-error"
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">delete</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-icone-md">delete</span>
           </button>
         </div>
       </div>
@@ -281,7 +281,7 @@ const PaymentMethodCard: React.FC<PaymentMethodCardProps> = ({ method, index, to
             onChange={(e) => onChange(method.draftId, 'boleto_code', e.target.value.replace(/\D/g, '').slice(0, 48))}
             placeholder="Cole o código do boleto"
             aria-describedby={`boleto-${method.draftId}-hint`}
-            className="input-field font-mono tabular-nums"
+            className="input-field tabular-nums"
           />
           <p id={`boleto-${method.draftId}-hint`} className="mt-1 text-xs text-on-surface-variant">
             {method.boleto_code.length > 0
@@ -486,7 +486,7 @@ const BillForm: React.FC = () => {
 
   if (fetchLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6" aria-busy="true" aria-label="Carregando conta">
+      <div className="max-w-6xl space-y-6" aria-busy="true" aria-label="Carregando conta">
         <div className="h-12 w-56 rounded-xl shimmer-bg" />
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-6">
@@ -521,16 +521,16 @@ const BillForm: React.FC = () => {
       {loading ? (
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-on-primary-fixed border-t-transparent" aria-hidden="true" />
       ) : (
-        <span className="material-symbols-outlined text-lg" aria-hidden="true">check</span>
+        <span className="material-symbols-outlined text-icone-md" aria-hidden="true">check</span>
       )}
       {loading ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Criar conta'}
     </button>
   )
 
   return (
-    <div className="mx-auto max-w-6xl animate-fadeIn">
+    <div className="max-w-6xl animate-fadeIn">
       {/* Cabeçalho */}
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex items-center gap-4">
         <Link
           to="/contas"
           aria-label="Voltar para contas"
@@ -539,8 +539,7 @@ const BillForm: React.FC = () => {
           <span aria-hidden="true" className="material-symbols-outlined">arrow_back</span>
         </Link>
         <div className="min-w-0">
-          <p className="text-xs text-on-surface-variant">Contas</p>
-          <h2 className="truncate text-xl font-semibold text-on-surface">{isEdit ? 'Editar conta' : 'Nova conta'}</h2>
+          <p className="text-sm text-on-surface-variant">Voltar para Contas</p>
         </div>
       </div>
 
@@ -567,16 +566,16 @@ const BillForm: React.FC = () => {
               />
               {errors.name && (
                 <p id="conta-nome-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                  <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">error</span>
                   {errors.name}
                 </p>
               )}
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <p id="conta-categoria" className="label mb-0">Categoria</p>
-                <Link to="/gastos" className="inline-flex items-center min-h-[44px] -my-3.5 text-xs font-medium text-primary hover:underline">
+                <Link to="/gastos" className="inline-flex items-center min-h-[44px] -my-4 text-xs font-medium text-primary hover:underline">
                   Gerenciar em Gastos
                 </Link>
               </div>
@@ -589,12 +588,12 @@ const BillForm: React.FC = () => {
                     onClick={() => setCategory(category === c.key ? '' : c.key)}
                     className="justify-start"
                   >
-                    <span className="material-symbols-outlined text-lg" aria-hidden="true">{c.icone}</span>
+                    <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{c.icone}</span>
                     <span className="truncate">{c.nome}</span>
                   </Opcao>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-on-surface-variant">
+              <p className="mt-2 text-xs text-on-surface-variant">
                 As mesmas categorias dos gastos, para a análise comparar os dois.
               </p>
             </div>
@@ -617,7 +616,7 @@ const BillForm: React.FC = () => {
                 onClick={() => setMostrarDescricao(true)}
                 className="btn-ghost -ml-2 min-h-[44px] px-2 text-primary hover:text-primary"
               >
-                <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+                <span className="material-symbols-outlined text-icone-md" aria-hidden="true">add</span>
                 Adicionar observação
               </button>
             )}
@@ -632,7 +631,7 @@ const BillForm: React.FC = () => {
               ].map((o) => (
                 <Opcao key={o.label} ativa={isFixed === o.fixa} onClick={() => setIsFixed(o.fixa)} className="flex-col !gap-0 py-2">
                   <span className="font-semibold">{o.label}</span>
-                  <span className="text-[11px] font-normal">{o.dica}</span>
+                  <span className="text-xs font-normal">{o.dica}</span>
                 </Opcao>
               ))}
             </div>
@@ -658,7 +657,7 @@ const BillForm: React.FC = () => {
           <Secao id="secao-vencimento" icone="event" titulo="Vencimento e lembrete">
             <div>
               <p id="conta-recorrencia" className="label">Repete</p>
-              <div role="radiogroup" aria-labelledby="conta-recorrencia" className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+              <div role="radiogroup" aria-labelledby="conta-recorrencia" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {RECORRENCIAS.map((r) => (
                   <Opcao key={r.value} ativa={recurrenceType === r.value} onClick={() => setRecurrenceType(r.value)} className="px-2">
                     {r.label}
@@ -690,7 +689,7 @@ const BillForm: React.FC = () => {
             {POR_DIA_DA_SEMANA.includes(recurrenceType) && (
               <div>
                 <p id="conta-dia-semana" className="label">Dia da semana</p>
-                <div role="radiogroup" aria-labelledby="conta-dia-semana" className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                <div role="radiogroup" aria-labelledby="conta-dia-semana" className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                   {WEEKDAYS.map((day, idx) => (
                     <Opcao key={day} ativa={dayOfWeek === idx} onClick={() => setDayOfWeek(idx)} className="px-0">
                       <span aria-hidden="true">{day}</span>
@@ -719,7 +718,7 @@ const BillForm: React.FC = () => {
                 />
                 {errors.due_date && (
                   <p id="conta-vencimento-erro" role="alert" className="mt-1 flex items-center gap-1 text-xs text-error">
-                    <span aria-hidden="true" className="material-symbols-outlined text-base">error</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-icone-sm">error</span>
                     {errors.due_date}
                   </p>
                 )}
@@ -727,7 +726,7 @@ const BillForm: React.FC = () => {
             )}
 
             {recurrenceType !== 'once' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
                   <p id="conta-termina" className="label">Termina</p>
                   <div role="radiogroup" aria-labelledby="conta-termina" className="grid grid-cols-2 gap-2 sm:max-w-md">
@@ -761,9 +760,9 @@ const BillForm: React.FC = () => {
               </div>
             )}
 
-            <div className="border-t border-outline-variant/30 pt-5">
+            <div className="border-t border-outline-variant/30 pt-6">
               <p id="conta-antecedencia" className="label">Lembrete no WhatsApp</p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-4">
                 <div
                   role="group"
                   aria-labelledby="conta-antecedencia"
@@ -776,7 +775,7 @@ const BillForm: React.FC = () => {
                     onClick={() => setDaysBeforeAlert((v) => Math.max(0, v - 1))}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-l-xl text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-lg">remove</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-icone-md">remove</span>
                   </button>
                   <span aria-live="polite" className="w-10 text-center text-base font-semibold tabular-nums text-on-surface">
                     {daysBeforeAlert}
@@ -788,7 +787,7 @@ const BillForm: React.FC = () => {
                     onClick={() => setDaysBeforeAlert((v) => Math.min(30, v + 1))}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-r-xl text-on-surface transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-icone-md">add</span>
                   </button>
                 </div>
                 <span className="text-sm text-on-surface-variant">
@@ -808,11 +807,11 @@ const BillForm: React.FC = () => {
             descricao="Opcional. O lembrete leva a chave ou o código, prontos para copiar."
           >
             {paymentMethods.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-5 text-center text-sm text-on-surface-variant">
+              <p className="rounded-xl border border-dashed border-outline-variant/60 px-4 py-6 text-center text-sm text-on-surface-variant">
                 Nenhuma forma de pagamento.
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {paymentMethods.map((method, index) => (
                   <PaymentMethodCard
                     key={method.draftId}
@@ -834,7 +833,7 @@ const BillForm: React.FC = () => {
                   onClick={() => handleAddMethod(t)}
                   className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-outline-variant/70 text-sm font-medium text-on-surface-variant transition-colors hover:border-primary/60 hover:text-primary"
                 >
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">{t === 'pix' ? 'qr_code' : 'barcode'}</span>
+                  <span className="material-symbols-outlined text-icone-md" aria-hidden="true">{t === 'pix' ? 'qr_code' : 'barcode'}</span>
                   Adicionar {t === 'pix' ? 'PIX' : 'boleto'}
                 </button>
               ))}
@@ -844,8 +843,8 @@ const BillForm: React.FC = () => {
 
         {/* Resumo: coluna fixa no desktop; no celular vem depois das seções */}
         <aside className="space-y-4 lg:sticky lg:top-6" aria-label="Resumo da conta">
-          <div className="section-card space-y-5">
-            <div className="flex items-center gap-3">
+          <div className="section-card space-y-6">
+            <div className="flex items-center gap-4">
               <span
                 className="material-symbols-outlined flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-primary"
                 aria-hidden="true"
@@ -859,29 +858,29 @@ const BillForm: React.FC = () => {
             </div>
 
             <div>
-              <p className="text-2xl font-bold tabular-nums text-on-surface">
+              <p className="text-xl font-semibold tabular-nums text-on-surface">
                 {valorNumero !== null ? formatBRL(valorNumero) : 'R$ —'}
               </p>
               <p className="text-xs text-on-surface-variant">{isFixed ? 'Valor fixo' : 'Estimativa mensal'}</p>
             </div>
 
-            <ul className="space-y-2.5 text-sm text-on-surface">
+            <ul className="space-y-2 text-sm text-on-surface">
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">event</span>
+                <span className="material-symbols-outlined text-icone-md text-on-surface-variant" aria-hidden="true">event</span>
                 {fraseVencimento(recurrenceType, dayOfMonth, dayOfWeek, dueDate)}
               </li>
               {recurrenceType !== 'once' && parcelado && (
                 <li className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">event_repeat</span>
+                  <span className="material-symbols-outlined text-icone-md text-on-surface-variant" aria-hidden="true">event_repeat</span>
                   {parseNumericInput(parcelas) ? `${parseNumericInput(parcelas)} vezes, depois se desativa` : 'Número de vezes a definir'}
                 </li>
               )}
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">notifications</span>
+                <span className="material-symbols-outlined text-icone-md text-on-surface-variant" aria-hidden="true">notifications</span>
                 {lembrete}
               </li>
               <li className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-lg text-on-surface-variant" aria-hidden="true">account_balance_wallet</span>
+                <span className="material-symbols-outlined text-icone-md text-on-surface-variant" aria-hidden="true">account_balance_wallet</span>
                 {metodosOk.length === 0
                   ? 'Sem forma de pagamento'
                   : metodosOk.map((m) => (m.type === 'pix' ? 'PIX' : 'Boleto')).join(' · ')}
@@ -916,7 +915,7 @@ const BillForm: React.FC = () => {
         </aside>
 
         {/* Ação no celular e tablet: presa acima da barra de navegação, sempre à mão */}
-        <div className="sticky bottom-[64px] z-30 -mx-4 flex gap-2 border-t border-outline-variant/40 bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-6 md:px-6 lg:hidden">
+        <div className="sticky bottom-[64px] z-30 -mx-4 flex gap-2 border-t border-outline-variant/40 bg-background/95 px-4 py-4 backdrop-blur md:bottom-0 md:-mx-8 md:px-8 lg:hidden">
           <Link to="/contas" className="btn-ghost min-h-[48px] justify-center">Cancelar</Link>
           {botaoSalvar('flex-1')}
         </div>

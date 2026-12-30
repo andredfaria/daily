@@ -30,8 +30,8 @@ const Dica: React.FC<{ active?: boolean; payload?: Array<{ payload: DiaGasto }> 
   const p = active ? payload?.[0]?.payload : undefined
   if (!p) return null
   return (
-    <div className="rounded-xl border border-outline-variant bg-[#1f1f25] px-3 py-2 text-xs shadow-lg">
-      <p className="text-on-surface-variant capitalize mb-0.5">{rotuloDia(p.dia)}</p>
+    <div className="rounded-xl border border-outline-variant bg-[#1f1f25] px-4 py-2 text-xs shadow-lg">
+      <p className="text-on-surface-variant capitalize mb-1">{rotuloDia(p.dia)}</p>
       <p className="text-sm font-semibold text-on-surface tabular-nums">{formatBRL(p.total)}</p>
       <p className="text-on-surface-variant">
         {p.quantidade === 0 ? 'Sem gasto' : p.quantidade === 1 ? '1 gasto' : `${p.quantidade} gastos`}
@@ -53,7 +53,7 @@ const TooltipCategorias: React.FC<{
     .filter((categoria) => categoria.valor > 0)
   const total = valores.reduce((soma, categoria) => soma + categoria.valor, 0)
   return (
-    <div className="rounded-xl border border-outline-variant bg-[#1f1f25] px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-xl border border-outline-variant bg-[#1f1f25] px-4 py-2 text-xs shadow-lg">
       <p className="text-on-surface-variant capitalize mb-1">{rotuloDia(ponto.dia)}</p>
       {valores.map((categoria) => (
         <p key={categoria.key} className="flex justify-between gap-4 text-on-surface-variant">
@@ -67,9 +67,9 @@ const TooltipCategorias: React.FC<{
 
 const Destaque: React.FC<{ rotulo: React.ReactNode; valor: string; detalhe?: string }> = ({ rotulo, valor, detalhe }) => (
   <div className="min-w-0">
-    <p className="flex items-center gap-1.5 text-[11px] text-on-surface-variant uppercase tracking-wide">{rotulo}</p>
+    <p className="flex items-center gap-2 text-xs text-on-surface-variant uppercase tracking-wide">{rotulo}</p>
     <p className="text-base font-semibold text-on-surface truncate tabular-nums">{valor}</p>
-    {detalhe && <p className="text-[11px] text-on-surface-variant capitalize truncate">{detalhe}</p>}
+    {detalhe && <p className="text-xs text-on-surface-variant capitalize truncate">{detalhe}</p>}
   </div>
 )
 
@@ -100,14 +100,14 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
       dataKey="numero"
       ticks={marcas}
       interval={0}
-      tick={{ fontSize: 11, fill: COR_EIXO }}
+      tick={{ fontSize: 12, fill: COR_EIXO }}
       axisLine={{ stroke: COR_GRADE }}
       tickLine={false}
     />
   )
   const eixoY = (
     <YAxis
-      tick={{ fontSize: 11, fill: COR_EIXO }}
+      tick={{ fontSize: 12, fill: COR_EIXO }}
       width={48}
       axisLine={false}
       tickLine={false}
@@ -116,10 +116,10 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
   )
 
   return (
-    <section className="glass-card rounded-2xl border border-outline-variant/50 p-5">
-      <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+    <section className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <div className="flex items-start justify-between gap-4 mb-4 flex-wrap">
         <div>
-          <h2 className="text-base font-semibold text-on-surface">Dia a dia</h2>
+          <h2 className="text-xl font-semibold text-on-surface">Dia a dia</h2>
           <p className="text-xs text-on-surface-variant">
             {categoria ? `Só ${categoria}. ` : ''}Toque num dia para ver os gastos dele.
           </p>
@@ -130,8 +130,8 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
               key={v}
               onClick={() => setVisao(v)}
               aria-pressed={visao === v}
-              className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                visao === v ? 'bg-primary text-on-primary-fixed' : 'text-on-surface-variant hover:text-on-surface'
+              className={`min-h-[44px] px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                visao === v ? 'bg-primary/15 text-primary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               {rotulo}
@@ -140,7 +140,7 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
         </div>
       </div>
 
-      {visao !== 'categorias' && <div className="grid grid-cols-3 gap-3 mb-4">
+      {visao !== 'categorias' && <div className="grid grid-cols-3 gap-4 mb-4">
         <Destaque
           rotulo={visao === 'barras' || visao === 'linha'
             ? <><span className="w-3 border-t border-dashed border-outline" aria-hidden="true" />Média/dia</>
@@ -218,9 +218,9 @@ const DiaADiaGastos: React.FC<Props> = ({ resumo, categoria, diaSelecionado, onS
         </ResponsiveContainer>
       </div>
       {(visao === 'categorias' || visao === 'acumulado') && categoriasData.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2" aria-label="Legenda de categorias">
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label="Legenda de categorias">
           {categoriasData.map((item) => (
-            <span key={item.key} className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+            <span key={item.key} className="flex items-center gap-2 text-xs text-on-surface-variant">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: item.cor }} />
               {item.nome}
             </span>

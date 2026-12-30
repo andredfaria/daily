@@ -46,14 +46,14 @@ const SeusDadosCard: React.FC = () => {
     <section className="section-card" aria-labelledby="seus-dados-titulo">
       <div className="flex items-center gap-2 mb-2">
         <span className="material-symbols-outlined text-primary" aria-hidden="true">database</span>
-        <h2 id="seus-dados-titulo" className="text-base font-semibold text-on-surface">Seus dados</h2>
+        <h2 id="seus-dados-titulo" className="text-xl font-semibold text-on-surface">Seus dados</h2>
       </div>
       <p className="text-sm text-on-surface-variant mb-4">
         Baixe tudo o que você anotou. O backup sai em JSON, com chaves PIX visíveis: guarde em lugar seguro.
       </p>
 
-      <button onClick={() => baixar('backup')} disabled={baixando !== null} className="btn-primary min-h-[44px] w-full justify-center disabled:opacity-50">
-        <span className="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+      <button onClick={() => baixar('backup')} disabled={baixando !== null} className="btn-secondary min-h-[44px] w-full justify-center disabled:opacity-50">
+        <span className="material-symbols-outlined text-icone-md" aria-hidden="true">download</span>
         {baixando === 'backup' ? 'Preparando...' : 'Baixar backup completo'}
       </button>
 
@@ -91,7 +91,7 @@ const SeusDadosCard: React.FC = () => {
         loading={enviando}
         confirmDisabled={confirmacao.trim().toUpperCase() !== PALAVRA}
       >
-        <label htmlFor="confirmar-apagar" className="block text-sm text-on-surface mb-1.5">
+        <label htmlFor="confirmar-apagar" className="block text-sm text-on-surface mb-2">
           Digite <strong>{PALAVRA}</strong> para confirmar
         </label>
         <input

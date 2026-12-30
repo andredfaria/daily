@@ -62,7 +62,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {children}
       {/* No celular fica acima da barra inferior, para o botão não disputar toque com ela. */}
       <div
-        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-6 right-4 md:right-6 z-50 flex flex-col items-end gap-3 pointer-events-none"
+        className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-8 right-4 md:right-8 z-50 flex flex-col items-end gap-4 pointer-events-none"
         role="status"
         aria-live="polite"
       >

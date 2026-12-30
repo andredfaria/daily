@@ -16,14 +16,14 @@ export const ChecklistItemRanking: React.FC<ChecklistItemRankingProps> = ({ item
   })
 
   return (
-    <div className="glass-card rounded-2xl border border-outline-variant/50 p-6">
-      <h2 className="text-base font-semibold text-on-surface mb-1">Ranking de Itens</h2>
+    <div className="glass-card rounded-2xl border border-outline-variant/50 p-4 md:p-6">
+      <h2 className="text-xl font-semibold text-on-surface mb-1">Ranking de Itens</h2>
       <p className="text-xs text-on-surface-variant mb-4">Taxa de conclusão de cada item nos últimos 30 dias</p>
-      <div className="space-y-3">
+      <div className="space-y-4">
         {sorted.map((stat, i) => (
           <div key={stat.text} className="space-y-1">
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] font-bold text-on-surface-variant w-4 flex-shrink-0 text-right">{i + 1}</span>
+            <div className="flex items-center gap-4">
+              <span className="text-xs font-semibold text-on-surface-variant w-4 flex-shrink-0 text-right">{i + 1}</span>
               <span className="text-xs text-on-surface w-28 flex-shrink-0 truncate" title={stat.text}>{stat.text}</span>
               {stat.total_polls === 0 ? (
                 <span className="text-xs text-on-surface-variant italic">sem dados ainda</span>
@@ -40,17 +40,17 @@ export const ChecklistItemRanking: React.FC<ChecklistItemRankingProps> = ({ item
               )}
             </div>
             {!!stat.weekly_goal && (
-              <p className="text-[11px] text-on-surface-variant pl-[1.75rem] sm:pl-[8.75rem] tabular-nums">
+              <p className="text-xs text-on-surface-variant pl-[1.75rem] sm:pl-[8.75rem] tabular-nums">
                 Meta de {stat.weekly_goal}x por semana:{' '}
                 <span className={stat.week_done >= stat.weekly_goal ? 'text-tertiary' : 'text-on-surface'}>{stat.week_done} nesta semana</span>
                 {stat.weeks_streak > 1 && ` · ${stat.weeks_streak} semanas seguidas`}
               </p>
             )}
             {(stat.streak_current > 0 || stat.streak_best > 0) && (
-              <p className="text-[11px] text-on-surface-variant pl-[8.75rem] flex items-center gap-1">
+              <p className="text-xs text-on-surface-variant pl-[8.75rem] flex items-center gap-1">
                 <span
                   aria-hidden="true"
-                  className="material-symbols-outlined text-orange-400 text-base"
+                  className="material-symbols-outlined text-orange-400 text-icone-sm"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                 >
                   local_fire_department

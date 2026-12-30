@@ -9,9 +9,9 @@ const SemConexao: React.FC<{ onTentar: () => void }> = ({ onTentar }) => {
   }, [onTentar])
 
   return (
-    <main className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-      <span className="material-symbols-outlined text-4xl text-on-surface-variant" aria-hidden="true">cloud_off</span>
-      <h1 className="text-lg font-semibold text-on-surface">Sem conexão com o Rotina</h1>
+    <main className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+      <span className="material-symbols-outlined text-icone-xl text-on-surface-variant" aria-hidden="true">cloud_off</span>
+      <h1 className="text-xl font-semibold text-on-surface">Sem conexão com o Rotina</h1>
       <p className="max-w-xs text-sm text-on-surface-variant">
         Confira a internet. Seus dados ficam no servidor e nada se perdeu.
       </p>
