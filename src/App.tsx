@@ -21,6 +21,8 @@ import Convite from './pages/Convite'
 import ChecklistsShell from './pages/checklists/ChecklistsShell'
 import ChecklistsLista from './pages/checklists/ChecklistsLista'
 import ChecklistsAnalise from './pages/checklists/ChecklistsAnalise'
+import Medidas from './pages/checklists/Medidas'
+import Notas from './pages/checklists/Notas'
 import AtivosShell from './pages/ativos/AtivosShell'
 import AtivosCarteira from './pages/ativos/AtivosCarteira'
 import AtivosAnalise from './pages/ativos/AtivosAnalise'
@@ -31,7 +33,7 @@ import PlanejamentoShell from './pages/planejamento/PlanejamentoShell'
 import Saldo from './pages/planejamento/Saldo'
 import Economias from './pages/planejamento/Economias'
 import Assinaturas from './pages/planejamento/Assinaturas'
-import Lembretes from './pages/rotina/Lembretes'
+import Lembretes from './pages/checklists/Lembretes'
 import Diario from './pages/rotina/Diario'
 import AdminShell from './pages/admin/AdminShell'
 import AdminGeral from './pages/admin/AdminGeral'
@@ -113,6 +115,9 @@ const App: React.FC = () => {
                   <Route index element={<Navigate to="lista" replace />} />
                   <Route path="lista" element={<ChecklistsLista />} />
                   <Route path="analise" element={<ChecklistsAnalise />} />
+                  <Route path="lembretes" element={<Lembretes />} />
+                  <Route path="medidas" element={<Medidas />} />
+                  <Route path="notas" element={<Notas />} />
                 </Route>
                 <Route path="/planejamento" element={<PlanejamentoShell />}>
                   <Route index element={<Navigate to="saldo" replace />} />
@@ -120,7 +125,8 @@ const App: React.FC = () => {
                   <Route path="economias" element={<Economias />} />
                   <Route path="assinaturas" element={<Assinaturas />} />
                 </Route>
-                <Route path="/lembretes" element={<Lembretes />} />
+                {/* Os lembretes ficam nos Checklists; este endereço continua chegando lá. */}
+                <Route path="/lembretes" element={<Navigate to="/checklists/lembretes" replace />} />
                 <Route path="/diario" element={<Diario />} />
                 <Route path="/admin" element={<AdminShell />}>
                   <Route index element={<Navigate to="geral" replace />} />

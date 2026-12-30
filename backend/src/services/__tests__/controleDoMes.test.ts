@@ -1,11 +1,8 @@
 import { detectarAssinaturas, chaveDaAssinatura, GastoParaAnalise } from '../assinaturas'
 import { diaNoMes, mesesEntre, somarMeses, ultimoDiaDoMes } from '../datas'
 import { progressoDaMeta } from '../economias'
-import {
-  chaveDoAviso, linhaCategoriaNoGasto, montarOrcamento, nivelDoOrcamento, textoAlertaCategorias,
-} from '../orcamentoCategoria'
+import { linhaCategoriaNoGasto, montarOrcamento } from '../orcamentoCategoria'
 import { Receita, dataNoMes, deveSeparar, fimAntesDe, montarSaldo, receitasDoMes } from '../receitas'
-import { calcularVariacao, passouDoLimite, textoVariacao } from '../variacaoConta'
 
 describe('datas', () => {
   it('somam meses e recuam o dia que não existe', () => {
@@ -18,32 +15,15 @@ describe('datas', () => {
 })
 
 describe('orçamento por categoria', () => {
-  it('sobe de nível em 80% e em 100%, sem arredondar para cima', () => {
-    const nivel = (gasto: number) => nivelDoOrcamento(montarOrcamento('lazer', 300, gasto))
-    expect([nivel(239.99), nivel(240), nivel(299.99), nivel(300), nivel(450)]).toEqual([0, 80, 80, 100, 100])
+  it('a porcentagem não arredonda para cima', () => {
     // 0,29 / 1 em ponto flutuante dá 28,999…
-    expect(montarOrcamento('lazer', 100, 29).pct).toBe(29)
-  })
-
-  it('texto do alerta põe a mais apertada primeiro e diz quanto resta ou passou', () => {
-    const texto = textoAlertaCategorias(
-      [montarOrcamento('lazer', 200, 170), montarOrcamento('casa', 100, 130), montarOrcamento('outro', 50, 50)],
-      (k) => k.toUpperCase(),
-    )
-    const linhas = texto.split('\n').slice(2)
-    expect(linhas[0]).toMatch(/^🔴 \*CASA\*.*\(130%\), R\$.30,00 acima$/)
-    expect(linhas[1]).toMatch(/^🔴 \*OUTRO\*.*limite atingido$/)
-    expect(linhas[2]).toMatch(/^🟡 \*LAZER\*.*restam R\$.30,00$/)
+    expect([montarOrcamento('lazer', 100, 29).pct, montarOrcamento('lazer', 300, 299.99).pct]).toEqual([29, 99])
   })
 
   it('linha do /gasto mostra o limite só para quem definiu um', () => {
     expect(linhaCategoriaNoGasto('Lazer', 80, null)).toMatch(/^Lazer no mês: R\$.80,00$/)
     expect(linhaCategoriaNoGasto('Lazer', 80, montarOrcamento('lazer', 200, 80))).toMatch(/80,00 de R\$.200,00 \(40%\)$/)
     expect(linhaCategoriaNoGasto('Lazer', 250, montarOrcamento('lazer', 200, 250))).toMatch(/^🔴.*50,00 acima do limite$/)
-  })
-
-  it('chave do aviso cabe em ref_key (60) com o id de uma categoria criada', () => {
-    expect(chaveDoAviso('2026-12', 'x'.repeat(36), 100).length).toBeLessThanOrEqual(60)
   })
 })
 
@@ -90,22 +70,6 @@ describe('meta de economia', () => {
     expect(progressoDaMeta(1000, '2026-01-01', 1200, '2026-12-26')).toMatchObject({ concluida: true, atrasada: false, pct: 100, porMes: null })
     expect(progressoDaMeta(1000, '2026-01-01', 200, '2026-12-26')).toMatchObject({ concluida: false, atrasada: true, porMes: null })
     expect(progressoDaMeta(1000, null, 999.99, '2026-12-26')).toMatchObject({ pct: 99, falta: 0.01, porMes: null })
-  })
-})
-
-describe('variação de valor da conta', () => {
-  it('compara com a média dos 3 últimos pagamentos e exige ao menos 2', () => {
-    expect(calcularVariacao(150, [100])).toBeNull()
-    expect(calcularVariacao(150, [100, 100])).toEqual({ pct: 50, media: 100, base: 2 })
-    // O quarto (500) é antigo demais para entrar.
-    expect(calcularVariacao(90, [100, 110, 90, 500])).toEqual({ pct: -10, media: 100, base: 3 })
-  })
-
-  it('só avisa a partir do limiar, para cima ou para baixo, e null desliga', () => {
-    const v = (pct: number) => ({ pct, media: 100, base: 3 })
-    expect([passouDoLimite(v(19), 20), passouDoLimite(v(20), 20), passouDoLimite(v(-25), 20), passouDoLimite(v(90), null)])
-      .toEqual([false, true, true, false])
-    expect(textoVariacao(v(-25))).toMatch(/^📉 25% abaixo da média dos últimos 3 pagamentos/)
   })
 })
 

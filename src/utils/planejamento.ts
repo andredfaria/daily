@@ -1,9 +1,9 @@
 /** Textos do Planejamento: variação de conta, meta de economia e assinaturas. */
-import type { Assinatura, MetaEconomia, OrcamentoCategoria, VariacaoConta } from '../types'
+import type { Assinatura, MetaEconomia, OrcamentoCategoria, VariacaoDaConta } from '../types'
 import { formatBRL, formatDate } from './format'
 
-export const textoVariacao = (v: VariacaoConta): string =>
-  `${Math.abs(v.pct)}% ${v.pct > 0 ? 'acima' : 'abaixo'} da média dos últimos ${v.base} pagamentos (${formatBRL(v.media)})`
+export const textoVariacao = (v: VariacaoDaConta): string =>
+  `${Math.abs(v.pct)}% ${v.pct > 0 ? 'acima' : 'abaixo'} da média dos últimos ${v.pagamentos} pagamentos (${formatBRL(v.media)})`
 
 /** Nível do limite de categoria, igual ao do aviso no WhatsApp: 80% e 100%. */
 export const corDoOrcamento = (pct: number): 'primary' | 'warning' | 'error' =>

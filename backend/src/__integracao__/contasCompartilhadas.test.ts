@@ -163,8 +163,8 @@ describe('WhatsApp', () => {
     expect(await amb.mandarMensagem(rafa, '/paguei luz 150')).toContain('Luz de Camila paga (R$ 150,00')
     expect(await amb.mandarMensagem(camila, '/paguei luz 150')).toMatch(/^Luz já estava paga em \d\d\/\d\d por Rafa\.$/)
     // O último pagamento por comando foi do Rafa: a Camila não tem o que desfazer.
-    expect(await amb.mandarMensagem(camila, '/desfazer')).toContain('Nada para desfazer')
-    expect(await amb.mandarMensagem(rafa, '/desfazer')).toContain('voltou a ficar em aberto')
+    expect(await amb.mandarMensagem(camila, '/desfazer')).toContain('Não há nada para desfazer')
+    expect(await amb.mandarMensagem(rafa, '/desfazer')).toContain('voltou para em aberto')
     expect((await contaDe(camila, 'Luz')).ocorrencia_atual.paid_at).toBeNull()
   })
 

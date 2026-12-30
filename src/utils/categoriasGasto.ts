@@ -10,6 +10,8 @@ export interface CategoriaGasto {
   icone: string
   padrao: boolean
   oculta: boolean
+  /** Limite mensal de gastos; null ou ausente = sem limite. */
+  limite?: number | null
 }
 
 /**

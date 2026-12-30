@@ -244,8 +244,8 @@ router.patch('/:id', async (req: Request, res: Response) => {
          FROM bill_occurrences WHERE id = ?`,
       [req.params.id]
     )
-    // Voltar à estimativa não é um valor de verdade: não há o que comparar.
-    const variacao = r.valor === null ? null : await variacaoDaOcorrencia(req.params.id, req.userId!)
+    // Valor bem fora da média dos pagamentos anteriores: a tela avisa ao salvar.
+    const variacao = await variacaoDaOcorrencia(req.params.id, req.userId!)
     res.json({ ...atualizada[0], variacao })
   } catch (err: any) {
     console.error(err)

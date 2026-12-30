@@ -41,12 +41,13 @@ const CONDICAO_VAZIO = `
   AND NOT EXISTS (SELECT 1 FROM savings_goals s WHERE s.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM category_budgets o WHERE o.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM reminders l WHERE l.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM fixed_incomes f WHERE f.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM asset_operations p WHERE p.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM asset_dividends d WHERE d.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM allocation_targets t WHERE t.user_id = u.id)
   AND NOT EXISTS (SELECT 1 FROM household_members h WHERE h.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.user_id = u.id)
   AND u.created_at < NOW() - INTERVAL 7 DAY
   AND COALESCE(${ULTIMO_ACESSO}, u.created_at) < NOW() - INTERVAL 7 DAY`
 

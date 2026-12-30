@@ -1,9 +1,9 @@
 import React from 'react'
-import type { VariacaoConta } from '../../types'
+import type { VariacaoDaConta } from '../../types'
 import { textoVariacao } from '../../utils/planejamento'
 
 /** Selo da conta que fugiu da média dos últimos pagamentos. */
-const VariacaoSelo: React.FC<{ variacao: VariacaoConta }> = ({ variacao }) => {
+const VariacaoSelo: React.FC<{ variacao: VariacaoDaConta }> = ({ variacao }) => {
   const subiu = variacao.pct > 0
   return (
     <span

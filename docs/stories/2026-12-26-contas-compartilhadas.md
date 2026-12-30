@@ -42,7 +42,7 @@ Quando uma pessoa apaga a conta no Rotina, somem também os pagamentos que ela f
 
 ## Checklist
 
-- [x] Migration `044_contas_compartilhadas`
+- [x] Migration `051_contas_compartilhadas`
 - [x] 15 cenários de integração: convite, visibilidade, pagamento, totais, lembretes, saída e exclusão
 - [x] Fluxo completo no navegador com duas pessoas, no celular e no computador
 

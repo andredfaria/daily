@@ -192,7 +192,7 @@ describe('alocação-alvo', () => {
   })
 })
 
-describe('migration 042', () => {
+describe('migration 049', () => {
   it('quem já tinha ativos ganha uma posição inicial, uma vez só', async () => {
     const u = await amb.criarUsuario()
     await amb.pool.query(
@@ -202,7 +202,7 @@ describe('migration 042', () => {
     )
     const { runMigrations } = await import('../migrate')
     for (let i = 0; i < 2; i++) {
-      await amb.pool.query(`DELETE FROM migration_log WHERE name = '042_investimentos'`)
+      await amb.pool.query(`DELETE FROM migration_log WHERE name = '049_investimentos'`)
       await runMigrations()
     }
     const [rows]: any = await amb.pool.query(

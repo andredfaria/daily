@@ -15,7 +15,7 @@ const SECOES: Secao[] = [
   { id: 'gastos', titulo: 'Gastos', icone: 'payments' },
   { id: 'planejamento', titulo: 'Planejamento', icone: 'savings' },
   { id: 'checklists', titulo: 'Checklists', icone: 'checklist' },
-  { id: 'lembretes', titulo: 'Lembretes e diário', icone: 'alarm' },
+  { id: 'lembretes', titulo: 'Lembretes, diário e medidas', icone: 'alarm' },
   { id: 'ativos', titulo: 'Ativos', icone: 'trending_up' },
   { id: 'resumos', titulo: 'Resumos', icone: 'summarize' },
   { id: 'conta', titulo: 'Sua conta', icone: 'person' },
@@ -170,7 +170,7 @@ const ComoUsar: React.FC = () => {
             <>Em <Ir para="/contas/lista">Contas</Ir>, toque em <Nome>Nova Conta</Nome> e informe valor, recorrência (mensal, semanal, avulsa…) e, se quiser, a chave PIX ou o boleto. Conta parcelada se encerra sozinha depois da última parcela.</>,
             <>Marque a conta como <Nome>Fixa</Nome> quando o valor é sempre o mesmo (aluguel, internet) ou <Nome>Variável</Nome> quando muda todo mês (luz, água). Na variável, o valor cadastrado é uma estimativa: quando a fatura chegar, informe o valor real no card da conta.</>,
             <>Alguns dias antes e no dia do vencimento, chega um lembrete no WhatsApp com os dados de pagamento. A antecedência é de cada conta; o horário fica em <Ir para="/configuracoes">Configurações</Ir>.</>,
-            <>Pagou? Marque no card da conta ou mande <Cmd>/paguei luz 187,40</Cmd>. Se ela vier bem acima da média dos últimos pagamentos, o Rotina avisa.</>,
+            <>Pagou? <Nome>Reaja ao lembrete com 👍</Nome>, marque no card da conta ou mande <Cmd>/paguei luz 187,40</Cmd>. Na variável sem o valor do mês, o Rotina pede o valor. Se ela vier bem acima da média dos últimos pagamentos, o Rotina avisa.</>,
             <>Em <Ir para="/contas/historico">Histórico</Ir> ficam as contas pagas e as que faltam, mês a mês. Em <Ir para="/contas/analise">Análise</Ir>, o total por categoria, o fechamento do mês e a projeção do próximo.</>,
             <>Divide a casa com alguém? Em Configurações, no cartão <Nome>Contas compartilhadas</Nome>, convide a pessoa por link e escolha quais contas ela vê. Os dois recebem o lembrete e qualquer um pode pagar; a conta paga entra nos totais de quem pagou.</>,
           ]}
@@ -212,6 +212,7 @@ const ComoUsar: React.FC = () => {
             <>No horário, chega uma enquete no WhatsApp. Marque o que já fez; dá para voltar e marcar mais ao longo do dia.</>,
             <>Prefere digitar? Use <Cmd>/marcar academia</Cmd>, e <Cmd>/hoje</Cmd> mostra o que falta.</>,
             <>Cada meta pode ter os próprios dias, um horário só dela e quantas vezes por semana você quer cumprir. Com horários diferentes, sai uma enquete para cada horário.</>,
+            <>Em <Nome>Lembrar do que falta</Nome>, no formulário do checklist, escolha uma hora para receber uma mensagem com as metas ainda não marcadas.</>,
             <>Se o checklist ficar 3 dias seguidos sem nenhuma resposta, o envio dele é pausado. Retome pelo aviso na Home ou em Checklists. Os lembretes de contas continuam normalmente.</>,
           ]}
         />
@@ -222,9 +223,10 @@ const ComoUsar: React.FC = () => {
         <Titulo secao={secao('lembretes')} />
         <Passos
           itens={[
-            <>Mande <Cmd>me lembra de ligar para o dentista amanhã às 9h</Cmd> no WhatsApp ou crie em <Ir para="/lembretes">Lembretes</Ir>. Na hora marcada chega a mensagem.</>,
+            <>Mande <Cmd>me lembra de ligar para o dentista amanhã às 9h</Cmd> no WhatsApp ou crie em <Ir para="/checklists/lembretes">Lembretes</Ir>. Na hora marcada chega a mensagem.</>,
             <>Também dá para repetir: “todo dia às 8h”, “toda terça e quinta”, “todo dia 15”. Sem hora na frase, o lembrete sai às 9h.</>,
-            <>Com <Cmd>/nota dormi bem, corri 5 km</Cmd> você guarda uma nota no <Ir para="/diario">Diário</Ir>. Lá, cada dia junta as notas, os checklists, os gastos e as contas pagas, e a busca acha notas antigas.</>,
+            <>Com <Cmd>/nota dormi bem, corri 5 km</Cmd> você guarda uma nota no <Ir para="/diario">Diário</Ir>, e <Cmd>/notas</Cmd> traz as últimas. Lá, cada dia junta as notas, os checklists, os gastos e as contas pagas, e a busca acha notas antigas.</>,
+            <>Acompanhe água, peso, sono e o que mais quiser em <Ir para="/checklists/medidas">Medidas</Ir>, ou mande <Cmd>/registrar água 500</Cmd>. A semana entra no resumo semanal.</>,
           ]}
         />
       </section>
@@ -247,7 +249,7 @@ const ComoUsar: React.FC = () => {
       <section id="resumos" className="section-card scroll-mt-20">
         <Titulo secao={secao('resumos')} />
         <ul className="space-y-2 text-sm text-on-surface-variant leading-relaxed">
-          <li><Nome>Semanal:</Nome> às 8h do dia escolhido, com as contas da semana, os gastos, a variação da carteira e como foram os checklists.</li>
+          <li><Nome>Semanal:</Nome> às 8h do dia escolhido, com as contas da semana, os gastos, a variação da carteira, como foram os checklists e suas medidas.</li>
           <li><Nome>Mensal:</Nome> no dia 1º às 8h, o fechamento do mês anterior: contas, gastos e o limite de gastos.</li>
         </ul>
         <p className="text-xs text-on-surface-variant mt-3">
@@ -271,6 +273,16 @@ const ComoUsar: React.FC = () => {
       {/* Dúvidas */}
       <section id="duvidas" className="section-card scroll-mt-20">
         <Titulo secao={secao('duvidas')} />
+        <Duvida pergunta="Dá para instalar o Rotina no celular?">
+          <p>Sim. No iPhone, abra pelo Safari, toque em Compartilhar e em <strong className="text-on-surface">Adicionar à Tela de Início</strong>. No Android, abra pelo Chrome e escolha <strong className="text-on-surface">Instalar app</strong> no menu.</p>
+        </Duvida>
+        <Duvida pergunta="Dá para ver os vencimentos na agenda do celular?">
+          <p>Sim. Em <Link to="/configuracoes" className="text-primary font-medium">Configurações</Link>, gere o link em “Vencimentos na agenda” e assine no Calendário do iPhone ou no Google Agenda.</p>
+        </Duvida>
+        <Duvida pergunta="Como escrever a data no /lembrar?">
+          <p>Antes ou depois do que lembrar: <Cmd>amanhã 15h</Cmd>, <Cmd>sexta</Cmd>, <Cmd>10/01 às 8h30</Cmd>, <Cmd>em 30 min</Cmd>. Para repetir: <Cmd>todo dia 8h</Cmd>, <Cmd>toda quarta 19h</Cmd>, <Cmd>todo dia 10</Cmd>, <Cmd>todo dia útil 9h</Cmd>.</p>
+          <p>Sem hora, o aviso sai às 9h. A resposta sempre repete a data entendida; se não for a certa, mande <Cmd>/desfazer</Cmd>.</p>
+        </Duvida>
         <Duvida pergunta="Mandei um comando e não veio resposta">
           <p>Confira se a mensagem começa com <Cmd>/</Cmd>, se saiu do número cadastrado na sua conta e se não foi num grupo.</p>
           <p>Se tudo estiver certo e mesmo assim não vier resposta, mande <Cmd>/ajuda</Cmd>: se nem ele responder, o WhatsApp do Rotina está fora do ar no momento.</p>

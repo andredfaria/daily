@@ -43,7 +43,7 @@ describe('lembretes', () => {
     expect(data.proximos.find((l: any) => l.texto === 'Ligar pro dentista').data).toBe(amanha)
     expect(await amb.mandarMensagem(u, '/lembretes')).toContain('Ligar pro dentista')
 
-    expect(await amb.mandarMensagem(u, '/desfazer')).toContain('Apaguei o lembrete')
+    expect(await amb.mandarMensagem(u, '/desfazer')).toContain('Apaguei o último lembrete')
     expect((await u.api.get('/lembretes')).data.proximos).toHaveLength(1)
 
     // O log de atividade não guarda o que a pessoa escreveu.
@@ -64,14 +64,14 @@ describe('lembretes', () => {
     await u.api.post('/lembretes', { texto: 'Regar as plantas', data: hoje, hora: '07:00', repeticao: { tipo: 'weekly', dias: [0, 1, 2, 3, 4, 5, 6] } })
     const [[unico]]: any = await amb.pool.query("SELECT id FROM reminders WHERE user_id = ? AND recurrence = 'once'", [u.id])
     const ha3h = new Date(Math.floor((Date.now() - 3 * 3_600_000) / 60_000) * 60_000)
-    await amb.pool.query('UPDATE reminders SET remind_at = ? WHERE id = ?', [ha3h, unico.id])
-    await amb.pool.query("UPDATE reminders SET remind_at = ? WHERE user_id = ? AND recurrence = 'weekly'", [instanteSP(somarDias(hoje, -2), '07:00'), u.id])
+    await amb.pool.query('UPDATE reminders SET next_at = ? WHERE id = ?', [ha3h, unico.id])
+    await amb.pool.query("UPDATE reminders SET next_at = ? WHERE user_id = ? AND recurrence = 'daily'", [instanteSP(somarDias(hoje, -2), '07:00'), u.id])
 
     // Duas instâncias ao mesmo tempo: uma mensagem de cada só.
     await Promise.all([enviarLembretesVencidos(), enviarLembretesVencidos()])
     const textos = amb.waha.enviadas.map((e) => e.texto ?? '')
     expect(textos).toHaveLength(2)
-    expect(textos.find((t) => t.includes('Pagar o aluguel'))).toContain(`Era para as ${relogioSP(ha3h).hora}`)
+    expect(textos.find((t) => t.includes('Pagar o aluguel'))).toContain(`às ${relogioSP(ha3h).hora}`)
 
     const { data } = await u.api.get('/lembretes')
     expect(data.enviados.map((l: any) => l.texto)).toEqual(['Pagar o aluguel'])
@@ -84,7 +84,7 @@ describe('lembretes', () => {
     const { enviarLembretesVencidos } = await import('../services/lembretes')
     const { processarReenvios } = await import('../services/reenvio')
     await u.api.post('/lembretes', { texto: 'Tirar o lixo', data: somarDias(hoje, 1), hora: '10:00' })
-    await amb.pool.query('UPDATE reminders SET remind_at = ? WHERE user_id = ?', [new Date(Date.now() - 1000), u.id])
+    await amb.pool.query('UPDATE reminders SET next_at = ? WHERE user_id = ?', [new Date(Date.now() - 1000), u.id])
     amb.waha.falharCom = 422
     jest.spyOn(console, 'error').mockImplementation(() => {})
     await enviarLembretesVencidos()
@@ -126,7 +126,7 @@ describe('diário', () => {
     const outro = await amb.criarUsuario()
     expect((await outro.api.delete(`/diario/notas/${data.dias[0].notas[0].id}`)).status).toBe(404)
 
-    expect(await amb.mandarMensagem(u, '/desfazer')).toContain('Apaguei a nota')
+    expect(await amb.mandarMensagem(u, '/desfazer')).toContain('Apaguei a última nota')
     expect((await u.api.get('/diario')).data.dias[0].notas).toHaveLength(0)
   })
 })
@@ -152,7 +152,8 @@ describe('checklist com metas em horários diferentes', () => {
     await sendPollsForHour(8)
     expect(amb.waha.enviadas.map((e) => e.enquete?.options)).toEqual([['Academia', 'Água']])
     expect(amb.waha.enviadas[0].enquete!.name).toBe('Dia (manhã)')
-    expect(await amb.mandarMensagem(u, '/hoje')).toContain('Às 20h: Ler, Alongar')
+    // Só lista o que ainda vem: depois das 20h de verdade, esta linha não sai.
+    if (Number(relogioSP(new Date()).hora.slice(0, 2)) < 20) expect(await amb.mandarMensagem(u, '/hoje')).toContain('Às 20h: Ler, Alongar')
 
     const [slotManha]: any = (await amb.pool.query('SELECT waha_poll_id FROM checklist_poll_slots ORDER BY created_at LIMIT 1') as any)[0]
     await votar(slotManha.waha_poll_id, ['Academia', 'Água'], 100)

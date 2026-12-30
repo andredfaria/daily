@@ -6,6 +6,7 @@ import { syncUserAssets } from './assetQuoteSync'
 import { checkBudgetAlert } from './budgetAlertService'
 import { checkCategoryBudgets } from './orcamentoCategoriaStore'
 import { sendDailyPoll } from './checklistDispatcher'
+import { lembrarDoChecklist } from './checklistReminder'
 import { enviarLembrete } from './lembretes'
 import { MAX_TENTATIVAS } from './filaReenvio'
 import type { ClaimKind } from './messageClaim'
@@ -20,6 +21,8 @@ const REFAZER: Partial<Record<ClaimKind, (userId: string, refKey: string) => Pro
   weekly_summary: (userId) => sendWeeklySummary(userId),
   monthly_summary: (userId) => sendMonthlySummary(userId),
   expense_budget_alert: (userId) => checkBudgetAlert(userId),
+  expense_budget_warning: (userId) => checkBudgetAlert(userId),
+  category_budget_warning: (userId) => checkCategoryBudgets(userId),
   category_budget_alert: (userId) => checkCategoryBudgets(userId),
   asset_alert: async (userId) => checkAssetAlerts(userId, await syncUserAssets(userId)),
   // refKey da enquete é "checklistId:data:hora"; pedida pelo app, a hora vem como HHMM.
@@ -27,6 +30,8 @@ const REFAZER: Partial<Record<ClaimKind, (userId: string, refKey: string) => Pro
     const [id, , hora] = refKey.split(':')
     await sendDailyPoll(id, userId, hora?.length <= 2 ? { hora: Number(hora) } : {})
   },
+  // refKey do lembrete do que falta é "checklistId:data".
+  checklist_reminder: (_userId, refKey) => lembrarDoChecklist(refKey.split(':')[0]),
   reminder: (userId, refKey) => enviarLembrete(userId, refKey),
 }
 

@@ -34,7 +34,7 @@ A pessoa instala o app, leva os próprios dados embora, troca de número e apaga
 
 ## Checklist
 
-- [x] Migration `043_plataforma`
+- [x] Migration `050_plataforma`
 - [x] Cookie, CSRF, troca de número, exclusão e backup nos testes de integração
 - [x] Teste que falha se uma tabela nova ficar fora do backup
 - [x] Build de produção conferido no Chrome: cache, abertura sem rede, volta da conexão, downloads e saída
@@ -44,5 +44,5 @@ A pessoa instala o app, leva os próprios dados embora, troca de número e apaga
 ## Arquivos
 
 - `backend/src/services/{cookieSessao,otp,trocaDeNumero,apagarConta,exportacao,csv}.ts`, `routes/{auth,users}.ts`, `middleware/auth.ts`
-- `src/sw.js`, `vite.config.ts`, `public/manifest.webmanifest`, `nginx.conf`
+- `src/sw.js`, `vite.config.ts`, `public/manifest.json`, `nginx.conf`
 - `src/components/conta/`, `src/pages/{Onboarding,Configuracoes}.tsx`, `src/context/AuthContext.tsx`

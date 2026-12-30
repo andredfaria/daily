@@ -131,6 +131,9 @@ describe('rotaNormalizada', () => {
   it('usa baseUrl + rota quando o express casou', () => {
     expect(rotaNormalizada('/api/bills', '/:id', '/api/bills/abc')).toBe('/api/bills/:id')
   })
+  it('esconde o token da agenda, que vai na URL', () => {
+    expect(rotaNormalizada('', undefined, '/api/agenda/agd_segredo.ics')).toBe('/api/agenda/:token')
+  })
   it('troca uuid e número por :id quando não casou rota', () => {
     expect(
       rotaNormalizada('', undefined, '/api/bills/0b7c1f2e-3a4b-4c5d-8e9f-1234567890ab/x')

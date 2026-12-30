@@ -3,21 +3,27 @@ import pool from '../db'
 import {
   Resultado,
   anotarGastos,
+  cancelarPorMensagem,
   contasParaPagar,
   guardarLembrete,
   guardarNota,
   marcarItem,
   pagarConta,
+  pagarOcorrencia,
+  registrarMedida,
   verCarteira,
   verContas,
   verHoje,
   verLembretes,
+  verNotas,
+  verResumo,
 } from './acoesWhatsapp'
 import { registrarAtividade, nomeDoComando, eventoDeComando } from './activityLog'
 import { formatDateSaoPaulo } from './assetMath'
 import { lerMensagemLivre } from './assistente'
 import { assistenteLigado, atenderMensagemLivre } from './assistenteWhatsapp'
 import { assistenteDisponivel } from './claude'
+import { COM_DONO, contaVisivel, nomeDaConta } from './contaVisivel'
 import { desfazerUltima, registrarAcoes } from './desfazer'
 import { carregarCategorias } from './expenseCategoryStore'
 import { lerLembrete, pareceLembrete } from './lembreteTexto'
@@ -25,19 +31,23 @@ import { claimMessage, releaseMessageClaim, releaseMessageClaimIfUndelivered } f
 import { sendTextToChat, resolveLid } from './waha'
 import {
   Comando,
+  ContaParaPagar,
   argumentosDoComando,
   candidatosDoRemetente,
   ehGrupo,
+  idCurtoDaMensagem,
   idDaMensagem,
   parseComando,
   parseGasto,
   parsePaguei,
+  reacaoDePagamento,
   textoAjuda,
+  textoContaJaPaga,
   textoDaMensagem,
   textoUsoGasto,
   textoUsoMarcar,
-  textoUsoNota,
   textoUsoPaguei,
+  textoVariavelSemValor,
 } from './whatsappCommands'
 
 /**
@@ -70,6 +80,63 @@ export async function handleIncomingMessage(data: any): Promise<void> {
   }
   if (livre && !await assistenteLigado(userId)) return
 
+  // Só o nome do comando vai para o log: os argumentos são texto do usuário.
+  const nomeLog = livre ? (livre.tipo === 'foto' ? 'cupom' : 'assistente') : semBarra ? '/lembrar' : nomeDoComando(textoRecebido)
+  await responderUmaVez(userId, chatId, mensagemId, nomeLog, !!livre || PRIVADOS.has(comando!), (refKey) => (livre
+    ? atenderMensagemLivre(userId, livre, refKey)
+    : executarComando(comando!, userId, semBarra ? textoRecebido : argumentosDoComando(textoRecebido), refKey)))
+}
+
+/** Comandos cuja resposta repete texto da pessoa ou traz dado de saúde: o log guarda só que ela saiu. */
+const PRIVADOS: ReadonlySet<Comando> = new Set<Comando>(['lembrar', 'lembretes', 'cancelar', 'nota', 'notas', 'registrar'])
+
+/**
+ * Reação do usuário a uma mensagem do bot. Só interessa 👍/✅ num lembrete de
+ * conta: marca aquele vencimento como pago. Qualquer outra é ignorada em
+ * silêncio, como a mensagem comum.
+ */
+export async function handleReaction(data: any): Promise<void> {
+  if (data?.fromMe || ehGrupo(data) || !reacaoDePagamento(data?.reaction?.text)) return
+
+  const idLembrete = idCurtoDaMensagem(data.reaction.messageId)
+  const eventoId = idDaMensagem(data)
+  const chatId = typeof data.from === 'string' ? data.from : null
+  if (!idLembrete || !eventoId || !chatId) return
+
+  const userId = await acharUsuario(data)
+  if (!userId) return
+
+  // O lembrete é de quem recebeu; a conta pode ser compartilhada por outra
+  // pessoa do grupo, e nesse caso ainda precisa estar visível para ela.
+  const [rows]: any = await pool.query(
+    `SELECT b.id AS bill_id, ${nomeDaConta()} AS name, b.is_fixed, o.id, o.amount, o.amount_is_actual, o.paid_at
+       FROM notifications n
+       JOIN bill_occurrences o ON o.id = n.bill_occurrence_id
+       JOIN bills b ON b.id = o.bill_id ${COM_DONO}
+      WHERE n.user_id = ? AND ${contaVisivel()} AND n.waha_message_id LIKE ?
+      LIMIT 1`,
+    [userId, userId, userId, userId, `%${idLembrete}`],
+  )
+  if (!rows.length) return
+  const r = rows[0]
+  const conta: ContaParaPagar = { billId: r.bill_id, nome: r.name, variavel: !r.is_fixed }
+  const ocorrencia = { id: r.id, amount: Number(r.amount), amount_is_actual: Number(r.amount_is_actual) ? 1 : 0 }
+
+  await responderUmaVez(userId, chatId, eventoId, 'reacao', false, async () => {
+    if (r.paid_at) return { texto: textoContaJaPaga(conta.nome, new Date(r.paid_at).toISOString()) }
+    // Reagir não diz quanto veio: sem o valor real do mês, pede pelo /paguei.
+    if (conta.variavel && !ocorrencia.amount_is_actual) {
+      return { texto: textoVariavelSemValor(conta.nome, conta.nome, ocorrencia.amount) }
+    }
+    return pagarOcorrencia(userId, conta, ocorrencia)
+  })
+}
+
+/** Trava, monta a resposta, registra e envia: o mesmo caminho da mensagem e da reação. */
+async function responderUmaVez(
+  userId: string, chatId: string, mensagemId: string, nomeLog: string | null, privado: boolean,
+  montar: (refKey: string) => ReturnType<typeof atenderMensagemLivre>,
+): Promise<void> {
   // Id da mensagem pode passar dos 60 caracteres de ref_key; o hash cabe e
   // continua único por mensagem. A trava vem antes da resposta porque quase tudo
   // aqui grava: reentrega do webhook não pode anotar o gasto duas vezes.
@@ -79,14 +146,9 @@ export async function handleIncomingMessage(data: any): Promise<void> {
     return
   }
 
-  // Só o nome do comando vai para o log: os argumentos são texto do usuário.
-  const nomeLog = livre ? (livre.tipo === 'foto' ? 'cupom' : 'assistente') : semBarra ? '/lembrar' : nomeDoComando(textoRecebido)
-
-  let resposta: Awaited<ReturnType<typeof atenderMensagemLivre>>
+  let resposta: Awaited<ReturnType<typeof montar>>
   try {
-    resposta = livre
-      ? await atenderMensagemLivre(userId, livre, refKey)
-      : await executarComando(comando!, userId, semBarra ? textoRecebido : argumentosDoComando(textoRecebido), refKey)
+    resposta = await montar(refKey)
     await registrarAcoes(userId, resposta?.acoes ?? [])
   } catch (err) {
     void registrarAtividade(eventoDeComando(userId, nomeLog, { erro: err }))
@@ -99,18 +161,13 @@ export async function handleIncomingMessage(data: any): Promise<void> {
   if (!resposta) return
 
   try {
-    await sendTextToChat(chatId, resposta.texto, {
-      userId, tipo: 'resposta_comando', privado: !!livre || PRIVADOS.has(comando!),
-    })
+    await sendTextToChat(chatId, resposta.texto, { userId, tipo: 'resposta_comando', privado })
   } catch (err) {
     await releaseMessageClaimIfUndelivered(userId, 'command_reply', refKey, err)
     throw err
   }
   console.log(`[comandos] ${nomeLog} respondido para ${userId}`)
 }
-
-/** Comandos cuja resposta repete um texto livre da pessoa. */
-const PRIVADOS: ReadonlySet<Comando> = new Set<Comando>(['lembrar', 'lembretes', 'nota'])
 
 async function buscarUsuario(candidatos: string[]): Promise<string | null> {
   if (candidatos.length === 0) return null
@@ -163,7 +220,15 @@ async function executarComando(comando: Comando, userId: string, args: string, r
     case 'lembrar':
       return guardarLembrete(userId, lerLembrete(args, new Date()), refKey)
     case 'nota':
-      return args ? guardarNota(userId, args, hoje, refKey) : { texto: textoUsoNota() }
+      return guardarNota(userId, args, hoje, refKey)
+    case 'notas':
+      return { texto: await verNotas(userId) }
+    case 'resumo':
+      return { texto: await verResumo(userId, hoje) }
+    case 'cancelar':
+      return cancelarPorMensagem(userId, args)
+    case 'registrar':
+      return registrarMedida(userId, args, hoje, refKey)
     case 'desfazer':
       return { texto: await desfazerUltima(userId) }
     case 'ajuda':

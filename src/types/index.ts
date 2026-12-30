@@ -59,7 +59,7 @@ export interface OcorrenciaAtual {
   /** Quem pagou, quando foi outra pessoa do grupo. */
   paid_by_name?: string | null
   /** Só na resposta de pagar/informar valor, quando fugiu da média dos últimos pagamentos. */
-  variacao?: VariacaoConta | null
+  variacao?: VariacaoDaConta | null
 }
 
 export interface SituacaoAssistente {
@@ -77,6 +77,13 @@ export interface Grupo {
   /** Validade do convite em aberto. */
   convite_ate: string | null
   posso_tirar: boolean
+}
+
+/** Valor real bem fora da média dos últimos pagamentos da conta variável. */
+export interface VariacaoDaConta {
+  pct: number
+  media: number
+  pagamentos: number
 }
 
 export interface BillOccurrence {
@@ -188,6 +195,8 @@ export interface Checklist {
   user_id: string
   name: string
   send_time: number
+  /** Hora do lembrete do que falta marcar; null = desligado. */
+  reminder_hour: number | null
   recurrence_type: ChecklistRecurrenceType
   recurrence_days: number[] | null
   timezone: string
@@ -352,7 +361,7 @@ export interface ItemFechamentoContas {
   source: 'app' | 'whatsapp' | null
   /** Conta variável sem valor real informado: o valor é a estimativa. */
   estimado: boolean
-  variacao?: VariacaoConta
+  variacao?: VariacaoDaConta
 }
 
 export interface CategoriaFechamentoContas {
@@ -675,14 +684,6 @@ export interface PaginaAtividade {
 
 // ─── Planejamento ──────────────────────────────────────────────────────────
 
-/** Quanto o valor da conta se afastou da média dos últimos pagamentos. */
-export interface VariacaoConta {
-  /** Negativo quando ficou mais barata. */
-  pct: number
-  media: number
-  base: number
-}
-
 export interface OrcamentoCategoria {
   category: string
   limite: number
@@ -812,6 +813,8 @@ export interface LembreteLivre {
   /** "todo dia", "toda terça e quinta"; vazio quando não repete. */
   rotulo: string
   ativo: boolean
+  /** Não pôde ser entregue no WhatsApp. */
+  falhou: boolean
   enviadoEm: string | null
 }
 

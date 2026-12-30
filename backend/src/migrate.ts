@@ -865,9 +865,144 @@ CREATE TABLE IF NOT EXISTS atalho_tokens (
     },
   },
   {
+    // Último registro feito pelo WhatsApp, para o /desfazer. Uma linha por usuário.
+    name: '038_whatsapp_last_actions',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS whatsapp_last_actions (
+  user_id    CHAR(36)    NOT NULL,
+  kind       VARCHAR(20) NOT NULL,
+  ref_id     CHAR(36)    NOT NULL,
+  meta       JSON        DEFAULT NULL,
+  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  undone_at  DATETIME    DEFAULT NULL,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_last_action_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Hora do lembrete do que falta no checklist (São Paulo). NULL = desligado.
+    name: '039_checklists_reminder_hour',
+    run: async () => {
+      await addColumnIfNotExists('checklists', 'reminder_hour', 'TINYINT UNSIGNED NULL DEFAULT NULL', 'send_time')
+    },
+  },
+  {
+    // Diário rápido: /nota no WhatsApp e aba Notas.
+    name: '040_notes',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS notes (
+  id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)      NOT NULL,
+  text        VARCHAR(2000) NOT NULL,
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)   DEFAULT NULL,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notes_user_created (user_id, created_at),
+  UNIQUE KEY uk_notes_message (user_id, message_ref),
+  CONSTRAINT fk_notes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Link da agenda de vencimentos (ICS), um por usuário. Só o hash do token.
+    name: '041_calendar_feeds',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+  user_id      CHAR(36) NOT NULL,
+  token_hash   CHAR(64) NOT NULL,
+  show_amount  BOOLEAN  NOT NULL DEFAULT FALSE,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uk_calendar_feeds_hash (token_hash),
+  CONSTRAINT fk_calendar_feeds_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Lembretes livres (/lembrar). next_at é o instante; day e time_of_day são de São Paulo.
+    name: '042_reminders',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS reminders (
+  id          CHAR(36)     NOT NULL DEFAULT (UUID()),
+  user_id     CHAR(36)     NOT NULL,
+  text        VARCHAR(300) NOT NULL,
+  recurrence  ENUM('once','daily','weekdays','weekly','monthly') NOT NULL DEFAULT 'once',
+  day         TINYINT UNSIGNED DEFAULT NULL,
+  time_of_day CHAR(5)      NOT NULL,
+  next_at     DATETIME     NOT NULL,
+  status      ENUM('active','sent','failed','canceled') NOT NULL DEFAULT 'active',
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)  DEFAULT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_reminders_due (status, next_at),
+  UNIQUE KEY uk_reminders_message (user_id, message_ref),
+  CONSTRAINT fk_reminders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Medidas (/registrar): água, peso, sono e as criadas pelo usuário.
+    name: '043_metrics',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS metrics (
+  id         CHAR(36)      NOT NULL DEFAULT (UUID()),
+  user_id    CHAR(36)      NOT NULL,
+  name       VARCHAR(40)   NOT NULL,
+  unit       VARCHAR(15)   NOT NULL DEFAULT '',
+  mode       ENUM('sum','last') NOT NULL,
+  goal       DECIMAL(12,2) DEFAULT NULL,
+  created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_metrics_name (user_id, name),
+  CONSTRAINT fk_metrics_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS metric_entries (
+  id          CHAR(36)      NOT NULL DEFAULT (UUID()),
+  metric_id   CHAR(36)      NOT NULL,
+  user_id     CHAR(36)      NOT NULL,
+  value       DECIMAL(12,2) NOT NULL,
+  entry_date  DATE          NOT NULL,
+  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
+  message_ref VARCHAR(40)   DEFAULT NULL,
+  created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_metric_entries_dia (user_id, entry_date),
+  KEY idx_metric_entries_metric (metric_id, entry_date),
+  UNIQUE KEY uk_metric_entries_message (user_id, message_ref),
+  CONSTRAINT fk_metric_entries_metric FOREIGN KEY (metric_id) REFERENCES metrics(id) ON DELETE CASCADE,
+  CONSTRAINT fk_metric_entries_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
+    // Limite mensal por categoria de gasto (mesma chave de expenses.category).
+    name: '044_category_budgets',
+    run: async () => {
+      await pool.query(`
+CREATE TABLE IF NOT EXISTS category_budgets (
+  user_id       CHAR(36)      NOT NULL,
+  category      VARCHAR(36)   NOT NULL,
+  monthly_limit DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (user_id, category),
+  CONSTRAINT fk_category_budgets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+    },
+  },
+  {
     // Fila de reenvio (só mensagem que com certeza não saiu), estado da sessão
     // do WhatsApp, uso mensal das APIs de cotação e duração dos ticks.
-    name: '038_reenvio_e_monitor',
+    name: '045_reenvio_e_monitor',
     run: async () => {
       await addColumnIfNotExists('notifications', 'attempts', 'TINYINT UNSIGNED NOT NULL DEFAULT 0', 'error_detail')
       await addColumnIfNotExists('notifications', 'next_attempt_at', 'DATETIME NULL', 'attempts')
@@ -912,21 +1047,12 @@ CREATE TABLE IF NOT EXISTS atalho_tokens (
     },
   },
   {
-    // Controle do mês: limite por categoria de gasto, receitas (para o saldo),
-    // metas de economia, assinaturas que o usuário mandou ignorar, limiar do
-    // aviso de variação de conta e o último comando do WhatsApp (/desfazer).
-    name: '039_controle_do_mes',
+    // Controle do mês: receitas (para o saldo), metas de economia, assinaturas
+    // que o usuário mandou ignorar e limiar do aviso de variação de conta.
+    name: '046_controle_do_mes',
     run: async () => {
       await addColumnIfNotExists('users', 'bill_variation_alert_pct', 'TINYINT UNSIGNED NULL DEFAULT 20', 'monthly_expense_budget_limit')
       for (const sql of splitStatements(`
-CREATE TABLE IF NOT EXISTS category_budgets (
-  user_id    CHAR(36)      NOT NULL,
-  category   VARCHAR(36)   NOT NULL,
-  amount     DECIMAL(10,2) NOT NULL,
-  updated_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id, category),
-  CONSTRAINT fk_category_budget_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS incomes (
   id          CHAR(36)      NOT NULL DEFAULT (UUID()),
   user_id     CHAR(36)      NOT NULL,
@@ -976,14 +1102,6 @@ CREATE TABLE IF NOT EXISTS subscription_ignores (
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, ref_key),
   CONSTRAINT fk_sub_ignore_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS last_commands (
-  user_id    CHAR(36)    NOT NULL,
-  action     VARCHAR(20) NOT NULL,
-  ref        JSON        NOT NULL,
-  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id),
-  CONSTRAINT fk_last_command_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)) await pool.query(sql)
     },
   },
@@ -991,7 +1109,7 @@ CREATE TABLE IF NOT EXISTS last_commands (
     // Importação de extrato: import_ref é a identidade do lançamento no banco
     // (reimportar não duplica) e import_batch junta o que entrou de uma vez,
     // para dar para desfazer a importação inteira.
-    name: '040_importacao_extrato',
+    name: '047_importacao_extrato',
     run: async () => {
       await pool.query(
         `ALTER TABLE expenses MODIFY source ENUM('whatsapp','app','atalho','importacao') NOT NULL DEFAULT 'app'`,
@@ -1007,42 +1125,9 @@ CREATE TABLE IF NOT EXISTS last_commands (
     // checklist_daily_polls continua com uma linha por dia (é a base de toda
     // estatística); checklist_poll_slots guarda cada enquete enviada no dia, com
     // o voto dela, porque cada voto só traz a seleção daquela enquete.
-    name: '041_rotina',
+    name: '048_rotina',
     run: async () => {
       const statements = splitStatements(`
-CREATE TABLE IF NOT EXISTS reminders (
-  id           CHAR(36)     NOT NULL DEFAULT (UUID()),
-  user_id      CHAR(36)     NOT NULL,
-  text         VARCHAR(200) NOT NULL,
-  remind_at    DATETIME     NOT NULL,
-  recurrence   ENUM('once','weekly','monthly') NOT NULL DEFAULT 'once',
-  week_days    JSON         NULL,
-  month_day    TINYINT      NULL,
-  is_active    TINYINT(1)   NOT NULL DEFAULT 1,
-  last_sent_at DATETIME     NULL,
-  source       ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
-  message_ref  VARCHAR(40)  NULL,
-  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_reminder_message (user_id, message_ref),
-  KEY idx_reminders_due (is_active, remind_at),
-  CONSTRAINT fk_reminders_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS journal_entries (
-  id          CHAR(36)     NOT NULL DEFAULT (UUID()),
-  user_id     CHAR(36)     NOT NULL,
-  entry_date  DATE         NOT NULL,
-  text        VARCHAR(2000) NOT NULL,
-  source      ENUM('app','whatsapp') NOT NULL DEFAULT 'app',
-  message_ref VARCHAR(40)  NULL,
-  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uk_journal_message (user_id, message_ref),
-  KEY idx_journal_day (user_id, entry_date),
-  CONSTRAINT fk_journal_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS checklist_poll_slots (
   id                  CHAR(36)     NOT NULL DEFAULT (UUID()),
   poll_id             CHAR(36)     NOT NULL,
@@ -1057,12 +1142,21 @@ CREATE TABLE IF NOT EXISTS checklist_poll_slots (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 `)
       for (const stmt of statements) await pool.query(stmt)
+      // reminders (042) e notes (040) já existem: só ganham o que faltava.
+      // week_days só é preenchido no semanal com mais de um dia; com um, vale day.
+      await addColumnIfNotExists('reminders', 'week_days', 'JSON NULL', 'day')
+      await addColumnIfNotExists('reminders', 'last_sent_at', 'DATETIME NULL', 'status')
+      // Dia da nota no diário (São Paulo). As de antes ficam no dia em que foram escritas.
+      await addColumnIfNotExists('notes', 'entry_date', 'DATE NULL', 'user_id')
+      await pool.query(
+        'UPDATE notes SET entry_date = DATE(created_at - INTERVAL 3 HOUR), updated_at = updated_at WHERE entry_date IS NULL')
+      await addIndexIfNotExists('notes', 'idx_notes_dia', 'user_id, entry_date')
       await addColumnIfNotExists('checklist_items', 'send_hour', 'TINYINT NULL', 'recurrence_days')
       await addColumnIfNotExists('checklist_items', 'weekly_goal', 'TINYINT NULL', 'send_hour')
     },
   },
   {
-    name: '042_investimentos',
+    name: '049_investimentos',
     run: async () => {
       const statements = splitStatements(`
 CREATE TABLE IF NOT EXISTS asset_operations (
@@ -1150,7 +1244,7 @@ CREATE TABLE IF NOT EXISTS index_rates (
   {
     // Código de troca de número separado do de login. O primeiro acesso volta a
     // passar pelas boas-vindas; quem já usa o app não pode cair nelas.
-    name: '043_plataforma',
+    name: '050_plataforma',
     run: async () => {
       await addColumnIfNotExists('otp_codes', 'purpose', "VARCHAR(20) NOT NULL DEFAULT 'login'", 'code')
       await pool.query(`
@@ -1165,7 +1259,7 @@ CREATE TABLE IF NOT EXISTS index_rates (
   {
     // Contas compartilhadas: bills.household_id abre a conta para o grupo, e
     // cada lembrete passa a ter destinatário (antes era sempre quem cadastrou).
-    name: '044_contas_compartilhadas',
+    name: '051_contas_compartilhadas',
     run: async () => {
       for (const sql of splitStatements(`
 CREATE TABLE IF NOT EXISTS households (
@@ -1206,7 +1300,7 @@ CREATE TABLE IF NOT EXISTS household_members (
   {
     // Assistente no WhatsApp: cada pessoa liga o seu, e o dia com o contador
     // seguram o limite de mensagens por dia (cada uma é uma chamada paga).
-    name: '045_assistente',
+    name: '052_assistente',
     run: async () => {
       await addColumnIfNotExists('users', 'assistant_enabled', 'BOOLEAN NOT NULL DEFAULT FALSE', 'bill_variation_alert_pct')
       await addColumnIfNotExists('users', 'assistant_day', 'DATE NULL', 'assistant_enabled')

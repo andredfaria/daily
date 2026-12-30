@@ -10,7 +10,10 @@ export type ClaimKind =
   | 'monthly_summary'
   | 'budget_alert'
   | 'expense_budget_alert'
-  // Limite por categoria em 80%/100%. Chave: mês, categoria e nível.
+  // Aviso único, por mês, de que os gastos passaram de 80% do limite.
+  | 'expense_budget_warning'
+  // Limite por categoria: um aviso em 80% e um ao estourar. Chave: mês e categoria.
+  | 'category_budget_warning'
   | 'category_budget_alert'
   | 'asset_alert'
   // Enquete do checklist. Chave: checklist, dia e hora (HHMM quando foi pedida pelo app).
@@ -20,6 +23,8 @@ export type ClaimKind =
   | 'reminder'
   // Uso da API de cotação em 80%/100%, para os admins. Chave: mês, provedor e nível.
   | 'quota_alert'
+  // Lembrete do que falta marcar, um por checklist por dia.
+  | 'checklist_reminder'
   // Resposta a um comando (/contas, /hoje...). A chave é o id da mensagem
   // recebida: o WAHA pode reentregar o mesmo evento, e a resposta sai uma vez.
   | 'command_reply'

@@ -23,9 +23,11 @@ export interface Lembrete {
 
 export type LembreteLido =
   | ({ ok: true } & Lembrete)
-  | { ok: false; motivo: 'sem_texto' | 'sem_quando' | 'passado'; texto: string }
+  | { ok: false; motivo: MotivoLembrete; texto: string }
 
-export const MAX_TEXTO_LEMBRETE = 200
+export type MotivoLembrete = 'sem_texto' | 'sem_quando' | 'sem_hora' | 'passado' | 'data_invalida' | 'intervalo' | 'longo'
+
+export const MAX_TEXTO_LEMBRETE = 300
 const HORA_PADRAO = '09:00'
 const TODOS = [0, 1, 2, 3, 4, 5, 6]
 const UTEIS = [1, 2, 3, 4, 5]
@@ -86,7 +88,7 @@ const qualDia = (s: string): number => DIAS.findIndex((d) => s.trim().startsWith
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const MES = `(${MESES.join('|')}|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)`
 const PERIODO = '(manha|tarde|noite|madrugada)'
-const HORA_DO_PERIODO: Record<string, string> = { madrugada: '05:00', manha: '08:00', cedo: '08:00', tarde: '14:00', noite: '19:00' }
+const HORA_DO_PERIODO: Record<string, string> = { madrugada: '05:00', manha: '09:00', cedo: '08:00', tarde: '15:00', noite: '20:00' }
 
 /** "daqui a 20 minutos", "em 2 horas", "daqui a 1h30": minutos a partir de agora. */
 function lerEspera(r: Recorte): number | null {
@@ -109,7 +111,7 @@ function lerRepeticao(r: Recorte, hoje: string): Recorrente | null {
     const dia = r.tirar(/\b(?:no )?dia (\d{1,2})\b/)
     return mensal(dia ? Number(dia[1]) : Number(hoje.slice(8)))
   }
-  if (r.tirar(/\b(?:(?:em |nos |de |todos os |todo )?dias? ute?is|(?:de |toda )?segunda(?:-feira)? (?:a|ate) sexta(?:-feira)?)\b/)) return semana(UTEIS)
+  if (r.tirar(/\b(?:(?:em |nos |de |todos os |todo )?dias? (?:uteis|util)|(?:de |toda )?segunda(?:-feira)? (?:a|ate) sexta(?:-feira)?)\b/)) return semana(UTEIS)
   if (r.tirar(/\b(?:(?:todo|cada) dia|todos os dias|diariamente)\b/)) return semana(TODOS)
   if (r.tirar(/\b(?:(?:todo|nos) fi(?:m|ns) de semana|todos os fi(?:m|ns) de semana)\b/)) return semana([0, 6])
   if (r.tirar(/\b(?:toda semana|todas as semanas|semanalmente)\b/)) {
@@ -126,19 +128,24 @@ export interface DiaLido {
   seguinte: string | null
 }
 
-function lerDia(r: Recorte, hoje: string): DiaLido | null {
+function lerDia(r: Recorte, hoje: string): DiaLido | 'data_invalida' | null {
   const mes = hoje.slice(0, 7)
   const fixo = (data: string): DiaLido => ({ data, seguinte: null })
-  const noMes = (m: string, dia: number): DiaLido => {
-    const data = diaNoMes(m, dia)
-    return data >= hoje ? { data, seguinte: diaNoMes(somarMeses(m, 1), dia) } : { data: diaNoMes(somarMeses(m, 1), dia), seguinte: null }
+  // Data avulsa não recua: "dia 31" em fevereiro é 31 de março, e 29/02 espera o ano bissexto.
+  const existe = (m: string, dia: number): boolean => Number(diaNoMes(m, dia).slice(8)) === dia
+  const proximas = (meses: string[], dia: number): DiaLido | null => {
+    const [data, seguinte = null] = meses.filter((m) => existe(m, dia)).map((m) => diaNoMes(m, dia)).filter((d) => d >= hoje)
+    return data ? { data, seguinte } : null
   }
-  const noAno = (dia: number, m: number, ano?: string): DiaLido | null => {
-    if (dia < 1 || dia > 31 || m < 1 || m > 12) return null
-    if (ano) return fixo(diaNoMes(`${ano.length === 2 ? `20${ano}` : ano}-${doisDigitos(m)}`, dia))
-    const deste = diaNoMes(`${hoje.slice(0, 4)}-${doisDigitos(m)}`, dia)
-    const doOutro = diaNoMes(`${Number(hoje.slice(0, 4)) + 1}-${doisDigitos(m)}`, dia)
-    return deste >= hoje ? { data: deste, seguinte: doOutro } : fixo(doOutro)
+  const noMes = (dia: number): DiaLido | null => proximas([0, 1, 2, 3].map((n) => somarMeses(mes, n)), dia)
+  const noAno = (dia: number, m: number, ano?: string): DiaLido | 'data_invalida' => {
+    if (dia < 1 || m < 1 || m > 12) return 'data_invalida'
+    const noMesDe = (a: number | string): string => `${a}-${doisDigitos(m)}`
+    if (ano) {
+      const pedido = noMesDe(ano.length === 2 ? `20${ano}` : ano)
+      return existe(pedido, dia) ? fixo(diaNoMes(pedido, dia)) : 'data_invalida'
+    }
+    return proximas(Array.from({ length: 9 }, (_, i) => noMesDe(Number(hoje.slice(0, 4)) + i)), dia) ?? 'data_invalida'
   }
 
   if (r.tirar(/\bdepois de amanha\b/)) return fixo(somarDias(hoje, 2))
@@ -157,7 +164,7 @@ function lerDia(r: Recorte, hoje: string): DiaLido | null {
   const outroMes = r.tirar(/\b(?:no )?dia (\d{1,2})º? do (?:mes que vem|proximo mes)\b/)
   if (outroMes) return fixo(diaNoMes(somarMeses(mes, 1), Number(outroMes[1])))
   const dia = r.tirar(/\b(?:no )?dia (\d{1,2}|primeiro)\b/, (m) => m[1] === 'primeiro' || (Number(m[1]) >= 1 && Number(m[1]) <= 31))
-  if (dia) return noMes(mes, dia[1] === 'primeiro' ? 1 : Number(dia[1]))
+  if (dia) return noMes(dia[1] === 'primeiro' ? 1 : Number(dia[1]))
 
   const naSemana = r.tirar(new RegExp(`\\b(?:(?:na|no|nesta|neste|essa|esse|esta|este)\\s+)?(proxim[ao]\\s+)?(${DIA})(\\s+que\\s+vem)?\\b`))
   if (naSemana) {
@@ -186,7 +193,9 @@ function lerHora(r: Recorte): string | null {
 
   const digital = r.tirar(new RegExp(`${AS}\\b(\\d{1,2}):(\\d{2})(?!\\d)(?:\\s*h(?:oras?|rs?|s)?\\b)?${DO}`))
   if (digital) return montar(Number(digital[1]), Number(digital[2]), digital[3])
-  const comH = r.tirar(new RegExp(`${AS}\\b${NUM}\\s*h(?:oras?|rs?|s)?(?:\\s*(\\d{2})(?!\\d)|\\s+e\\s+(meia|quinze|\\d{1,2}))?(?![a-z])${DO}`))
+  const comH = r.tirar(new RegExp(`${AS}\\b${NUM}\\s*h(?:oras?|rs?|s)?(?:\\s*(\\d{2})(?!\\d)|\\s+e\\s+(meia|quinze|\\d{1,2}))?(?![a-z])${DO}`),
+    // Sem "às" nem período, "2 horas" é duração: "estudar 2 horas amanhã".
+    (m) => m[4] !== undefined || !/\bhoras?\b|\dhoras?\b/.test(m[0]) || /^(?:as|a|pelas|la pelas)\s/.test(m[0]))
   if (comH) return montar(numero(comH[1]), minutos(comH[2] ?? comH[3]), comH[4])
   const comPeriodo = r.tirar(new RegExp(`${AS}\\b${NUM}(?:\\s+e\\s+(meia|quinze|\\d{1,2}))?\\s+da\\s+${PERIODO}\\b`))
   if (comPeriodo) return montar(numero(comPeriodo[1]), minutos(comPeriodo[2]), comPeriodo[3])
@@ -216,12 +225,12 @@ export function montarLembrete(
     return { ok: true, texto, repeticao, quando: proximoDisparo(repeticao, hora ?? HORA_PADRAO, depoisDe) }
   }
 
+  // "hoje" sem hora: a hora padrão pode já ter passado, e chutar outra não ajuda.
+  if (dia?.data === hoje && !dia.seguinte && !hora) return { ok: false, motivo: 'sem_hora', texto }
   const { data, seguinte } = dia ?? { data: hoje, seguinte: somarDias(hoje, 1) }
   let quando = instanteSP(data, hora ?? HORA_PADRAO)
   if (quando <= agora) {
     if (seguinte) quando = instanteSP(seguinte, hora ?? HORA_PADRAO)
-    // "me lembra hoje de…" depois das 9h: daqui a uma hora.
-    else if (data === hoje && !hora) quando = new Date(Math.round(agora.getTime() / 60_000 + 60) * 60_000)
     else return { ok: false, motivo: 'passado', texto }
   }
   return { ok: true, texto, quando, repeticao: { tipo: 'once' } }
@@ -231,13 +240,16 @@ export function lerLembrete(bruto: string, agora: Date): LembreteLido {
   const r = new Recorte(bruto)
   r.tirar(PEDIDO)
   const { data: hoje } = relogioSP(agora)
+  if (/\ba cada \d|\bde \d+ em \d+ ?h/.test(r.simples)) return { ok: false, motivo: 'intervalo', texto: '' }
 
   const espera = lerEspera(r)
   const repeticao = espera === null ? lerRepeticao(r, hoje) : null
   if (repeticao) r.tirar(/\b(?:a partir d[aeo]|comecando(?: em| n[ao])?)\b/)
   const dia = espera === null ? lerDia(r, hoje) : null
   const hora = espera === null ? lerHora(r) : null
-  const texto = r.resto().slice(0, MAX_TEXTO_LEMBRETE).trim()
+  const texto = r.resto()
+  if (texto.length > MAX_TEXTO_LEMBRETE) return { ok: false, motivo: 'longo', texto: '' }
+  if (dia === 'data_invalida') return { ok: false, motivo: 'data_invalida', texto }
 
   if (espera === null) return montarLembrete(texto, { dia, hora, repeticao }, agora)
   if (!texto) return { ok: false, motivo: 'sem_texto', texto }

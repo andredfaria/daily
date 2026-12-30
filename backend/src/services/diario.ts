@@ -1,11 +1,12 @@
 import pool from '../db'
 import { formatDateSaoPaulo } from './assetMath'
 import { somarDias } from './datas'
+import { MAX_NOTA } from './notas'
 import { lerListaJson } from './whatsappCommands'
 
 /** Diário: notas livres e a linha do tempo, que junta por dia o que o app já registra. */
 
-export const MAX_TEXTO_NOTA = 2000
+export const MAX_TEXTO_NOTA = MAX_NOTA
 
 export interface Nota {
   id: string
@@ -24,25 +25,31 @@ export interface DiaDoDiario {
   contas: Array<{ nome: string; valor: number }>
 }
 
+/** Devolve o id da nota. */
 export async function criarNota(
   userId: string, texto: string, data: string, messageRef: string | null = null, em: Date = new Date(),
-): Promise<void> {
+): Promise<string> {
+  const [[{ novo }]]: any = await pool.query('SELECT UUID() AS novo')
+  // message_ref: a reentrega do webhook acha a mesma nota em vez de guardar outra.
   await pool.query(
-    `INSERT INTO journal_entries (user_id, entry_date, text, source, message_ref, created_at) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO notes (id, user_id, entry_date, text, source, message_ref, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE id = id`,
-    [userId, data, texto, messageRef ? 'whatsapp' : 'app', messageRef, em],
+    [novo, userId, data, texto, messageRef ? 'whatsapp' : 'app', messageRef, em],
   )
+  if (!messageRef) return novo
+  const [[{ id }]]: any = await pool.query('SELECT id FROM notes WHERE user_id = ? AND message_ref = ?', [userId, messageRef])
+  return id
 }
 
 export async function editarNota(userId: string, id: string, texto: string, data: string): Promise<boolean> {
-  const [r]: any = await pool.query('UPDATE journal_entries SET text = ?, entry_date = ? WHERE id = ? AND user_id = ?', [texto, data, id, userId])
+  const [r]: any = await pool.query('UPDATE notes SET text = ?, entry_date = ? WHERE id = ? AND user_id = ?', [texto, data, id, userId])
   if (r.affectedRows > 0) return true
-  const [rows]: any = await pool.query('SELECT 1 FROM journal_entries WHERE id = ? AND user_id = ?', [id, userId])
+  const [rows]: any = await pool.query('SELECT 1 FROM notes WHERE id = ? AND user_id = ?', [id, userId])
   return rows.length > 0
 }
 
 export async function apagarNota(userId: string, id: string): Promise<boolean> {
-  const [r]: any = await pool.query('DELETE FROM journal_entries WHERE id = ? AND user_id = ?', [id, userId])
+  const [r]: any = await pool.query('DELETE FROM notes WHERE id = ? AND user_id = ?', [id, userId])
   return r.affectedRows > 0
 }
 
@@ -50,7 +57,7 @@ export async function apagarNota(userId: string, id: string): Promise<boolean> {
 export async function buscarNotas(userId: string, busca: string): Promise<Array<Nota & { data: string }>> {
   const [rows]: any = await pool.query(
     `SELECT id, text, source, created_at, DATE_FORMAT(entry_date, '%Y-%m-%d') AS dia
-       FROM journal_entries WHERE user_id = ? AND text LIKE ? ORDER BY entry_date DESC, created_at DESC LIMIT 200`,
+       FROM notes WHERE user_id = ? AND text LIKE ? ORDER BY entry_date DESC, created_at DESC LIMIT 200`,
     [userId, `%${busca.replace(/[\\%_]/g, '\\$&')}%`],
   )
   return rows.map((r: any) => ({ ...daLinha(r), data: r.dia }))
@@ -67,7 +74,7 @@ export async function linhaDoTempo(userId: string, ate: string, dias = 14): Prom
   const [[notas], [polls], [gastos], [contas], [[antes]]]: any = await Promise.all([
     pool.query(
       `SELECT id, text, source, created_at, DATE_FORMAT(entry_date, '%Y-%m-%d') AS dia
-         FROM journal_entries WHERE user_id = ? AND entry_date BETWEEN ? AND ? ORDER BY created_at`,
+         FROM notes WHERE user_id = ? AND entry_date BETWEEN ? AND ? ORDER BY created_at`,
       [userId, de, ate],
     ),
     pool.query(
@@ -89,7 +96,7 @@ export async function linhaDoTempo(userId: string, ate: string, dias = 14): Prom
     ),
     pool.query(
       `SELECT DATE_FORMAT(MAX(dia), '%Y-%m-%d') AS dia FROM (
-         SELECT MAX(entry_date) AS dia FROM journal_entries WHERE user_id = ? AND entry_date < ?
+         SELECT MAX(entry_date) AS dia FROM notes WHERE user_id = ? AND entry_date < ?
          UNION ALL SELECT MAX(poll_date) FROM checklist_daily_polls WHERE user_id = ? AND poll_date < ?
          UNION ALL SELECT MAX(spent_on) FROM expenses WHERE user_id = ? AND spent_on < ?
          UNION ALL SELECT DATE(MAX(paid_at)) FROM bill_payments WHERE user_id = ? AND paid_at < ?

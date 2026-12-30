@@ -5,7 +5,7 @@ import { instanteSP } from '../services/datas'
 import { ErroHttp } from '../services/erroPublico'
 import { MAX_TEXTO_LEMBRETE, proximoDisparo, type Lembrete } from '../services/lembreteTexto'
 import {
-  MAX_LEMBRETES_ATIVOS, apagarLembrete, contarLembretesAtivos, criarLembrete, editarLembrete, listarLembretes,
+  MAX_LEMBRETES_ATIVOS, cancelarLembrete, contarLembretesAtivos, criarLembrete, editarLembrete, listarLembretes,
 } from '../services/lembretes'
 import { dataISO, texto, validarCorpo } from '../services/validacao'
 
@@ -54,7 +54,7 @@ router.put('/:id', validarCorpo(corpo), rota(async (req, res) => {
 }))
 
 router.delete('/:id', rota(async (req, res) => {
-  if (!await apagarLembrete(req.userId!, req.params.id)) throw new ErroHttp(404, 'Lembrete não encontrado')
+  if (!await cancelarLembrete(req.userId!, req.params.id)) throw new ErroHttp(404, 'Lembrete não encontrado')
   res.json(await listarLembretes(req.userId!))
 }))
 

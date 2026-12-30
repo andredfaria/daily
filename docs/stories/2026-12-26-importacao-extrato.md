@@ -28,7 +28,7 @@ Trazer os gastos do banco para o app em um passo, com conferência antes de grav
 
 ## Checklist
 
-- [x] Migration `040_importacao_extrato`
+- [x] Migration `047_importacao_extrato`
 - [x] Leitor de OFX e CSV com testes
 - [x] Prévia, gravação, importações recentes e desfazer
 - [x] Teste de integração

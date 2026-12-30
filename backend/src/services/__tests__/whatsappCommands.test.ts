@@ -29,11 +29,11 @@ describe('parseComando', () => {
     expect(parseComando(undefined)).toBeNull()
   })
 
-  it('aceita o singular e o plural de lembrar e nota', () => {
+  it('separa lembrar de lembretes e nota de notas', () => {
     expect(parseComando('/lembrar pão amanhã')).toBe('lembrar')
     expect(parseComando('/lembrete pão amanhã')).toBe('lembrar')
     expect(parseComando('/lembretes')).toBe('lembretes')
-    expect(parseComando('/notas dormi bem')).toBe('nota')
+    expect([parseComando('/nota dormi bem'), parseComando('/notas')]).toEqual(['nota', 'notas'])
   })
 
   it('barra com palavra desconhecida vira desconhecido', () => {

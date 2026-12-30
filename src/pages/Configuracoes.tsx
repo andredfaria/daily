@@ -21,6 +21,7 @@ import SeusDadosCard from '../components/conta/SeusDadosCard'
 import TrocarNumero from '../components/conta/TrocarNumero'
 import AvisoErro from '../components/ui/AvisoErro'
 import Interruptor from '../components/ui/Interruptor'
+import AgendaCard from '../components/sessoes/AgendaCard'
 import Select from '../components/ui/Select'
 
 const NOTIFICATION_HOURS = [7, 8, 9, 10, 12, 18]
@@ -421,7 +422,7 @@ const Configuracoes: React.FC = () => {
 
               <div className="pt-2 border-t border-outline-variant/30">
                 <p className="text-xs text-on-surface-variant mb-3">
-                  Você recebe um alerta no WhatsApp quando os gastos do mês passarem do limite. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
+                  Você recebe um alerta no WhatsApp quando os gastos do mês chegarem a 80% do limite e quando passarem dele. Contas não entram: elas servem só para lembrete de vencimento. Deixe vazio para desativar.
                 </p>
                 <NumberField
                   label="Limite mensal de gastos"
@@ -689,6 +690,7 @@ const Configuracoes: React.FC = () => {
           <AssistenteCard />
           <ContasCompartilhadasCard />
           <AtalhoIphoneCard />
+          <AgendaCard />
           <InstalarAppCard />
         </div>
         <div className="space-y-5">

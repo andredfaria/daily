@@ -49,7 +49,7 @@ Custo estimado, não medido: cerca de US$ 0,015 por mensagem no modelo padrão, 
 
 ## Checklist
 
-- [x] Migration `045_assistente`
+- [x] Migration `052_assistente`
 - [x] 44 testes de unidade e 13 de integração, com uma API do Claude falsa
 - [x] Cartão conferido no celular e no computador
 - [ ] Testar com a API de verdade, com frases e cupons reais

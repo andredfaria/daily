@@ -133,8 +133,8 @@ describe('desfazer', () => {
   it('/desfazer apaga só o último gasto do WhatsApp', async () => {
     await amb.mandarMensagem(bia, '/gasto 10 café')
     await amb.mandarMensagem(bia, '/gasto 99 engano')
-    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/Apaguei o gasto \*engano\* de R\$.99,00/)
-    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/^Nada para desfazer/)
+    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/Apaguei: \*engano\* — R\$.99,00/)
+    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/^O último registro já foi desfeito/)
     const restantes = await linhas(`SELECT description FROM expenses WHERE user_id = ? AND source = 'whatsapp'`, [bia.id])
     expect(restantes).toEqual([{ description: 'café' }])
   })
@@ -144,7 +144,7 @@ describe('desfazer', () => {
       name: 'Luz', amount: 120, is_fixed: false, recurrence_type: 'monthly', recurrence_day_of_month: 10, category: 'casa',
     })
     expect(await amb.mandarMensagem(bia, '/paguei luz 187,40')).toMatch(/Luz paga/)
-    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/Luz\* voltou a ficar em aberto/)
+    expect(await amb.mandarMensagem(bia, '/desfazer')).toMatch(/Luz\* voltou para em aberto/)
     const [o] = await linhas(
       'SELECT amount, amount_is_actual, paid_at FROM bill_occurrences WHERE bill_id = ? ORDER BY due_date LIMIT 1', [conta.id])
     expect([Number(o.amount), o.amount_is_actual, o.paid_at]).toEqual([120, 0, null])
@@ -157,7 +157,7 @@ describe('desfazer', () => {
       `INSERT INTO checklist_daily_polls (user_id, checklist_id, poll_date, status, total_count, poll_items, selected_options)
        VALUES (?, 'c-desfazer', ?, 'sent', 2, '["Ler","Correr"]', '["Ler"]')`, [bia.id, hoje])
     expect(await amb.mandarMensagem(bia, '/marcar correr')).toMatch(/\(2\/2\)/)
-    expect(await amb.mandarMensagem(bia, '/desfazer')).toBe('↩️ Desmarquei *Correr*.')
+    expect(await amb.mandarMensagem(bia, '/desfazer')).toBe('↩️ Desmarquei: *Correr* (1/2)')
     const [p] = await linhas(`SELECT selected_options, completed_count, status FROM checklist_daily_polls WHERE checklist_id = 'c-desfazer'`)
     expect(p).toEqual({ selected_options: ['Ler'], completed_count: 1, status: 'sent' })
   })
@@ -181,14 +181,20 @@ describe('variação do valor da conta', () => {
     const { data: conta } = await ana.api.post('/bills', {
       name: 'Água', amount: 100, is_fixed: false, recurrence_type: 'monthly', recurrence_day_of_month: 15, category: 'casa',
     })
-    for (const n of [-1, -2, -3]) {
+    // A paga em um clique (n = -4) fica com a estimativa e não entra na média.
+    for (const n of [-1, -2, -3, -4]) {
+      const [real, valor, id] = [n === -4 ? 0 : 1, n === -4 ? 900 : 100, `agua${n}`]
+      const venc = `${somarMeses(mes, n)}-15`
       await amb.pool.query(
-        `INSERT INTO bill_payments (user_id, bill_id, bill_name, category, due_date, amount, paid_at, source)
-         VALUES (?, ?, 'Água', 'casa', ?, 100, NOW(), 'app')`, [ana.id, conta.id, `${somarMeses(mes, n)}-15`])
+        `INSERT INTO bill_occurrences (id, bill_id, due_date, amount, amount_is_actual, paid_at, paid_source) VALUES (?, ?, ?, ?, ?, NOW(), 'app')`,
+        [id, conta.id, venc, valor, real])
+      await amb.pool.query(
+        `INSERT INTO bill_payments (user_id, bill_id, occurrence_id, bill_name, category, due_date, amount, paid_at, source)
+         VALUES (?, ?, ?, 'Água', 'casa', ?, ?, NOW(), 'app')`, [ana.id, conta.id, id, venc, valor])
     }
     expect(await amb.mandarMensagem(ana, '/paguei água 150')).toMatch(/📈 50% acima da média dos últimos 3 pagamentos/)
 
-    const [ocorrencia] = await linhas('SELECT id FROM bill_occurrences WHERE bill_id = ? ORDER BY due_date LIMIT 1', [conta.id])
+    const [ocorrencia] = await linhas(`SELECT id FROM bill_occurrences WHERE bill_id = ? AND due_date >= ? ORDER BY due_date LIMIT 1`, [conta.id, `${mes}-01`])
     const editar = async (amount: number | null) => (await ana.api.patch(`/occurrences/${ocorrencia.id}`, { amount })).data.variacao
     expect(await editar(110)).toBeNull()
     expect(await editar(60)).toMatchObject({ pct: -40, media: 100 })

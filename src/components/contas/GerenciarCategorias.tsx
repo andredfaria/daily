@@ -2,6 +2,9 @@ import React, { useState } from 'react'
 import { expensesApi } from '../../api/expenses'
 import { ICONES_CATEGORIA, type CategoriaGasto } from '../../utils/categoriasGasto'
 import Modal from '../ui/Modal'
+import NumberField from '../ui/NumberField'
+import { formatBRL } from '../../utils/format'
+import { formatNumericInput, parseNumericInput } from '../../utils/numberInput'
 import { useToast } from '../../context/ToastContext'
 
 const erroDaApi = (err: any, padrao: string): string => err?.response?.data?.error ?? padrao
@@ -9,21 +12,24 @@ const erroDaApi = (err: any, padrao: string): string => err?.response?.data?.err
 interface EditorProps {
   nomeInicial: string
   iconeInicial: string
+  /** undefined na criação: o limite se define depois, editando. */
+  limiteInicial?: number | null
   rotuloSalvar: string
-  onSalvar: (nome: string, icone: string) => Promise<boolean>
+  onSalvar: (nome: string, icone: string, limite: number | null) => Promise<boolean>
   onCancelar: () => void
 }
 
 /** Nome + grade de ícones; serve para criar e para editar. Esc cancela. */
-const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, rotuloSalvar, onSalvar, onCancelar }) => {
+const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, limiteInicial, rotuloSalvar, onSalvar, onCancelar }) => {
   const [nome, setNome] = useState(nomeInicial)
   const [icone, setIcone] = useState(iconeInicial)
+  const [limite, setLimite] = useState(limiteInicial ? formatNumericInput(limiteInicial, 2, { padDecimals: true }) : '')
   const [salvando, setSalvando] = useState(false)
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault()
     setSalvando(true)
-    const ok = await onSalvar(nome, icone)
+    const ok = await onSalvar(nome, icone, parseNumericInput(limite) || null)
     if (!ok) setSalvando(false)
   }
 
@@ -60,6 +66,15 @@ const EditorCategoria: React.FC<EditorProps> = ({ nomeInicial, iconeInicial, rot
           ))}
         </div>
       </fieldset>
+      {limiteInicial !== undefined && (
+        <NumberField
+          label="Limite de gastos por mês (opcional)"
+          prefix="R$"
+          value={limite}
+          onChange={setLimite}
+          hint="Avisamos no WhatsApp em 80% e ao passar do limite. Contas não entram."
+        />
+      )}
       <div className="flex gap-2 justify-end">
         <button type="button" onClick={onCancelar} className="btn-ghost min-h-[44px]">Cancelar</button>
         <button type="submit" disabled={salvando} className="btn-primary min-h-[44px]">
@@ -102,9 +117,9 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
     }
   }
 
-  const salvar = async (key: string, name: string, icon: string) => {
+  const salvar = async (key: string, name: string, icon: string, limit: number | null) => {
     try {
-      onMudou(await expensesApi.atualizarCategoria(key, { name, icon }))
+      onMudou(await expensesApi.atualizarCategoria(key, { name, icon, limit }))
       success('Categoria atualizada!')
       setEditando(null)
       return true
@@ -164,8 +179,9 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
               <EditorCategoria
                 nomeInicial={c.nome}
                 iconeInicial={c.icone}
+                limiteInicial={c.limite ?? null}
                 rotuloSalvar="Salvar"
-                onSalvar={(nome, icone) => salvar(c.key, nome, icone)}
+                onSalvar={(nome, icone, limite) => salvar(c.key, nome, icone, limite)}
                 onCancelar={() => setEditando(null)}
               />
             </li>
@@ -178,6 +194,7 @@ const GerenciarCategorias: React.FC<Props> = ({ categorias, onMudou, onFechar })
                 <span className="block text-sm text-on-surface truncate">{c.nome}</span>
                 <span className="block text-[11px] text-on-surface-variant">
                   {c.oculta ? 'Oculta' : c.padrao ? 'Padrão' : 'Criada por você'}
+                  {c.limite ? ` · limite de ${formatBRL(c.limite)}` : ''}
                 </span>
               </span>
               <button

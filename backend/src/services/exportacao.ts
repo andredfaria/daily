@@ -38,7 +38,9 @@ export const TABELAS_DO_BACKUP: TabelaDoBackup[] = [
   { nome: 'checklists_metas', tabela: 'checklist_items', via: { mae: 'checklists', coluna: 'checklist_id' } },
   { nome: 'checklists_dias', tabela: 'checklist_daily_polls', fora: ['waha_poll_id', 'last_vote_timestamp'] },
   { nome: 'lembretes', tabela: 'reminders', fora: ['message_ref'] },
-  { nome: 'diario', tabela: 'journal_entries', fora: ['message_ref'] },
+  { nome: 'diario', tabela: 'notes', fora: ['message_ref'] },
+  { nome: 'medidas', tabela: 'metrics' },
+  { nome: 'medidas_registros', tabela: 'metric_entries', fora: ['message_ref'] },
   { nome: 'ativos', tabela: 'assets' },
   { nome: 'ativos_operacoes', tabela: 'asset_operations' },
   { nome: 'ativos_proventos', tabela: 'asset_dividends' },
@@ -49,7 +51,7 @@ export const TABELAS_DO_BACKUP: TabelaDoBackup[] = [
 
 /** Segredo, controle de envio ou, no grupo de contas compartilhadas, dado de outras pessoas. */
 export const FORA_DO_BACKUP = [
-  'sessions', 'atalho_tokens', 'activity_log', 'message_claims', 'message_retries', 'last_commands', 'notifications', 'household_members',
+  'sessions', 'atalho_tokens', 'activity_log', 'message_claims', 'message_retries', 'whatsapp_last_actions', 'calendar_feeds', 'notifications', 'household_members',
 ]
 
 // O banco devolve DATE como instante, DECIMAL como texto e booleano como 0/1.
@@ -122,9 +124,11 @@ const vencimento = (r: any): string | null => {
 
 const repeticao = (r: any): string => {
   if (r.recurrence === 'once') return 'Uma vez'
-  if (r.recurrence === 'monthly') return `Todo dia ${r.month_day}`
-  const dias: number[] = r.week_days ?? []
-  return dias.length === 7 ? 'Todo dia' : dias.map((d) => SEMANA[d]).join(', ')
+  if (r.recurrence === 'daily') return 'Todo dia'
+  if (r.recurrence === 'weekdays') return 'Segunda a sexta'
+  if (r.recurrence === 'monthly') return `Todo dia ${r.day}`
+  const dias: number[] = r.week_days ?? [r.day]
+  return dias.map((d) => SEMANA[d]).join(', ')
 }
 
 interface Conjunto {
@@ -184,12 +188,12 @@ export const CONJUNTOS: Record<string, Conjunto> = {
   },
   lembretes: {
     colunas: ['Lembrete', 'Data', 'Hora', 'Repete', 'Ativo'],
-    sql: 'SELECT * FROM reminders WHERE user_id = ? ORDER BY remind_at',
-    linha: (r) => [r.text, diaDe(r.remind_at), relogioSP(r.remind_at).hora, repeticao(r), simNao(r.is_active)],
+    sql: "SELECT * FROM reminders WHERE user_id = ? AND status <> 'canceled' ORDER BY next_at",
+    linha: (r) => [r.text, diaDe(r.next_at), r.time_of_day, repeticao(r), simNao(r.status === 'active')],
   },
   diario: {
     colunas: ['Data', 'Nota'],
-    sql: 'SELECT * FROM journal_entries WHERE user_id = ? ORDER BY entry_date, created_at',
+    sql: 'SELECT * FROM notes WHERE user_id = ? ORDER BY entry_date, created_at',
     linha: (r) => [br(r.entry_date), r.text],
   },
 }

@@ -19,6 +19,9 @@ import grupoRouter from './routes/grupo'
 import investimentosRouter from './routes/investimentos'
 import planejamentoRouter from './routes/planejamento'
 import diarioRouter from './routes/diario'
+import notesRouter from './routes/notes'
+import metricsRouter from './routes/metrics'
+import { agendaRouter, agendaConfigRouter } from './routes/agenda'
 import lembretesRouter from './routes/lembretes'
 import { atalhoRouter, atalhoTokensRouter } from './routes/atalho'
 import adminRouter from './routes/admin'
@@ -95,6 +98,8 @@ export function criarApp(): express.Express {
   app.use('/api/webhooks', webhooksRouter)
   // Atalho do iPhone: autenticado pelo token próprio (rtn_...), não pela sessão.
   app.use('/api/atalho', atalhoRouter)
+  // Agenda de vencimentos (ICS): o token vai na URL do arquivo.
+  app.use('/api/agenda', agendaRouter)
   app.use(authMiddleware)
   app.use(limiteGeral)
   app.use('/api/bills', billsRouter)
@@ -112,8 +117,11 @@ export function criarApp(): express.Express {
   app.use('/api/investimentos', investimentosRouter)
   app.use('/api/planejamento', planejamentoRouter)
   app.use('/api/diario', diarioRouter)
+  app.use('/api/notes', notesRouter)
+  app.use('/api/metrics', metricsRouter)
   app.use('/api/lembretes', lembretesRouter)
   app.use('/api/integracoes/atalho', atalhoTokensRouter)
+  app.use('/api/integracoes/agenda', agendaConfigRouter)
   app.use('/api/admin', adminMiddleware, adminRouter)
 
   app.use((req: Request, res: Response) => {

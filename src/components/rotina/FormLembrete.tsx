@@ -60,7 +60,7 @@ const FormLembrete: React.FC<Props> = ({ inicial, onSalvar, onCancelar }) => {
           id={`lembrete-texto-${id}`}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          maxLength={200}
+          maxLength={300}
           placeholder="Ligar para o dentista"
           autoFocus
           className="input-field"

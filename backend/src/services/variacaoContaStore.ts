@@ -1,5 +1,11 @@
 import pool from '../db'
-import { Variacao, calcularVariacao, passouDoLimite } from './variacaoConta'
+import { VariacaoDaConta, compararComMedia } from './variacaoContaMath'
+
+/**
+ * Compara o valor real de um vencimento com os pagamentos anteriores da conta.
+ * Só entra conta variável com valor real: a paga em um clique fica com a
+ * estimativa, que puxaria a média para o valor cadastrado.
+ */
 
 /** Pagamento cujo valor vai ser comparado com os anteriores da mesma conta. */
 interface PagamentoComparado {
@@ -21,32 +27,33 @@ async function limiteDoUsuario(userId: string): Promise<number | null> {
  */
 export async function variacoesDosPagamentos(
   userId: string, pagamentos: PagamentoComparado[],
-): Promise<Map<string, Variacao>> {
-  const achadas = new Map<string, Variacao>()
+): Promise<Map<string, VariacaoDaConta>> {
+  const achadas = new Map<string, VariacaoDaConta>()
   const contas = [...new Set(pagamentos.flatMap((p) => p.bill_id ?? []))]
   const limite = contas.length > 0 ? await limiteDoUsuario(userId) : null
   if (limite === null) return achadas
 
   const [historico]: any = await pool.query(
-    `SELECT bill_id, amount, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date
-       FROM bill_payments WHERE bill_id IN (?) ORDER BY due_date DESC`,
+    `SELECT p.bill_id, p.amount, p.due_date
+       FROM bill_payments p JOIN bill_occurrences o ON o.id = p.occurrence_id JOIN bills b ON b.id = p.bill_id
+      WHERE p.bill_id IN (?) AND b.is_fixed = 0 AND o.amount_is_actual = 1 ORDER BY p.due_date DESC`,
     [contas],
   )
   for (const p of pagamentos) {
     const anteriores = historico
       .filter((h: any) => h.bill_id === p.bill_id && h.due_date < p.due_date)
       .map((h: any) => Number(h.amount))
-    const v = calcularVariacao(Number(p.amount), anteriores)
-    if (passouDoLimite(v, limite)) achadas.set(p.id, v)
+    const v = compararComMedia(Number(p.amount), anteriores, limite)
+    if (v) achadas.set(p.id, v)
   }
   return achadas
 }
 
 /** A mesma comparação para uma ocorrência que acabou de receber o valor. */
-export async function variacaoDaOcorrencia(occurrenceId: string, userId: string): Promise<Variacao | null> {
+export async function variacaoDaOcorrencia(occurrenceId: string, userId: string): Promise<VariacaoDaConta | null> {
   const [[o]]: any = await pool.query(
-    `SELECT id, bill_id, amount, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date
-       FROM bill_occurrences WHERE id = ?`,
+    `SELECT o.id, o.bill_id, o.amount, o.due_date FROM bill_occurrences o JOIN bills b ON b.id = o.bill_id
+      WHERE o.id = ? AND b.is_fixed = 0 AND o.amount_is_actual = 1`,
     [occurrenceId],
   )
   return o ? (await variacoesDosPagamentos(userId, [o])).get(o.id) ?? null : null

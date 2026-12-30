@@ -155,7 +155,7 @@ describe('meus dados', () => {
     expect((await caio.api.delete('/users/me')).status).toBe(400)
     expect((await caio.api.delete('/users/me', { data: { confirmacao: 'apagar' } })).status).toBe(204)
     expect((await caio.api.get('/auth/me')).status).toBe(401)
-    for (const t of ['users WHERE id', 'expenses WHERE user_id', 'bills WHERE user_id', 'journal_entries WHERE user_id', 'activity_log WHERE user_id']) {
+    for (const t of ['users WHERE id', 'expenses WHERE user_id', 'bills WHERE user_id', 'notes WHERE user_id', 'activity_log WHERE user_id']) {
       expect([t, (await linhas(`SELECT COUNT(*) AS n FROM ${t} = ?`, [caio.id]))[0].n]).toEqual([t, 0])
     }
     expect((await dora.api.get('/bills')).data).toHaveLength(1)

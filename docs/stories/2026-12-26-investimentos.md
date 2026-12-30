@@ -32,7 +32,7 @@ Mostrar o patrimônio inteiro, o retorno de verdade e o que a declaração de im
 
 ## Checklist
 
-- [x] Migration `042_investimentos`, com preenchimento da posição inicial
+- [x] Migration `049_investimentos`, com preenchimento da posição inicial
 - [x] Preço médio, day trade, IR e IOF com testes
 - [x] Isolamento entre usuários nos testes de integração
 - [x] `/carteira`, Home e análise com renda fixa

@@ -1,20 +1,25 @@
 import crypto from 'crypto'
 import pool from '../db'
 import { variacaoPeriodo, SnapshotDoDia } from './benchmarkMath'
-import { ErroPagamento, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
+import { ErroPagamento, OcorrenciaPaga, marcarPaga, ocorrenciaAtualDaConta } from './billPayment'
 import { diaDosChecklists, marcarNoDia } from './checklistDia'
+import { linhaMedida, lerRegistro, acharMedida, medidaPronta, MAX_MEDIDAS, textoMedidaAmbigua, textoMedidaNaoEncontrada, textoMedidas, textoRegistrado } from './medidas'
+import { carregarMedidas, criarMedida, seriesDasMedidas } from './medidaStore'
+import { textoNotas, textoUsoNota, validarNota } from './notas'
+import { SituacaoDoLimite, blocoFimDeSemanaAtual, situacaoDoLimite } from './orcamentoGastos'
 import { COM_DONO, contaVisivel, nomeDaConta } from './contaVisivel'
 import { mesPorExtenso, somarDias, ultimoDiaDoMes } from './datas'
 import { AcaoSimples } from './desfazer'
-import { MAX_TEXTO_NOTA, criarNota } from './diario'
+import { criarNota } from './diario'
 import { CategoriaDoUsuario, nomeCategoria } from './expenseCategories'
 import { LembreteLido } from './lembreteTexto'
-import { MAX_LEMBRETES_ATIVOS, contarLembretesAtivos, criarLembrete, listarLembretes, textoLembreteCriado, textoLembretes, textoUsoLembrar } from './lembretes'
+import {
+  MAX_LEMBRETES_ATIVOS, cancelarLembrete, contarLembretesAtivos, criarLembrete, lembretesAtivos, textoLembreteCriado, textoErroLembrete, textoLembretes,
+} from './lembretes'
 import { linhaCategoriaNoGasto } from './orcamentoCategoria'
 import { marcarComoAvisado, situacaoDaCategoria } from './orcamentoCategoriaStore'
 import { fetchQuote } from './quotes'
 import { rendaFixaHoje } from './rendaFixaStore'
-import { textoVariacao } from './variacaoConta'
 import { variacaoDaOcorrencia } from './variacaoContaStore'
 import {
   ContaAVencer,
@@ -23,8 +28,13 @@ import {
   PollParaMarcar,
   acharConta,
   acharItem,
+  casarPorNome,
   formatBRL,
+  linhaVariacao,
+  linhasDoMes,
   rotuloDia,
+  textoResumo,
+  RODAPE_DESFAZER,
   textoCarteira,
   textoContaAmbigua,
   textoContaJaPaga,
@@ -88,7 +98,7 @@ export const verHoje = async (userId: string, hoje: string): Promise<string> =>
   textoHoje(await diaDosChecklists(userId, hoje))
 
 export const verLembretes = async (userId: string): Promise<string> =>
-  textoLembretes((await listarLembretes(userId)).proximos, new Date())
+  textoLembretes(await lembretesAtivos(userId), new Date())
 
 export async function verCarteira(userId: string, hoje: string): Promise<string> {
   const [ativos]: any = await pool.query(
@@ -134,6 +144,46 @@ export async function verCarteira(userId: string, hoje: string): Promise<string>
   return textoCarteira({ patrimonio, variacao, semCotacao, rendaFixa: (await rendaFixaHoje(userId)).valor }, hoje)
 }
 
+export async function verNotas(userId: string): Promise<string> {
+  const [rows]: any = await pool.query('SELECT text, created_at FROM notes WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 5', [userId])
+  return textoNotas(rows)
+}
+
+async function somaDosGastos(userId: string, de: string, ate: string): Promise<number> {
+  const [[{ total }]]: any = await pool.query(
+    'SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE user_id = ? AND spent_on BETWEEN ? AND ?',
+    [userId, de, ate],
+  )
+  return Number(total) || 0
+}
+
+/** Mês inteiro, como na página de Gastos: gasto com data futura já consome o limite. */
+async function gastosDoMes(userId: string, hoje: string): Promise<{ total: number; situacao: SituacaoDoLimite | null }> {
+  const mes = hoje.slice(0, 7)
+  const total = await somaDosGastos(userId, `${mes}-01`, ultimoDiaDoMes(mes))
+  const [[u]]: any = await pool.query('SELECT monthly_expense_budget_limit AS limite FROM users WHERE id = ?', [userId])
+  // Limite zerado é o mesmo que não ter limite.
+  const limite = Number(u?.limite) || 0
+  return { total, situacao: limite > 0 ? situacaoDoLimite(total, limite, hoje) : null }
+}
+
+export async function verResumo(userId: string, hoje: string): Promise<string> {
+  const [[u]]: any = await pool.query(
+    'SELECT weekend_expense_goal, weekend_goal_start_dow, weekend_goal_end_dow FROM users WHERE id = ?', [userId])
+  const bloco = blocoFimDeSemanaAtual(hoje, Number(u.weekend_goal_start_dow), Number(u.weekend_goal_end_dow))
+  const { total, situacao } = await gastosDoMes(userId, hoje)
+  return textoResumo({
+    hoje: await somaDosGastos(userId, hoje, hoje),
+    mes: total,
+    situacao,
+    fimDeSemana: {
+      ...bloco,
+      total: await somaDosGastos(userId, bloco.inicio, bloco.fim),
+      meta: u.weekend_expense_goal == null ? null : Number(u.weekend_expense_goal),
+    },
+  })
+}
+
 // ─── Gastos ────────────────────────────────────────────────────────────────
 
 export interface NovoGasto {
@@ -159,6 +209,10 @@ export async function anotarGastos(
   )
   console.log(`[comandos] ${gastos.length} gasto(s) anotado(s) para ${userId}`)
 
+  const refs = gastos.map((_, i) => refDaAcao(refKey, i))
+  const [gravados]: any = await pool.query('SELECT id, message_ref FROM expenses WHERE user_id = ? AND message_ref IN (?)', [userId, refs])
+  const idDe = new Map<string, string>(gravados.map((g: any) => [g.message_ref, g.id]))
+
   const mesAtual = hoje.slice(0, 7)
   const resumo: string[] = []
   for (const mes of new Set(gastos.map((g) => g.data.slice(0, 7)))) {
@@ -169,11 +223,12 @@ export async function anotarGastos(
       if (orcamento) await marcarComoAvisado(userId, mes, orcamento)
       resumo.push(linhaCategoriaNoGasto(nomeCategoria(categoria, categorias), total, orcamento, atual ? undefined : `em ${mesPorExtenso(mes, hoje)}`))
     }
-    const [[{ total }]]: any = await pool.query(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE user_id = ? AND spent_on BETWEEN ? AND ?',
-      [userId, `${mes}-01`, atual ? hoje : ultimoDiaDoMes(mes)],
-    )
-    resumo.push(`Gastos ${atual ? 'do mês' : `de ${mesPorExtenso(mes, hoje)}`}: ${formatBRL(Number(total) || 0)}`)
+    if (atual) {
+      const { total, situacao } = await gastosDoMes(userId, hoje)
+      resumo.push(linhasDoMes(total, situacao))
+    } else {
+      resumo.push(`Gastos de ${mesPorExtenso(mes, hoje)}: ${formatBRL(await somaDosGastos(userId, `${mes}-01`, ultimoDiaDoMes(mes)))}`)
+    }
   }
 
   return {
@@ -187,7 +242,7 @@ export async function anotarGastos(
       resumo,
       titulo,
     ),
-    acoes: gastos.map((_, i) => ({ acao: 'gasto', messageRef: refDaAcao(refKey, i) })),
+    acoes: refs.flatMap((ref) => (idDe.has(ref) ? [{ tipo: 'gasto' as const, refId: idDe.get(ref)! }] : [])),
   }
 }
 
@@ -196,19 +251,67 @@ export async function anotarGastos(
 export async function guardarLembrete(userId: string, lido: LembreteLido, ref: string): Promise<Resultado> {
   if (!lido.ok) {
     return {
-      texto: lido.motivo === 'passado' ? 'Esse horário já passou. Mande de novo com um que ainda vai chegar.' : textoUsoLembrar(lido.texto),
+      texto: textoErroLembrete(lido.motivo, lido.texto),
     }
   }
   if (await contarLembretesAtivos(userId) >= MAX_LEMBRETES_ATIVOS) {
-    return { texto: `Você já tem ${MAX_LEMBRETES_ATIVOS} lembretes marcados. Apague algum em Lembretes, no app.` }
+    return { texto: `Você já tem ${MAX_LEMBRETES_ATIVOS} lembretes. Cancele algum com /cancelar antes de criar outro.` }
   }
-  await criarLembrete(userId, lido, ref)
-  return { texto: textoLembreteCriado(lido, new Date()), acoes: [{ acao: 'lembrar', messageRef: ref }] }
+  const id = await criarLembrete(userId, lido, ref)
+  return { texto: textoLembreteCriado(lido, new Date()), acoes: [{ tipo: 'lembrar', refId: id }] }
+}
+
+/** Por número da lista ou por nome. */
+export async function cancelarPorMensagem(userId: string, args: string): Promise<Resultado> {
+  const lista = await lembretesAtivos(userId)
+  const texto = textoLembretes(lista, new Date())
+  if (!args || lista.length === 0) return { texto }
+  const porNumero = /^\d{1,3}$/.test(args) ? lista[Number(args) - 1] : undefined
+  const achados = porNumero ? [porNumero] : casarPorNome(lista, (l) => l.texto, args)
+  if (achados.length === 0) return { texto: `Não achei esse lembrete.\n\n${texto}` }
+  if (achados.length > 1) return { texto: `Achei mais de um. Mande o número dele.\n\n${texto}` }
+  await cancelarLembrete(userId, achados[0].id)
+  return { texto: `🗑️ Cancelei: *${achados[0].texto}*${RODAPE_DESFAZER}`, acoes: [{ tipo: 'cancelar', refId: achados[0].id }] }
 }
 
 export async function guardarNota(userId: string, texto: string, hoje: string, ref: string): Promise<Resultado> {
-  await criarNota(userId, texto.slice(0, MAX_TEXTO_NOTA), hoje, ref)
-  return { texto: textoNotaGuardada(), acoes: [{ acao: 'nota', messageRef: ref }] }
+  if (!texto) return { texto: textoUsoNota() }
+  const v = validarNota(texto)
+  if ('erro' in v) return { texto: `${v.erro}.` }
+  const id = await criarNota(userId, v.texto, hoje, ref)
+  return { texto: textoNotaGuardada(), acoes: [{ tipo: 'nota', refId: id }] }
+}
+
+// ─── Medidas ───────────────────────────────────────────────────────────────
+
+/** "/registrar água 500"; sem um registro legível, mostra as medidas que a pessoa tem. */
+export async function registrarMedida(userId: string, args: string, hoje: string, ref: string): Promise<Resultado> {
+  const medidas = await carregarMedidas(userId)
+  const desde = somarDias(hoje, -89)
+  const lido = lerRegistro(args, medidas)
+  if (!lido) {
+    const series = await seriesDasMedidas(userId, medidas, desde, hoje)
+    return { texto: textoMedidas(medidas.map((m) => linhaMedida(m, series.get(m.id) ?? [], hoje))) }
+  }
+
+  const achadas = acharMedida(medidas, lido.termo)
+  if (achadas.length > 1) return { texto: textoMedidaAmbigua(lido.termo, achadas) }
+  let medida = achadas[0]
+  const pronta = medida ? null : medidaPronta(lido.termo)
+  if (!medida) {
+    if (!pronta || medidas.length >= MAX_MEDIDAS) return { texto: textoMedidaNaoEncontrada(lido.termo, medidas) }
+    medida = await criarMedida(userId, { ...pronta, meta: null })
+  }
+
+  // message_ref: a reentrega do webhook não soma o mesmo copo duas vezes.
+  await pool.query(
+    `INSERT INTO metric_entries (metric_id, user_id, value, entry_date, source, message_ref) VALUES (?, ?, ?, ?, 'whatsapp', ?)
+     ON DUPLICATE KEY UPDATE id = id`,
+    [medida.id, userId, lido.valor, hoje, ref],
+  )
+  const [[{ id }]]: any = await pool.query('SELECT id FROM metric_entries WHERE user_id = ? AND message_ref = ?', [userId, ref])
+  const series = await seriesDasMedidas(userId, [medida], desde, hoje)
+  return { texto: textoRegistrado(medida, series.get(medida.id) ?? [], hoje, !!pronta), acoes: [{ tipo: 'medida', refId: id }] }
 }
 
 // ─── Checklists ────────────────────────────────────────────────────────────
@@ -231,7 +334,7 @@ export async function marcarItem(userId: string, termo: string, hoje: string): P
   console.log(`[comandos] item marcado por mensagem para ${userId}`)
   return {
     texto: textoMarcado(achado.item, achado.nome, dia.completed_count, dia.total_count),
-    acoes: [{ acao: 'marcar', pollId: achado.pollId, item: achado.item }],
+    acoes: [{ tipo: 'marcar', refId: achado.pollId, meta: { item: achado.item } }],
   }
 }
 
@@ -262,15 +365,37 @@ export async function pagarConta(userId: string, contas: ContaParaPagar[], pedid
     return { texto: textoVariavelSemValor(conta.nome, pedido.termo, ocorrencia.amount) }
   }
 
+  return pagarOcorrencia(userId, conta, ocorrencia, conta.variavel ? pedido.valor : undefined)
+}
+
+/** Marca o vencimento e monta a resposta: o fim do /paguei e o da reação no lembrete. */
+export async function pagarOcorrencia(
+  userId: string, conta: ContaParaPagar, ocorrencia: Pick<OcorrenciaPaga, 'id' | 'amount' | 'amount_is_actual'>, valor?: number | null,
+): Promise<Resultado> {
+  const contaAtiva = async (): Promise<boolean> => {
+    const [[b]]: any = await pool.query('SELECT is_active FROM bills WHERE id = ?', [conta.billId])
+    return !!Number(b?.is_active)
+  }
+  const ativaAntes = await contaAtiva()
+
   // A trava command_reply já foi tomada antes daqui: se a gravação falhar, o
   // erro sobe e handleIncomingMessage a libera para a reentrega tentar de novo.
   try {
-    const paga = await marcarPaga(ocorrencia.id, userId, 'whatsapp', conta.variavel ? pedido.valor : undefined)
+    const paga = await marcarPaga(ocorrencia.id, userId, 'whatsapp', valor)
     console.log(`[comandos] conta marcada como paga por mensagem para ${userId}`)
     const variacao = await variacaoDaOcorrencia(paga.id, userId)
     return {
-      texto: textoContaPaga(conta.nome, paga.amount, paga.due_date) + (variacao ? `\n\n${textoVariacao(variacao)}` : ''),
-      acoes: [{ acao: 'paguei', occurrenceId: ocorrencia.id, valorAntes: ocorrencia.amount, realAntes: ocorrencia.amount_is_actual === 1 }],
+      texto: textoContaPaga(conta.nome, paga.amount, paga.due_date) + (variacao ? `\n${linhaVariacao(variacao)}` : ''),
+      acoes: [{
+        tipo: 'paguei',
+        refId: ocorrencia.id,
+        meta: {
+          valorAntes: ocorrencia.amount,
+          realAntes: ocorrencia.amount_is_actual,
+          valorPago: paga.amount,
+          encerrou: ativaAntes && !await contaAtiva(),
+        },
+      }],
     }
   } catch (err) {
     // Entre a busca e a gravação a ocorrência pode ter sumido (conta editada)

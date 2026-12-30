@@ -1,4 +1,4 @@
-import type { BillOccurrence, OcorrenciaAtual } from '../types'
+import type { BillOccurrence, OcorrenciaAtual, VariacaoDaConta } from '../types'
 import { hojeLocal } from '../utils/datas'
 import { baixar } from './baixar'
 import client from './client'
@@ -30,8 +30,8 @@ export const occurrencesApi = {
   },
 
   /** Valor real do mês de uma conta variável; null volta para a estimativa. */
-  setAmount: async (id: string, amount: number | null): Promise<OcorrenciaAtual> => {
-    const res = await client.patch<OcorrenciaAtual>(`/occurrences/${id}`, { amount })
+  setAmount: async (id: string, amount: number | null): Promise<OcorrenciaAtual & { variacao: VariacaoDaConta | null }> => {
+    const res = await client.patch<OcorrenciaAtual & { variacao: VariacaoDaConta | null }>(`/occurrences/${id}`, { amount })
     return res.data
   },
 

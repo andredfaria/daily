@@ -16,7 +16,6 @@ const navItems: NavItem[] = [
   { path: '/planejamento', label: 'Planejamento', icon: 'savings', mobile: 'mais' },
   { path: '/ativos', label: 'Ativos', icon: 'trending_up', mobile: 'topo' },
   { path: '/checklists', label: 'Checklists', icon: 'checklist', mobile: 'barra' },
-  { path: '/lembretes', label: 'Lembretes', icon: 'alarm', mobile: 'mais' },
   { path: '/diario', label: 'Diário', icon: 'auto_stories', mobile: 'mais' },
   { path: '/notificacoes', label: 'Notificações', icon: 'notifications', mobile: 'topo' },
   { path: '/configuracoes', label: 'Configurações', icon: 'settings', mobile: 'topo' },

@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { lembretesApi, type DadosLembrete } from '../../api/lembretes'
 import FormLembrete from '../../components/rotina/FormLembrete'
 import AvisoErro from '../../components/ui/AvisoErro'
 import BotaoIcone from '../../components/ui/BotaoIcone'
 import EstadoVazio from '../../components/ui/EstadoVazio'
 import { SkeletonCard } from '../../components/ui/Skeleton'
-import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import type { LembreteLivre, ListaLembretes } from '../../types'
 import { erroDaApi } from '../../utils/erros'
@@ -18,7 +16,6 @@ const Lembretes: React.FC = () => {
   const [lista, setLista] = useState<ListaLembretes | null>(null)
   const [erro, setErro] = useState(false)
   const [form, setForm] = useState<string | null>(null) // 'novo' ou o id em edição
-  const { user } = useAuth()
   const { success, error: showError } = useToast()
 
   const carregar = useCallback(async () => {
@@ -74,15 +71,15 @@ const Lembretes: React.FC = () => {
   ) : (
     <li key={l.id} className="flex items-center gap-2 py-2">
       <span
-        className={`material-symbols-outlined text-xl shrink-0 mr-1 ${l.ativo ? 'text-primary' : 'text-on-surface-variant'}`}
+        className={`material-symbols-outlined text-xl shrink-0 mr-1 ${l.falhou ? 'text-error' : l.ativo ? 'text-primary' : 'text-on-surface-variant'}`}
         aria-hidden="true"
       >
-        {!l.ativo ? 'done' : l.rotulo ? 'event_repeat' : 'alarm'}
+        {l.falhou ? 'error' : !l.ativo ? 'done' : l.rotulo ? 'event_repeat' : 'alarm'}
       </span>
       <span className="flex-1 min-w-0">
         <span className={`block text-sm break-words ${l.ativo ? 'font-medium text-on-surface' : 'text-on-surface-variant'}`}>{l.texto}</span>
         <span className="block text-xs text-on-surface-variant tabular-nums">
-          {l.rotulo ? `${l.rotulo[0].toUpperCase()}${l.rotulo.slice(1)} · próximo ` : ''}{quandoSai(l)}
+          {l.rotulo ? `${l.rotulo[0].toUpperCase()}${l.rotulo.slice(1)} · próximo ` : ''}{quandoSai(l)}{l.falhou && ' · não foi entregue'}
         </span>
       </span>
       <BotaoIcone
@@ -98,13 +95,6 @@ const Lembretes: React.FC = () => {
 
   return (
     <div className="space-y-5 max-w-3xl">
-      {user?.whatsapp_alerts_enabled === false && (
-        <p role="status" className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-on-surface">
-          Os avisos do WhatsApp estão desligados, então os lembretes não serão enviados.{' '}
-          <Link to="/configuracoes" className="text-primary underline">Ligar em Configurações</Link>
-        </p>
-      )}
-
       {!vazio && (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-on-surface-variant">
@@ -141,7 +131,7 @@ const Lembretes: React.FC = () => {
 
       {lista.enviados.length > 0 && (
         <section aria-labelledby="lembretes-enviados">
-          <h2 id="lembretes-enviados" className="text-sm font-semibold text-on-surface mb-2">Últimos enviados</h2>
+          <h2 id="lembretes-enviados" className="text-sm font-semibold text-on-surface mb-2">Já saíram</h2>
           <ul className="glass-card rounded-2xl border border-outline-variant/50 px-5 py-3 divide-y divide-outline-variant/30">{lista.enviados.map(linha)}</ul>
         </section>
       )}

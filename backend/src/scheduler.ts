@@ -5,6 +5,7 @@ import { registrarAtividade, limparAtividadeAntiga } from './services/activityLo
 import { runDispatchForUser } from './dispatcher'
 import { materializeForUser, getTodaySaoPaulo } from './services/notificationMaterializer'
 import { sendPollsForHour } from './services/checklistDispatcher'
+import { enviarLembretesDeChecklist } from './services/checklistReminder'
 import { sendWeeklySummary, sendMonthlySummary } from './services/summaryService'
 import { checkBudgetAlert } from './services/budgetAlertService'
 import { checkCategoryBudgets } from './services/orcamentoCategoriaStore'
@@ -183,6 +184,9 @@ export async function runTick(hour: number): Promise<void> {
 
   // --- Envio de checklists ---
   await etapa('checklists', () => sendPollsForHour(hour, CONCORRENCIA))
+
+  // --- Lembrete do que falta no checklist ---
+  await etapa('lembrete_checklist', () => enviarLembretesDeChecklist(hour, CONCORRENCIA))
 
   // --- Resumo semanal (apenas às 8h BRT) ---
   if (hour === 8) {

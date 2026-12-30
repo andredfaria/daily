@@ -16,7 +16,7 @@ describe('buildRelativeDate', () => {
 describe('buildMessage', () => {
   it('termina com o convite para responder /paguei com o nome da conta', () => {
     const msg = buildMessage('Luz', 187.4, '2026-10-10', null, false, '2026-10-09')
-    expect(msg.endsWith('\n\nJá pagou? Responda /paguei Luz')).toBe(true)
+    expect(msg.endsWith('\n\nJá pagou? Reaja com 👍 ou responda /paguei Luz')).toBe(true)
   })
 
   it('põe o /paguei depois da seção de pagamento', () => {

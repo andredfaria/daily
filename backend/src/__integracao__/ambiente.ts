@@ -58,6 +58,8 @@ export interface Ambiente {
   waha: WahaFalso
   claude: ClaudeFalso
   url: string
+  /** Cliente da API sem sessão. */
+  clienteSemLogin: () => AxiosInstance
   criarUsuario: (campos?: Record<string, unknown>) => Promise<Usuario>
   /** Entrega uma mensagem de WhatsApp pelo webhook e espera a resposta sair; '' se nada saiu em `ate` ms. */
   mandarMensagem: (u: Usuario, texto: string, extra?: Record<string, unknown>, ate?: number) => Promise<string>
@@ -229,5 +231,5 @@ export async function iniciarAmbiente(): Promise<Ambiente> {
     await raiz.end()
   }
 
-  return { pool: pool as unknown as mysql.Pool, waha, claude, url, criarUsuario, mandarMensagem, encerrar }
+  return { pool: pool as unknown as mysql.Pool, waha, claude, url, clienteSemLogin: () => cliente(), criarUsuario, mandarMensagem, encerrar }
 }

@@ -73,6 +73,8 @@ export interface CategoriaDoUsuario {
   icone: string
   padrao: boolean
   oculta: boolean
+  /** Limite mensal de gastos; preenchido por carregarCategorias. */
+  limite?: number | null
 }
 
 /** As 8 padrão na ordem fixa (com o que o usuário mudou nelas) e depois as dele, por nome. */

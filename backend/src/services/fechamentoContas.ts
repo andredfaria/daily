@@ -1,6 +1,6 @@
 import pool from '../db'
 import { getTodaySaoPaulo } from './notificationMaterializer'
-import type { Variacao } from './variacaoConta'
+import type { VariacaoDaConta } from './variacaoContaMath'
 import { variacoesDosPagamentos } from './variacaoContaStore'
 
 // Fechamento das contas de um mês: o que foi pago (bill_payments, o registro
@@ -16,7 +16,7 @@ export interface PagamentoRegistrado {
   paid_at: string // ISO 8601 (UTC)
   source: 'app' | 'whatsapp'
   /** Só quando fugiu da média dos últimos pagamentos. */
-  variacao?: Variacao
+  variacao?: VariacaoDaConta
 }
 
 export interface VencimentoAberto {
@@ -41,7 +41,7 @@ export interface ItemFechamento {
   /** Onde foi marcada como paga; null enquanto em aberto. */
   source: 'app' | 'whatsapp' | null
   estimado: boolean
-  variacao?: Variacao
+  variacao?: VariacaoDaConta
 }
 
 export interface CategoriaFechamento {
@@ -152,9 +152,9 @@ export async function fechamentoContas(userId: string, mes: string): Promise<Fec
   const { from, to } = intervaloDoMes(mes)
 
   const [pagos]: any = await pool.query(
-    `SELECT id, bill_id, bill_name, category, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date, amount, paid_at, source
-       FROM bill_payments
-      WHERE user_id = ? AND due_date BETWEEN ? AND ?`,
+    `SELECT p.id, p.bill_id, p.bill_name, p.category, p.due_date, p.amount, p.paid_at, p.source, o.amount_is_actual AS valor_real
+       FROM bill_payments p LEFT JOIN bill_occurrences o ON o.id = p.occurrence_id
+      WHERE p.user_id = ? AND p.due_date BETWEEN ? AND ?`,
     [userId, from, to]
   )
   // Em aberto só de conta ativa: a desativada não vai mais ser paga. O que ela
@@ -170,7 +170,7 @@ export async function fechamentoContas(userId: string, mes: string): Promise<Fec
     [userId, from, to]
   )
 
-  const variacoes = await variacoesDosPagamentos(userId, pagos)
+  const variacoes = await variacoesDosPagamentos(userId, pagos.filter((p: any) => Number(p.valor_real)))
 
   return montarFechamento(
     mes,

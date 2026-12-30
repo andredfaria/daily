@@ -31,7 +31,7 @@ Cobrir a rotina que não é conta nem gasto, usando o WhatsApp como entrada.
 
 ## Checklist
 
-- [x] Migration `041_rotina`
+- [x] Migration `048_rotina`
 - [x] Leitura de data e hora com testes
 - [x] Envio com trava, reenvio e `/desfazer`
 - [x] Voto por enquete, inclusive nas enviadas antes desta versão

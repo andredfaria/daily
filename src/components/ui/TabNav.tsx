@@ -10,16 +10,20 @@ export interface TabItem {
 // Barra de abas das páginas com análise. O estado ativo vem da URL via NavLink —
 // sem useState, e por isso sobrevive a recarregar a página.
 const TabNav: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
-  const barra = useRef<HTMLElement>(null)
+  const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
 
-  // No celular a barra rola: a aba aberta não pode ficar cortada na borda.
+  // No celular as últimas abas ficam fora da tela: a ativa é trazida para o meio.
   useEffect(() => {
-    barra.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const barra = nav.current
+    const ativa = barra?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!barra || !ativa) return
+    const desvio = ativa.getBoundingClientRect().left - barra.getBoundingClientRect().left
+    barra.scrollLeft += desvio - (barra.clientWidth - ativa.clientWidth) / 2
   }, [pathname])
 
   return (
-    <nav ref={barra} className="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Seções da página">
+    <nav ref={nav} className="flex gap-2 overflow-x-auto no-scrollbar" aria-label="Seções da página">
       {tabs.map((tab) => (
         <NavLink
           key={tab.to}

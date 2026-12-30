@@ -28,8 +28,8 @@ describe('limite por categoria', () => {
 
 describe('textoVariacao', () => {
   it('diz para que lado fugiu e com o que comparou', () => {
-    expect(limpo(textoVariacao({ pct: 35, media: 120, base: 3 }))).toBe('35% acima da média dos últimos 3 pagamentos (R$ 120,00)')
-    expect(limpo(textoVariacao({ pct: -22, media: 90, base: 2 }))).toBe('22% abaixo da média dos últimos 2 pagamentos (R$ 90,00)')
+    expect(limpo(textoVariacao({ pct: 35, media: 120, pagamentos: 3 }))).toBe('35% acima da média dos últimos 3 pagamentos (R$ 120,00)')
+    expect(limpo(textoVariacao({ pct: -22, media: 90, pagamentos: 2 }))).toBe('22% abaixo da média dos últimos 2 pagamentos (R$ 90,00)')
   })
 })
 

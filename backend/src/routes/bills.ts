@@ -248,7 +248,8 @@ router.patch('/:id', validarCorpo(corpoConta), async (req: Request, res: Respons
       ['recurrence_type', 'recurrence_day_of_month', 'recurrence_day_of_week', 'due_date', 'installments']).length > 0
     const valorChanged = camposAlterados(atuais[0], req.body, ['amount', 'is_fixed']).length > 0
     if (!recurrenceChanged && valorChanged) {
-      aplicarValorDaConta(req.params.id, updatedBill.amount, !!updatedBill.is_fixed)
+      // Antes de responder: a tela relê os vencimentos logo em seguida.
+      await aplicarValorDaConta(req.params.id, updatedBill.amount, !!updatedBill.is_fixed)
         .catch((err: any) => console.error('[bills] erro ao aplicar valor nas ocorrências:', err.message))
     }
     if (recurrenceChanged) {

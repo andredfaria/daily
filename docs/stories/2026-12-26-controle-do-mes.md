@@ -30,14 +30,14 @@ Responder "quanto sobra?", "onde passou?" e "quanto falta para o que eu quero?" 
 
 ## Checklist
 
-- [x] Migration `039_controle_do_mes`, idempotente.
+- [x] Migration `046_controle_do_mes`, idempotente.
 - [x] Rotas em `/api/planejamento`, com Zod e teste de integração.
 - [x] Telas conferidas a 375 px e no desktop, sem rolagem lateral.
 - [x] Corrigido no caminho: "0" solto em Configurações quando o resumo semanal estava desligado.
 
 ## Arquivos
 
-- `backend/src/services/` — `orcamentoCategoria.ts`, `orcamentoCategoriaStore.ts`, `receitas.ts`, `economias.ts`, `assinaturas.ts`, `variacaoConta.ts`, `variacaoContaStore.ts`, `planejamentoStore.ts`, `desfazer.ts`, `datas.ts`
+- `backend/src/services/` — `orcamentoCategoria.ts`, `orcamentoCategoriaStore.ts`, `receitas.ts`, `economias.ts`, `assinaturas.ts`, `variacaoContaMath.ts`, `variacaoContaStore.ts`, `planejamentoStore.ts`, `desfazer.ts`, `datas.ts`
 - `backend/src/routes/planejamento.ts`, `backend/src/middleware/rota.ts`
 - `src/pages/planejamento/`, `src/components/planejamento/`, `src/components/contas/OrcamentoCategorias.tsx`
 - `src/components/Layout/MenuMais.tsx`, `src/hooks/useDialogo.ts`

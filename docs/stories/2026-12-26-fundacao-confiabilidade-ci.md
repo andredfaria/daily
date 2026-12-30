@@ -28,7 +28,7 @@ Separar as rotas grandes em repositórios por tabela: mexe em mais de cem consul
 
 ## Checklist
 
-- [x] Migration `038_reenvio_e_monitor`, idempotente e testada do banco vazio.
+- [x] Migration `045_reenvio_e_monitor`, idempotente e testada do banco vazio.
 - [x] Reenvio, monitor, tick paralelo, limite por usuário, Zod e log.
 - [x] Painel de saúde, aviso em Configurações e "Nova tentativa às" em Notificações.
 - [x] Testes unitários e de integração.

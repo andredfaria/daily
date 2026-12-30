@@ -79,6 +79,7 @@ export const ChecklistCard: React.FC<ChecklistCardProps> = ({ checklist, stats, 
           <p className="text-xs text-on-surface-variant mt-0.5">
             {checklist.items.length} {checklist.items.length === 1 ? 'item' : 'itens'} · às{' '}
             {rotuloHorarios(checklist.items, checklist.send_time)}
+            {checklist.reminder_hour != null && ` · lembrete às ${String(checklist.reminder_hour).padStart(2, '0')}h`}
           </p>
         </div>
       </div>

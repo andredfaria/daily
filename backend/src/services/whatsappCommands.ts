@@ -1,6 +1,8 @@
 import { generatePhoneVariant } from './waha'
 import type { VariacaoPeriodo } from './benchmarkMath'
 import { formatDateSaoPaulo } from './assetMath'
+import type { VariacaoDaConta } from './variacaoContaMath'
+import type { BlocoFimDeSemana, SituacaoDoLimite } from './orcamentoGastos'
 import { ddmm, somarDias } from './datas'
 import { CategoriaDoUsuario, chavesOcultas, extrairCategoria, inferirCategoria, montarCategorias } from './expenseCategories'
 
@@ -11,11 +13,12 @@ import { CategoriaDoUsuario, chavesOcultas, extrairCategoria, inferirCategoria, 
  */
 
 const COMANDOS = [
-  'contas', 'carteira', 'hoje', 'gasto', 'marcar', 'paguei', 'lembrar', 'lembretes', 'nota', 'desfazer', 'ajuda',
+  'contas', 'carteira', 'hoje', 'gasto', 'resumo', 'marcar', 'paguei', 'nota', 'notas',
+  'lembrar', 'lembretes', 'cancelar', 'registrar', 'desfazer', 'ajuda',
 ] as const
 
 /** Outras formas de escrever o mesmo comando. */
-const APELIDOS: Record<string, Comando> = { lembrete: 'lembrar', notas: 'nota' }
+const APELIDOS: Record<string, Comando> = { lembrete: 'lembrar' }
 
 export type Comando = (typeof COMANDOS)[number] | 'desconhecido'
 
@@ -103,6 +106,17 @@ export function textoUsoGasto(): string {
   )
 }
 
+/** "Gastos do mês: R$ 1.240,00 de R$ 2.000,00" e quanto resta; sem limite, só o total. */
+export function linhasDoMes(totalDoMes: number, situacao: SituacaoDoLimite | null): string {
+  if (!situacao) return `Gastos do mês: ${formatBRL(totalDoMes)}`
+  const { limite, restante, diasRestantes, porDia } = situacao
+  const linha = `Gastos do mês: ${formatBRL(totalDoMes)} de ${formatBRL(limite)}\n`
+  if (restante < 0) return linha + `⚠️ Passou ${formatBRL(-restante)} do limite`
+  if (restante === 0) return linha + '⚠️ O limite do mês acabou'
+  if (diasRestantes === 1) return linha + `Restam ${formatBRL(restante)} para hoje, último dia do mês`
+  return linha + `Restam ${formatBRL(restante)} (${formatBRL(porDia)} por dia até o fim do mês)`
+}
+
 /** Convite no fim de toda resposta que gravou algo. */
 export const RODAPE_DESFAZER = '\n\n_Errou? Mande /desfazer_'
 
@@ -131,6 +145,26 @@ export function juntarRespostas(textos: string[], gravou: boolean): string {
   return semRodape.join('\n\n') + (gravou ? RODAPE_DESFAZER : '')
 }
 
+// --- /resumo ---
+
+export interface ResumoDosGastos {
+  hoje: number
+  mes: number
+  situacao: SituacaoDoLimite | null
+  fimDeSemana: BlocoFimDeSemana & { total: number; meta: number | null }
+}
+
+export function textoResumo(r: ResumoDosGastos): string {
+  const f = r.fimDeSemana
+  const periodo = f.inicio === f.fim ? ddmm(f.inicio) : `${ddmm(f.inicio)} a ${ddmm(f.fim)}`
+  let semana = `${f.emAndamento ? 'Fim de semana' : 'Último fim de semana'} (${periodo}): ${formatBRL(f.total)}`
+  if (f.meta !== null) {
+    semana += ` de ${formatBRL(f.meta)}`
+    if (f.total > f.meta) semana += ' ⚠️'
+  }
+  return `💰 *Resumo dos gastos*\n\nHoje: ${formatBRL(r.hoje)}\n${semana}\n\n${linhasDoMes(r.mes, r.situacao)}`
+}
+
 // --- /marcar ---
 
 export interface PollParaMarcar {
@@ -145,7 +179,7 @@ export type ItemAchado =
   | { tipo: 'varios'; opcoes: Array<{ nome: string; item: string }> }
   | { tipo: 'nenhum' }
 
-const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim()
+export const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim()
 
 /**
  * Casamento por nome do /marcar e do /paguei, sem ligar para acento e
@@ -153,7 +187,7 @@ const normalizar = (s: string): string => semAcento(s).toLowerCase().replace(/\s
  * "Ler 10 páginas". Devolve todos os empatados — quem chama decide; com mais
  * de um, a pessoa escolhe em vez de o bot acertar no chute.
  */
-function casarPorNome<T>(opcoes: T[], nomeDe: (o: T) => string, termo: string): T[] {
+export function casarPorNome<T>(opcoes: T[], nomeDe: (o: T) => string, termo: string): T[] {
   const alvo = normalizar(termo)
   if (!alvo) return []
   const todos = opcoes.map((o) => ({ o, chave: normalizar(nomeDe(o)) }))
@@ -282,6 +316,27 @@ export type ContaAchada<T extends ContaParaPagar = ContaParaPagar> =
   | { tipo: 'varios'; opcoes: T[] }
   | { tipo: 'nenhum' }
 
+/**
+ * Reação que vale como "paguei": 👍 (em qualquer tom de pele) ou ✅. Texto
+ * vazio é reação retirada, e retirar não desmarca — para isso há o /desfazer.
+ */
+export function reacaoDePagamento(emoji: unknown): boolean {
+  if (typeof emoji !== 'string') return false
+  const base = emoji.replace(/[\u{1F3FB}-\u{1F3FF}\u{FE0F}]/gu, '')
+  return base === '👍' || base === '✅'
+}
+
+/**
+ * Parte final do id de uma mensagem ("true_5511...@c.us_3EB0AB" → "3EB0AB"). O
+ * miolo muda entre telefone e LID; o final é o mesmo no envio e na reação.
+ */
+export function idCurtoDaMensagem(id: unknown): string | null {
+  if (typeof id !== 'string') return null
+  const curto = id.split('_').pop() ?? ''
+  // Vai para um LIKE: só entra o que não tem curinga.
+  return /^[A-Za-z0-9.-]{8,}$/.test(curto) ? curto : null
+}
+
 /** Escolhe a conta entre as ativas com a mesma regra do /marcar. */
 export function acharConta<T extends ContaParaPagar>(contas: T[], termo: string): ContaAchada<T> {
   const candidatos = casarPorNome(contas, (c) => c.nome, termo)
@@ -303,6 +358,12 @@ export function textoUsoPaguei(): string {
 
 export function textoContaPaga(nome: string, valor: number, vencimento: string): string {
   return `✅ ${nome} paga (${formatBRL(valor)}, venc. ${ddmm(vencimento)}).`
+}
+
+/** "📈 38% acima da média dos últimos 6 pagamentos (R$ 208,00)". */
+export function linhaVariacao(v: VariacaoDaConta): string {
+  const lado = v.pct > 0 ? 'acima' : 'abaixo'
+  return `${v.pct > 0 ? '📈' : '📉'} ${Math.abs(v.pct)}% ${lado} da média dos últimos ${v.pagamentos} pagamentos (${formatBRL(v.media)})`
 }
 
 /** Variável sem valor não é marcada; o exemplo usa a estimativa do mês. */
@@ -417,11 +478,14 @@ export function textoAjuda(desconhecido = false, assistente: boolean | null = nu
     '/hoje — itens do checklist ainda não marcados\n' +
     '/marcar academia — marca um item do checklist de hoje\n' +
     '/gasto 45 mercado — anota um gasto do dia\n' +
+    '/resumo — gastos de hoje e do mês, e quanto ainda dá para gastar\n' +
     '/paguei luz 120 — marca uma conta como paga\n' +
-    '/lembrar ligar pro dentista amanhã às 9h — manda um lembrete na hora marcada\n' +
-    '/lembretes — o que está marcado para lembrar\n' +
-    '/nota dormi bem hoje — guarda uma nota no diário\n' +
-    '/desfazer — volta atrás no último lançamento feito por aqui\n' +
+    '/lembrar amanhã 15h dentista — avisa você na hora marcada\n' +
+    '/lembretes — seus lembretes e como cancelar\n' +
+    '/registrar água 500 — anota uma medida (água, peso, sono...)\n' +
+    '/nota consulta foi boa — guarda uma nota no diário\n' +
+    '/notas — suas últimas notas\n' +
+    '/desfazer — desfaz o último registro feito por aqui\n' +
     '/ajuda — esta lista' +
     (assistente === null ? '' : assistente
       ? '\n\nTambém entendo do seu jeito, sem comando: “gastei 45 no mercado ontem”. E leio foto de cupom.'

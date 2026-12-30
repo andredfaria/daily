@@ -108,11 +108,11 @@ describe('frase solta', () => {
     expect(pedido).toMatchObject({ model: 'claude-opus-5-6', fallbacks: 'default', output_config: { effort: 'low', format: { type: 'json_schema' } } })
 
     const desfeito = await amb.mandarMensagem(u, '/desfazer')
-    expect(desfeito).toContain('Apaguei o gasto *mercado*')
-    expect(desfeito).toContain('Apaguei o gasto *café*')
+    expect(desfeito).toContain('Apaguei: *mercado*')
+    expect(desfeito).toContain('Apaguei: *café*')
     expect(await gastosDe(u)).toHaveLength(0)
     const [[{ pagas, notas }]]: any = await amb.pool.query(
-      `SELECT (SELECT COUNT(*) FROM bill_payments WHERE user_id = ?) AS pagas, (SELECT COUNT(*) FROM journal_entries WHERE user_id = ?) AS notas`, [u.id, u.id])
+      `SELECT (SELECT COUNT(*) FROM bill_payments WHERE user_id = ?) AS pagas, (SELECT COUNT(*) FROM notes WHERE user_id = ?) AS notas`, [u.id, u.id])
     expect({ pagas, notas }).toEqual({ pagas: 0, notas: 0 })
   })
 
@@ -133,7 +133,7 @@ describe('frase solta', () => {
     const texto = (await amb.mandarMensagem(u, 'quanto deu de uber e quanto sobra? me avisa do dentista')).replace(/ /g, ' ')
     expect(texto).toContain('R$ 100,00 em 2 lançamentos')
     expect(texto).toContain('Saldo de')
-    expect(texto).toContain('às 15:00*:\nLigar pro dentista')
+    expect(texto).toMatch(/Vou lembrar você: \*Ligar pro dentista\*\n.* às 15:00/)
     expect(texto).toContain('✅ *Academia* marcado em _Dia_ (1/2)')
     expect(JSON.parse(amb.claude.pedidos[0].messages[0].content).metas_de_hoje).toEqual(['Academia', 'Ler'])
     expect((await u.api.get('/lembretes')).data.proximos).toHaveLength(1)

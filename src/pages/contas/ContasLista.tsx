@@ -171,9 +171,9 @@ const ValorDoMes: React.FC<ValorDoMesProps> = ({ bill, ocorrencia, onAtualizada 
   const salvar = async (amount: number | null) => {
     setSalvando(true)
     try {
-      const atual = await occurrencesApi.setAmount(ocorrencia.id, amount)
-      onAtualizada(bill.id, atual)
-      if (atual.variacao) warning(`Valor salvo: ${textoVariacao(atual.variacao)}.`)
+      const { variacao, ...atualizada } = await occurrencesApi.setAmount(ocorrencia.id, amount)
+      onAtualizada(bill.id, atualizada)
+      if (variacao) warning(`Valor salvo: ${textoVariacao(variacao)}.`)
       else success(amount === null ? 'Voltou para o valor estimado.' : 'Valor do mês salvo!')
       setEditando(false)
     } catch (err) {
